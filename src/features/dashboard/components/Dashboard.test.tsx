@@ -51,6 +51,9 @@ vi.mock("#/features/weights/components/AddWeightButton", () => ({
 vi.mock("#/features/progress/components/StatsCards", () => ({
 	StatsCards: () => <div>Stats cards</div>,
 }));
+vi.mock("#/features/progress/components/WelcomeCard", () => ({
+	WelcomeCard: () => <div>Welcome card</div>,
+}));
 vi.mock("#/features/chart/components/WeightChart", () => ({
 	WeightChart: () => <div>Weight chart</div>,
 }));

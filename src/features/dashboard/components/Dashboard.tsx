@@ -11,6 +11,7 @@ import { useGoal } from "#/features/goal/queries";
 import { usePhotos } from "#/features/photos/queries";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { StatsCards } from "#/features/progress/components/StatsCards";
+import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useWeightUnit } from "#/features/settings/queries";
 import { AddWeightButton } from "#/features/weights/components/AddWeightButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
@@ -104,7 +105,11 @@ export function Dashboard() {
 				</Button>
 			</div>
 
-			<StatsCards entries={entries} goal={goalData} unit={unit} />
+			{entries.length === 0 ? (
+				<WelcomeCard />
+			) : (
+				<StatsCards entries={entries} goal={goalData} unit={unit} />
+			)}
 
 			<div className="grid gap-6 lg:grid-cols-3">
 				<div className="space-y-6 lg:col-span-2">
