@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AddPhotoButton } from "#/features/photos/components/AddPhotoButton";
+import { PhotoCompare } from "#/features/photos/components/PhotoCompare";
 import { PhotoGallery } from "#/features/photos/components/PhotoGallery";
 import { photosQueryOptions } from "#/features/photos/queries";
 import { m } from "#/paraglide/messages";
@@ -26,7 +27,10 @@ function PhotosPage() {
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.progress_gallery()}
 				</h1>
-				<AddPhotoButton />
+				<div className="flex flex-wrap items-center gap-2">
+					<PhotoCompare />
+					<AddPhotoButton />
+				</div>
 			</header>
 			<PhotoGallery />
 		</main>
