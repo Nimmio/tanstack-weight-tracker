@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createColumnHelper,
 	tableFeatures,
@@ -32,8 +33,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table";
+import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { authClient } from "#/lib/auth-client";
 import { parseIsoDate } from "#/lib/dates";
 import { formatWeight } from "#/lib/units";
 import { useRemoveWeight, useUpdateWeight } from "../queries";
@@ -59,6 +62,8 @@ type WeightTableProps = {
 export function WeightTable({ entries, unit }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
 	const [deleting, setDeleting] = useState<WeightEntryDto | null>(null);
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 
@@ -190,6 +195,11 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											takenOn: entryValues.date,
 											weightEntryId: updated.id,
 										});
+										if (session?.user.id) {
+											await queryClient.invalidateQueries({
+												queryKey: photosKeys.list(session.user.id),
+											});
+										}
 									} catch (error) {
 										toast.error(
 											error instanceof Error

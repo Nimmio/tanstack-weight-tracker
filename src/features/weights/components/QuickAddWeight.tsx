@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -28,9 +29,11 @@ import {
 	DrawerTitle,
 	DrawerTrigger,
 } from "#/components/ui/drawer";
+import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
 import { useMediaQuery } from "#/hooks/use-media-query";
+import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
@@ -49,6 +52,8 @@ export function QuickAddWeight() {
 	const [pendingId, setPendingId] = useState<string | null>(null);
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const isDesktop = useMediaQuery("(min-width: 768px)");
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
 	const unit = useWeightUnit();
 	const entries = useWeights().data ?? [];
 	const createWeight = useCreateWeight();
@@ -93,6 +98,11 @@ export function QuickAddWeight() {
 	) => {
 		try {
 			await uploadPhotoFile({ file, takenOn, weightEntryId });
+			if (session?.user.id) {
+				await queryClient.invalidateQueries({
+					queryKey: photosKeys.list(session.user.id),
+				});
+			}
 		} catch (error) {
 			toast.error(
 				error instanceof Error

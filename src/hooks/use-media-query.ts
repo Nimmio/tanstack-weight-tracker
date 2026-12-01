@@ -7,12 +7,9 @@ import { useEffect, useState } from "react";
  * @returns Whether the query currently matches.
  */
 export function useMediaQuery(query: string): boolean {
-	const [matches, setMatches] = useState(() => {
-		if (typeof window === "undefined") {
-			return false;
-		}
-		return window.matchMedia(query).matches;
-	});
+	// Start false on both server and client so hydration is stable, then update
+	// after mount when the real media query is available.
+	const [matches, setMatches] = useState(false);
 
 	useEffect(() => {
 		const mediaQuery = window.matchMedia(query);

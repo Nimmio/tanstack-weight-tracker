@@ -6,6 +6,7 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { useEffect } from "react";
 import { Toaster } from "#/components/ui/sonner";
 import { getLocale } from "#/paraglide/runtime";
 import { ErrorFallback, NotFound } from "../components/ErrorFallback";
@@ -57,6 +58,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+	useEffect(() => {
+		document.documentElement.dataset.hydrated = "true";
+	}, []);
+
 	return (
 		<html lang={getLocale()} suppressHydrationWarning>
 			<head>

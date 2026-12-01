@@ -32,6 +32,21 @@ vi.mock("../queries", () => ({
 	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),
 }));
 
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+	return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn() }) };
+});
+
+vi.mock("#/lib/auth-client", () => ({
+	authClient: {
+		useSession: () => ({ data: { user: { id: "user-a" } } }),
+	},
+}));
+
+vi.mock("#/features/photos/queries", () => ({
+	photosKeys: { list: (userId: string) => ["photos", userId] },
+}));
+
 vi.mock("#/features/photos/upload-photo", () => ({
 	uploadPhotoFile: mocks.uploadPhoto,
 }));
