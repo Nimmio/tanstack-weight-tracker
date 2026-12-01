@@ -41,9 +41,7 @@ export async function signUp(
 	}
 	await page.getByRole("button", { name: "Create account" }).click();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(
-		page.getByRole("heading", { name: "Your progress" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: /progress/ })).toBeVisible();
 	return email;
 }
 

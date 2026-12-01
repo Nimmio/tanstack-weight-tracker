@@ -12,6 +12,7 @@ import { StatsCards } from "#/features/progress/components/StatsCards";
 import { useWeightUnit } from "#/features/settings/queries";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
+import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -24,6 +25,7 @@ export function Dashboard() {
 	const goal = useGoal();
 	const photos = usePhotos();
 	const unit = useWeightUnit();
+	const { data: session } = authClient.useSession();
 	const [photoDay, setPhotoDay] = useState<{
 		date: string;
 		photos: PhotoWithUrl[];
@@ -51,9 +53,10 @@ export function Dashboard() {
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<p className="island-kicker mb-1">{m.dashboard()}</p>
-					<h1 className="display-title text-3xl font-bold text-[var(--sea-ink)]">
-						{m.your_progress()}
+					<h1 className="display-title text-3xl font-bold text-foreground">
+						{session?.user.name
+							? m.greeting({ name: session.user.name.split(" ")[0] })
+							: m.your_progress()}
 					</h1>
 				</div>
 				<GoalDialog />

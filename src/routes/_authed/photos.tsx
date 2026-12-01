@@ -21,8 +21,7 @@ function PhotosPage() {
 	return (
 		<main className="page-wrap px-4 pb-8 pt-10">
 			<header className="mb-6">
-				<p className="island-kicker mb-2">Photos</p>
-				<h1 className="display-title text-3xl font-bold text-[var(--sea-ink)]">
+				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.progress_gallery()}
 				</h1>
 			</header>
