@@ -6,6 +6,7 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { Toaster } from "#/components/ui/sonner";
 import { getLocale } from "#/paraglide/runtime";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
@@ -63,6 +64,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<Header />
 				{children}
 				<Footer />
+				<Toaster richColors position="top-center" />
 				<TanStackDevtools
 					config={{
 						position: "bottom-right",

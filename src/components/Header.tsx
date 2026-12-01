@@ -1,4 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import BetterAuthHeader from "#/integrations/better-auth/header-user";
+import ParaglideLocaleSwitcher from "./LocaleSwitcher";
+import ThemeToggle from "./ThemeToggle";
 
 /**
  * App header with brand navigation and the account menu.
