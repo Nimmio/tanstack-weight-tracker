@@ -7,6 +7,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { Button } from "#/components/ui/button";
 import {
 	type ChartConfig,
 	ChartContainer,
@@ -190,7 +191,6 @@ export function WeightChart({
 									return <g />;
 								}
 								return (
-									// biome-ignore lint/a11y/useSemanticElements: an SVG circle is the only correct marker shape
 									<circle
 										cx={props.cx}
 										cy={props.cy}
@@ -198,23 +198,7 @@ export function WeightChart({
 										fill="var(--chart-2)"
 										stroke="var(--background)"
 										strokeWidth={2}
-										role="button"
-										tabIndex={0}
-										aria-label={`Photos on ${point.date}`}
-										onClick={() =>
-											onPhotoDayClick(
-												point.date,
-												point.photos as PhotoWithUrl[],
-											)
-										}
-										onKeyDown={(event) => {
-											if (event.key === "Enter" || event.key === " ") {
-												onPhotoDayClick(
-													point.date,
-													point.photos as PhotoWithUrl[],
-												);
-											}
-										}}
+										className="pointer-events-none"
 									/>
 								);
 							}}
@@ -222,6 +206,28 @@ export function WeightChart({
 					</LineChart>
 				</ChartContainer>
 			</figure>
+
+			{onPhotoDayClick && data.some((point) => point.photos.length > 0) ? (
+				<div className="flex flex-wrap items-center gap-2 text-sm">
+					<span className="text-muted-foreground">Photo days:</span>
+					{data
+						.filter((point) => point.photos.length > 0)
+						.map((point) => (
+							<Button
+								key={point.date}
+								type="button"
+								variant="outline"
+								size="sm"
+								aria-label={`Open photos from ${point.date}`}
+								onClick={() =>
+									onPhotoDayClick(point.date, point.photos as PhotoWithUrl[])
+								}
+							>
+								{point.date}
+							</Button>
+						))}
+				</div>
+			) : null}
 		</div>
 	);
 }
