@@ -122,7 +122,7 @@ export function AccountMenu() {
 				<DropdownMenuRadioGroup
 					value={getLocale()}
 					onValueChange={(value) => {
-						void setLocale(value);
+						void setLocale(value as "en" | "de");
 					}}
 				>
 					<DropdownMenuRadioItem value="en">
