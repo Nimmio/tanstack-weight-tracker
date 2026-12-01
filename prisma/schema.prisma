@@ -18,6 +18,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   settings      UserSettings?
+  weightEntries WeightEntry[]
 
   @@map("user")
 }
@@ -83,4 +84,19 @@ model UserSettings {
   updatedAt  DateTime   @updatedAt
 
   @@map("user_settings")
+}
+
+model WeightEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  weightKg  Decimal  @db.Decimal(5, 2)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("weight_entry")
 }
