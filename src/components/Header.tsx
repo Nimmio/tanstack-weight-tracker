@@ -32,6 +32,13 @@ export default function Header() {
 					>
 						Dashboard
 					</Link>
+					<Link
+						to="/photos"
+						className="nav-link"
+						activeProps={{ className: "nav-link is-active" }}
+					>
+						Photos
+					</Link>
 				</div>
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
