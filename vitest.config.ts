@@ -1,5 +1,4 @@
 import { fileURLToPath } from "node:url";
-import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 import viteReact from "@vitejs/plugin-react";
 
@@ -15,8 +14,7 @@ export default defineConfig({
 			"#": fileURLToPath(new URL("./src", import.meta.url)),
 		},
 	},
-	// @ts-expect-error Vite plugin types are incompatible between vite versions.
-	plugins: [tsconfigPaths(), viteReact()],
+	plugins: [viteReact()],
 	test: {
 		environment: "jsdom",
 		globals: false,
