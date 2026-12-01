@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -17,8 +17,13 @@ import { loginSchema } from "../schemas";
  */
 export function LoginForm() {
 	const [serverError, setServerError] = useState<string | null>(null);
+	const [ready, setReady] = useState(false);
 	const router = useRouter();
 	const queryClient = useQueryClient();
+
+	useEffect(() => {
+		setReady(true);
+	}, []);
 
 	const form = useForm({
 		defaultValues: {
@@ -135,7 +140,11 @@ export function LoginForm() {
 
 			<form.Subscribe selector={(state) => state.isSubmitting}>
 				{(isSubmitting) => (
-					<Button type="submit" className="w-full" disabled={isSubmitting}>
+					<Button
+						type="submit"
+						className="w-full"
+						disabled={isSubmitting || !ready}
+					>
 						{isSubmitting ? "Signing in..." : "Sign in"}
 					</Button>
 				)}

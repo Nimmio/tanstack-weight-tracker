@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -21,8 +21,13 @@ import { signupSchema } from "../schemas";
 export function SignupForm() {
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [weightUnit, setWeightUnit] = useState<WeightUnit>("KG");
+	const [ready, setReady] = useState(false);
 	const router = useRouter();
 	const queryClient = useQueryClient();
+
+	useEffect(() => {
+		setReady(true);
+	}, []);
 
 	const form = useForm({
 		defaultValues: {
@@ -141,7 +146,11 @@ export function SignupForm() {
 
 			<form.Subscribe selector={(state) => state.isSubmitting}>
 				{(isSubmitting) => (
-					<Button type="submit" className="w-full" disabled={isSubmitting}>
+					<Button
+						type="submit"
+						className="w-full"
+						disabled={isSubmitting || !ready}
+					>
 						{isSubmitting ? "Creating account..." : "Create account"}
 					</Button>
 				)}
