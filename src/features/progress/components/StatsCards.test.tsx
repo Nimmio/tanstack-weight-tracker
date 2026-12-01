@@ -1,0 +1,62 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { StatsCards } from "./StatsCards";
+
+const entries = [
+	{
+		id: "entry-1",
+		date: "2026-01-01",
+		weightKg: 80,
+		note: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+	},
+	{
+		id: "entry-2",
+		date: "2026-01-15",
+		weightKg: 75,
+		note: null,
+		createdAt: "2026-01-15T00:00:00.000Z",
+		updatedAt: "2026-01-15T00:00:00.000Z",
+	},
+];
+
+const goal = {
+	id: "goal-1",
+	targetWeightKg: 70,
+	startWeightKg: 80,
+	targetDate: "2026-06-01",
+	createdAt: "2026-01-01T00:00:00.000Z",
+	updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+describe("StatsCards", () => {
+	it("shows current, goal, remaining, progress, and trend", () => {
+		render(<StatsCards entries={entries} goal={goal} unit="KG" />);
+
+		expect(screen.getByText("75.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("70.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("5.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("50%")).toBeInTheDocument();
+		expect(screen.getByText("-2.5 kg/week")).toBeInTheDocument();
+		expect(screen.getByRole("progressbar")).toHaveAttribute(
+			"aria-valuenow",
+			"50",
+		);
+	});
+
+	it("formats values in pounds", () => {
+		render(<StatsCards entries={entries} goal={goal} unit="LB" />);
+
+		expect(screen.getByText("165.3 lb")).toBeInTheDocument();
+		expect(screen.getByText("154.3 lb")).toBeInTheDocument();
+	});
+
+	it("handles an empty history and missing goal", () => {
+		render(<StatsCards entries={[]} goal={null} unit="KG" />);
+
+		expect(screen.getByText("No entries")).toBeInTheDocument();
+		expect(screen.getByText("Not set")).toBeInTheDocument();
+		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+	});
+});
