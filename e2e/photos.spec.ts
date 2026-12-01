@@ -14,6 +14,7 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 	await page.getByRole("button", { name: "Save weight" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await expect(page.getByText("Weight added")).toBeVisible();
+	await expect(page.getByRole("button", { name: /Photos on/ })).toBeVisible();
 
 	await page.getByRole("link", { name: "Photos" }).click();
 	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(1, {

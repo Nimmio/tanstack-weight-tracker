@@ -146,82 +146,82 @@ export function WeightChart({
 				</ToggleGroup>
 			</div>
 
-			<ChartContainer
-				config={config}
-				className="h-[320px] w-full"
-				role="img"
-				aria-label={`Weight trend in ${symbol}`}
-			>
-				<LineChart data={data} margin={{ left: 8, right: 16, top: 8 }}>
-					<CartesianGrid vertical={false} />
-					<XAxis
-						dataKey="date"
-						tickFormatter={(value: string) =>
-							parseIsoDate(value).toLocaleDateString(undefined, {
-								month: "short",
-								day: "numeric",
-							})
-						}
-						tickMargin={8}
-						minTickGap={24}
-					/>
-					<YAxis
-						unit={` ${symbol}`}
-						width={64}
-						domain={["auto", "auto"]}
-						tickMargin={4}
-					/>
-					<ChartTooltip
-						cursor={false}
-						content={<ChartTooltipContent indicator="line" />}
-					/>
-					{goal ? (
-						<ReferenceLine
-							y={toDisplay(goal.targetWeightKg, unit)}
-							stroke="var(--chart-3)"
-							strokeDasharray="4 4"
-							label={`Goal ${toDisplay(goal.targetWeightKg, unit)} ${symbol}`}
-						/>
-					) : null}
-					<Line
-						dataKey="weight"
-						type="monotone"
-						stroke="var(--color-weight)"
-						strokeWidth={2}
-						dot={(props) => {
-							const point = props.payload as ChartPoint;
-							if (!point?.photos?.length || !onPhotoDayClick) {
-								return <g />;
+			<figure aria-label={`Weight trend in ${symbol}`} className="m-0">
+				<ChartContainer config={config} className="h-[320px] w-full">
+					<LineChart data={data} margin={{ left: 8, right: 16, top: 8 }}>
+						<CartesianGrid vertical={false} />
+						<XAxis
+							dataKey="date"
+							tickFormatter={(value: string) =>
+								parseIsoDate(value).toLocaleDateString(undefined, {
+									month: "short",
+									day: "numeric",
+								})
 							}
-							return (
-								// biome-ignore lint/a11y/useSemanticElements: an SVG circle is the only correct marker shape
-								<circle
-									cx={props.cx}
-									cy={props.cy}
-									r={5}
-									fill="var(--chart-2)"
-									stroke="var(--background)"
-									strokeWidth={2}
-									role="button"
-									tabIndex={0}
-									aria-label={`Photos on ${point.date}`}
-									onClick={() =>
-										onPhotoDayClick(point.date, point.photos as PhotoWithUrl[])
-									}
-									onKeyDown={(event) => {
-										if (event.key === "Enter" || event.key === " ") {
+							tickMargin={8}
+							minTickGap={24}
+						/>
+						<YAxis
+							unit={` ${symbol}`}
+							width={64}
+							domain={["auto", "auto"]}
+							tickMargin={4}
+						/>
+						<ChartTooltip
+							cursor={false}
+							content={<ChartTooltipContent indicator="line" />}
+						/>
+						{goal ? (
+							<ReferenceLine
+								y={toDisplay(goal.targetWeightKg, unit)}
+								stroke="var(--chart-3)"
+								strokeDasharray="4 4"
+								label={`Goal ${toDisplay(goal.targetWeightKg, unit)} ${symbol}`}
+							/>
+						) : null}
+						<Line
+							dataKey="weight"
+							type="monotone"
+							stroke="var(--color-weight)"
+							strokeWidth={2}
+							dot={(props) => {
+								const point = props.payload as ChartPoint;
+								if (!point?.photos?.length || !onPhotoDayClick) {
+									return <g />;
+								}
+								return (
+									// biome-ignore lint/a11y/useSemanticElements: an SVG circle is the only correct marker shape
+									<circle
+										cx={props.cx}
+										cy={props.cy}
+										r={5}
+										fill="var(--chart-2)"
+										stroke="var(--background)"
+										strokeWidth={2}
+										role="button"
+										tabIndex={0}
+										aria-label={`Photos on ${point.date}`}
+										onClick={() =>
 											onPhotoDayClick(
 												point.date,
 												point.photos as PhotoWithUrl[],
-											);
+											)
 										}
-									}}
-								/>
-							);
-						}}
-					/>
-				</LineChart>
-			</ChartContainer>
+										onKeyDown={(event) => {
+											if (event.key === "Enter" || event.key === " ") {
+												onPhotoDayClick(
+													point.date,
+													point.photos as PhotoWithUrl[],
+												);
+											}
+										}}
+									/>
+								);
+							}}
+						/>
+					</LineChart>
+				</ChartContainer>
+			</figure>
 		</div>
 	);
 }

@@ -15,6 +15,6 @@ test("sign up, set a goal, add a weight, and see the chart", async ({
 	await addWeight(page, "72.4");
 	await expect(page.getByText("72.4 kg").first()).toBeVisible();
 	await expect(
-		page.getByRole("img", { name: "Weight trend in kg" }),
+		page.getByRole("figure", { name: "Weight trend in kg" }),
 	).toBeVisible();
 });
