@@ -10,9 +10,10 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add weight/ }).click();
-	await page.getByLabel("Weight (kg)").fill("72");
+	const weightDialog = page.getByRole("dialog");
+	await weightDialog.getByLabel("Weight (kg)").fill("72");
 	await page.locator("#weight-photo").setInputFiles(photo);
-	await page.getByRole("button", { name: "Save weight" }).click();
+	await weightDialog.getByRole("button", { name: "Save weight" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await expect(page.getByText("Weight added")).toBeVisible();
 	await page.getByRole("button", { name: /Open photos from/ }).click();

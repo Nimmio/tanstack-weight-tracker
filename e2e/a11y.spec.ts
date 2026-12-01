@@ -19,9 +19,10 @@ test("login page has no accessibility violations", async ({ page }) => {
 	await page.waitForLoadState("networkidle");
 
 	const results = await scan(page);
-	expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual(
-		[],
-	);
+	expect(
+		results.violations,
+		JSON.stringify(results.violations, null, 2),
+	).toEqual([]);
 });
 
 test("dashboard has no accessibility violations", async ({ page }) => {
@@ -29,9 +30,10 @@ test("dashboard has no accessibility violations", async ({ page }) => {
 	await page.waitForLoadState("networkidle");
 
 	const results = await scan(page);
-	expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual(
-		[],
-	);
+	expect(
+		results.violations,
+		JSON.stringify(results.violations, null, 2),
+	).toEqual([]);
 });
 
 test("photos page has no accessibility violations", async ({ page }) => {
@@ -40,7 +42,8 @@ test("photos page has no accessibility violations", async ({ page }) => {
 	await page.waitForLoadState("networkidle");
 
 	const results = await scan(page);
-	expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual(
-		[],
-	);
+	expect(
+		results.violations,
+		JSON.stringify(results.violations, null, 2),
+	).toEqual([]);
 });

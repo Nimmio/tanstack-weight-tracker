@@ -59,7 +59,8 @@ export async function addWeight(
 ) {
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add weight/ }).click();
-	await page.getByLabel(`Weight (${unit})`).fill(weight);
-	await page.getByRole("button", { name: "Save weight" }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByLabel(`Weight (${unit})`).fill(weight);
+	await dialog.getByRole("button", { name: "Save weight" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 }
