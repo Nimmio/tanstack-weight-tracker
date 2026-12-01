@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { AddPhotoDialog } from "#/features/photos/components/AddPhotoDialog";
 import { QuickAddWeight } from "#/features/weights/components/QuickAddWeight";
 import BetterAuthHeader from "#/integrations/better-auth/header-user";
 import ParaglideLocaleSwitcher from "./LocaleSwitcher";
@@ -35,6 +36,9 @@ export default function Header() {
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
 					<QuickAddWeight />
+					<div className="hidden sm:block">
+						<AddPhotoDialog />
+					</div>
 					<ParaglideLocaleSwitcher />
 					<BetterAuthHeader />
 					<ThemeToggle />
