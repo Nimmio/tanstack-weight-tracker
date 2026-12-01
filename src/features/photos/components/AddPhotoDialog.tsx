@@ -16,6 +16,7 @@ import {
 	PopoverTrigger,
 } from "#/components/ui/popover";
 import { formatIsoDate, parseIsoDate, todayIso } from "#/lib/dates";
+import { m } from "#/paraglide/messages";
 import { PhotoUploader } from "./PhotoUploader";
 
 /**
@@ -34,12 +35,12 @@ export function AddPhotoDialog() {
 			<DialogTrigger asChild>
 				<Button type="button" variant="outline" size="sm">
 					<ImagePlus className="size-4" aria-hidden="true" />
-					Add photo
+					{m.add_photo()}
 				</Button>
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Add a photo</DialogTitle>
+					<DialogTitle>{m.add_photo()}</DialogTitle>
 					<DialogDescription>
 						Upload a progress photo on its own or alongside a weight entry.
 					</DialogDescription>

@@ -22,6 +22,7 @@ import {
 import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
 import { parseIsoDate, todayIso } from "#/lib/dates";
+import { m } from "#/paraglide/messages";
 import { usePhotos, useRemovePhoto, useUpdatePhotoDate } from "../queries";
 import type { PhotoWithUrl } from "../server/photos.service";
 
@@ -74,7 +75,7 @@ export function PhotoGallery() {
 	if (photos.length === 0) {
 		return (
 			<div className="rounded-lg border border-dashed p-10 text-center">
-				<p className="font-medium">No photos yet</p>
+				<p className="font-medium">{m.no_photos_yet()}</p>
 				<p className="text-sm text-muted-foreground">
 					Add a progress photo from the header to start your gallery.
 				</p>

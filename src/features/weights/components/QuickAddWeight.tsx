@@ -31,6 +31,7 @@ import {
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
 import { useMediaQuery } from "#/hooks/use-media-query";
+import { m } from "#/paraglide/messages";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
 
@@ -148,7 +149,7 @@ export function QuickAddWeight() {
 	const trigger = (
 		<Button type="button" size="sm">
 			<Plus className="size-4" aria-hidden="true" />
-			Add weight
+			{m.add_weight()}
 			<span className="hidden text-xs opacity-70 sm:inline">W</span>
 		</Button>
 	);
@@ -172,7 +173,7 @@ export function QuickAddWeight() {
 					<DialogTrigger asChild>{trigger}</DialogTrigger>
 					<DialogContent>
 						<DialogHeader>
-							<DialogTitle>Add weight</DialogTitle>
+							<DialogTitle>{m.add_weight()}</DialogTitle>
 							<DialogDescription>
 								Log today&apos;s weight or choose an earlier date.
 							</DialogDescription>
@@ -185,7 +186,7 @@ export function QuickAddWeight() {
 					<DrawerTrigger asChild>{trigger}</DrawerTrigger>
 					<DrawerContent>
 						<DrawerHeader>
-							<DrawerTitle>Add weight</DrawerTitle>
+							<DrawerTitle>{m.add_weight()}</DrawerTitle>
 							<DrawerDescription>
 								Log today&apos;s weight or choose an earlier date.
 							</DrawerDescription>
@@ -205,7 +206,7 @@ export function QuickAddWeight() {
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
 						<AlertDialogAction
 							disabled={isSubmitting}
 							onClick={() => {
@@ -216,7 +217,7 @@ export function QuickAddWeight() {
 								});
 							}}
 						>
-							Update entry
+							{m.update_entry()}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

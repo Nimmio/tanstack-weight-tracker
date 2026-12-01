@@ -11,6 +11,7 @@ import {
 	DialogTrigger,
 } from "#/components/ui/dialog";
 import { useWeightUnit } from "#/features/settings/queries";
+import { m } from "#/paraglide/messages";
 import { useGoal, useUpsertGoal } from "../queries";
 import { GoalForm } from "./GoalForm";
 
@@ -31,12 +32,12 @@ export function GoalDialog() {
 			<DialogTrigger asChild>
 				<Button type="button" variant={goal ? "outline" : "default"} size="sm">
 					<Target className="size-4" aria-hidden="true" />
-					{goal ? "Edit goal" : "Set goal"}
+					{goal ? m.edit_goal() : m.set_goal()}
 				</Button>
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>{goal ? "Edit goal" : "Set your goal"}</DialogTitle>
+					<DialogTitle>{goal ? m.edit_goal() : m.set_goal()}</DialogTitle>
 					<DialogDescription>
 						{goal
 							? "Update your target weight or target date."

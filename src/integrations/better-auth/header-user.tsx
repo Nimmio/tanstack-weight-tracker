@@ -7,6 +7,7 @@ import {
 	useWeightUnit,
 } from "#/features/settings/queries";
 import { authClient } from "#/lib/auth-client";
+import { m } from "#/paraglide/messages";
 
 /**
  * Shows the signed-in user's initial and a sign-out action, or a sign-in link.
@@ -46,7 +47,7 @@ export default function BetterAuthHeader() {
 						void signOut();
 					}}
 				>
-					Sign out
+					{m.sign_out()}
 				</Button>
 			</div>
 		);
@@ -57,7 +58,7 @@ export default function BetterAuthHeader() {
 			to="/login"
 			className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs transition hover:bg-accent"
 		>
-			Sign in
+			{m.sign_in()}
 		</Link>
 	);
 }

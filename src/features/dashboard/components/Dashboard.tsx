@@ -12,6 +12,7 @@ import { StatsCards } from "#/features/progress/components/StatsCards";
 import { useWeightUnit } from "#/features/settings/queries";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
+import { m } from "#/paraglide/messages";
 
 /**
  * Authenticated dashboard with stats, chart, recent entries, and recent photos.
@@ -50,9 +51,9 @@ export function Dashboard() {
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<p className="island-kicker mb-1">Dashboard</p>
+					<p className="island-kicker mb-1">{m.dashboard()}</p>
 					<h1 className="display-title text-3xl font-bold text-[var(--sea-ink)]">
-						Your progress
+						{m.your_progress()}
 					</h1>
 				</div>
 				<GoalDialog />
@@ -83,9 +84,9 @@ export function Dashboard() {
 			{recentPhotos.length > 0 ? (
 				<Card>
 					<CardHeader className="flex flex-row items-center justify-between">
-						<CardTitle className="text-base">Recent photos</CardTitle>
+						<CardTitle className="text-base">{m.recent_photos()}</CardTitle>
 						<Link to="/photos" className="text-sm font-medium underline">
-							View all
+							{m.view_all()}
 						</Link>
 					</CardHeader>
 					<CardContent>
@@ -106,7 +107,7 @@ export function Dashboard() {
 
 			<section className="space-y-3">
 				<div className="flex items-center justify-between">
-					<h2 className="text-lg font-semibold">Recent entries</h2>
+					<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
 					{entries.length > 5 ? (
 						<span className="text-sm text-muted-foreground">
 							Showing 5 of {entries.length}
@@ -115,7 +116,7 @@ export function Dashboard() {
 				</div>
 				{entries.length === 0 ? (
 					<div className="rounded-lg border border-dashed p-8 text-center">
-						<p className="font-medium">No entries yet</p>
+						<p className="font-medium">{m.no_entries_yet()}</p>
 						<p className="text-sm text-muted-foreground">
 							Use “Add weight” in the header or press W to log your first entry.
 						</p>

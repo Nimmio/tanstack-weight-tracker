@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { AddPhotoDialog } from "#/features/photos/components/AddPhotoDialog";
 import { QuickAddWeight } from "#/features/weights/components/QuickAddWeight";
 import BetterAuthHeader from "#/integrations/better-auth/header-user";
+import { m } from "#/paraglide/messages";
 import ParaglideLocaleSwitcher from "./LocaleSwitcher";
 import ThemeToggle from "./ThemeToggle";
 
@@ -33,14 +34,14 @@ export default function Header() {
 						className="nav-link"
 						activeProps={{ className: "nav-link is-active" }}
 					>
-						Dashboard
+						{m.dashboard()}
 					</Link>
 					<Link
 						to="/photos"
 						className="nav-link"
 						activeProps={{ className: "nav-link is-active" }}
 					>
-						Photos
+						{m.photos()}
 					</Link>
 				</div>
 
