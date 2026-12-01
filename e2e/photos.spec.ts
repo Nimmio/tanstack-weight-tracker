@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TINY_PNG, signUp } from "./helpers";
+import { signUp, TINY_PNG } from "./helpers";
 
 const photo = { name: "progress.png", mimeType: "image/png", buffer: TINY_PNG };
 
@@ -25,7 +25,10 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(2);
 
-	await page.getByRole("button", { name: /Progress on/ }).first().click();
+	await page
+		.getByRole("button", { name: /Progress on/ })
+		.first()
+		.click();
 	await page.getByRole("button", { name: "Change date" }).click();
 	await page.getByLabel("New date").fill("2026-01-02");
 	await page.getByRole("button", { name: "Save date" }).click();

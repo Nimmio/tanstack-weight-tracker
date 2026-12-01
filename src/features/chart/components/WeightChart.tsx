@@ -40,8 +40,8 @@ export function filterByRange(
 	if (range === "all") {
 		return series;
 	}
-	const cutoff = parseIsoDate(today);
-	cutoff.setDate(cutoff.getDate() - Number(range));
+	const cutoff = new Date(`${today}T00:00:00.000Z`);
+	cutoff.setUTCDate(cutoff.getUTCDate() - Number(range));
 	const cutoffIso = cutoff.toISOString().slice(0, 10);
 	return series.filter((point) => point.date >= cutoffIso);
 }

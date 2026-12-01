@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TINY_PNG, addWeight, signUp } from "./helpers";
+import { addWeight, signUp, TINY_PNG } from "./helpers";
 
 test("user B never sees user A's data", async ({ browser, page }) => {
 	await signUp(page);

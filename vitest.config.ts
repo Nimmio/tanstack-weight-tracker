@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
+import viteReact from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
-import viteReact from "@vitejs/plugin-react";
 
 const loadedEnv = loadEnv("test", process.cwd(), "");
 const testDatabaseUrl =
