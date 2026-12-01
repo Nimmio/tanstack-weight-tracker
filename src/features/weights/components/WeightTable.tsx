@@ -32,6 +32,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table";
+import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { parseIsoDate } from "#/lib/dates";
 import { formatWeight } from "#/lib/units";
@@ -169,14 +170,34 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					{editing ? (
 						<WeightForm
 							unit={unit}
+							enablePhoto
 							submitLabel="Update entry"
 							isSubmitting={updateWeight.isPending}
 							initialValues={editing}
 							onCancel={() => setEditing(null)}
 							onSubmit={async (values) => {
-								await updateWeight.mutateAsync({ id: editing.id, ...values });
+								const { photoFile, ...entryValues } = values;
+								const updated = await updateWeight.mutateAsync({
+									id: editing.id,
+									...entryValues,
+								});
 								toast.success("Weight updated");
 								setEditing(null);
+								if (photoFile) {
+									try {
+										await uploadPhotoFile({
+											file: photoFile,
+											takenOn: entryValues.date,
+											weightEntryId: updated.id,
+										});
+									} catch (error) {
+										toast.error(
+											error instanceof Error
+												? `Entry saved, but the photo failed: ${error.message}`
+												: "Entry saved, but the photo failed",
+										);
+									}
+								}
 							}}
 						/>
 					) : null}

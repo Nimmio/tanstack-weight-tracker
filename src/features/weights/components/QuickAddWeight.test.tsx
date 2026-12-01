@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 	}>,
 	create: vi.fn(),
 	update: vi.fn(),
+	uploadPhoto: vi.fn(),
+	toastError: vi.fn(),
 }));
 
 vi.mock("#/hooks/use-media-query", () => ({
@@ -30,8 +32,12 @@ vi.mock("../queries", () => ({
 	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),
 }));
 
+vi.mock("#/features/photos/upload-photo", () => ({
+	uploadPhotoFile: mocks.uploadPhoto,
+}));
+
 vi.mock("sonner", () => ({
-	toast: { success: vi.fn(), error: vi.fn() },
+	toast: { success: vi.fn(), error: mocks.toastError },
 }));
 
 describe("QuickAddWeight", () => {
@@ -86,6 +92,35 @@ describe("QuickAddWeight", () => {
 				weightKg: 71,
 			});
 		});
+	});
+
+	it("keeps the weight and offers retry when the photo fails", async () => {
+		mocks.entries = [];
+		mocks.create.mockResolvedValue({ id: "entry-new" });
+		mocks.uploadPhoto.mockRejectedValue(new Error("network down"));
+		render(<QuickAddWeight />);
+
+		fireEvent.click(screen.getByRole("button", { name: /Add weight/ }));
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "72" },
+		});
+		const file = new File(["image"], "progress.jpg", { type: "image/jpeg" });
+		fireEvent.change(screen.getByLabelText("Progress photo (optional)"), {
+			target: { files: [file] },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		await waitFor(() => {
+			expect(mocks.uploadPhoto).toHaveBeenCalledWith(
+				expect.objectContaining({ file, weightEntryId: "entry-new" }),
+			);
+		});
+		expect(mocks.toastError).toHaveBeenCalledWith(
+			expect.stringContaining("Weight saved"),
+			expect.objectContaining({
+				action: expect.objectContaining({ label: "Retry" }),
+			}),
+		);
 	});
 
 	it("opens with the W shortcut", async () => {

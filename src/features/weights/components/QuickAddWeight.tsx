@@ -28,6 +28,7 @@ import {
 	DrawerTitle,
 	DrawerTrigger,
 } from "#/components/ui/drawer";
+import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
@@ -84,8 +85,33 @@ export function QuickAddWeight() {
 		setConfirmOpen(false);
 	};
 
+	const uploadPhotoWithRetry = async (
+		file: File,
+		takenOn: string,
+		weightEntryId: string,
+	) => {
+		try {
+			await uploadPhotoFile({ file, takenOn, weightEntryId });
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? `Weight saved, but the photo failed: ${error.message}`
+					: "Weight saved, but the photo failed",
+				{
+					action: {
+						label: "Retry",
+						onClick: () => {
+							void uploadPhotoWithRetry(file, takenOn, weightEntryId);
+						},
+					},
+				},
+			);
+		}
+	};
+
 	const handleSubmit = async (values: WeightFormValues) => {
-		const existing = entries.find((entry) => entry.date === values.date);
+		const { photoFile, ...entryValues } = values;
+		const existing = entries.find((entry) => entry.date === entryValues.date);
 
 		if (existing) {
 			setPendingValues(values);
@@ -94,9 +120,12 @@ export function QuickAddWeight() {
 			return;
 		}
 
-		await createWeight.mutateAsync(values);
+		const created = await createWeight.mutateAsync(entryValues);
 		toast.success("Weight added");
 		resetFlow();
+		if (photoFile) {
+			await uploadPhotoWithRetry(photoFile, entryValues.date, created.id);
+		}
 	};
 
 	const handleConfirmUpdate = async () => {
@@ -104,9 +133,16 @@ export function QuickAddWeight() {
 			return;
 		}
 
-		await updateWeight.mutateAsync({ id: pendingId, ...pendingValues });
+		const { photoFile, ...entryValues } = pendingValues;
+		const updated = await updateWeight.mutateAsync({
+			id: pendingId,
+			...entryValues,
+		});
 		toast.success("Weight updated");
 		resetFlow();
+		if (photoFile) {
+			await uploadPhotoWithRetry(photoFile, entryValues.date, updated.id);
+		}
 	};
 
 	const trigger = (
@@ -121,6 +157,7 @@ export function QuickAddWeight() {
 		<div className="px-1 pb-4">
 			<WeightForm
 				unit={unit}
+				enablePhoto
 				isSubmitting={isSubmitting}
 				onSubmit={handleSubmit}
 				onCancel={resetFlow}

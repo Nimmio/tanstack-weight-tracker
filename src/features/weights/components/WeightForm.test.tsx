@@ -54,6 +54,23 @@ describe("WeightForm", () => {
 		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
+	it("includes an optional photo file", async () => {
+		const onSubmit = vi.fn().mockResolvedValue(undefined);
+		render(<WeightForm unit="KG" enablePhoto onSubmit={onSubmit} />);
+
+		const file = new File(["image"], "progress.jpg", { type: "image/jpeg" });
+		fireEvent.change(screen.getByLabelText("Progress photo (optional)"), {
+			target: { files: [file] },
+		});
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "72" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+		expect(onSubmit.mock.calls[0][0].photoFile).toBe(file);
+	});
+
 	it("shows initial values in the selected unit", () => {
 		render(
 			<WeightForm

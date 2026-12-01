@@ -19,6 +19,7 @@ export type WeightFormValues = {
 	date: string;
 	weightKg: number;
 	note?: string;
+	photoFile?: File;
 };
 
 type WeightFormProps = {
@@ -32,6 +33,7 @@ type WeightFormProps = {
 	isSubmitting?: boolean;
 	onSubmit: (values: WeightFormValues) => void | Promise<void>;
 	onCancel?: () => void;
+	enablePhoto?: boolean;
 };
 
 /**
@@ -53,6 +55,7 @@ export function WeightForm({
 	isSubmitting = false,
 	onSubmit,
 	onCancel,
+	enablePhoto = false,
 }: WeightFormProps) {
 	const [date, setDate] = useState(initialValues?.date ?? todayIso());
 	const [weight, setWeight] = useState(
@@ -63,6 +66,8 @@ export function WeightForm({
 	const [note, setNote] = useState(initialValues?.note ?? "");
 	const [error, setError] = useState<string | null>(null);
 	const [calendarOpen, setCalendarOpen] = useState(false);
+	const [photoFile, setPhotoFile] = useState<File | null>(null);
+	const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -98,7 +103,7 @@ export function WeightForm({
 		}
 
 		try {
-			await onSubmit(parsed.data);
+			await onSubmit({ ...parsed.data, photoFile: photoFile ?? undefined });
 		} catch (submitError) {
 			setError(
 				submitError instanceof Error ? submitError.message : "Unable to save",
@@ -157,6 +162,29 @@ export function WeightForm({
 					aria-describedby={error ? "weight-error" : undefined}
 				/>
 			</div>
+
+			{enablePhoto ? (
+				<div className="space-y-2">
+					<Label htmlFor="weight-photo">Progress photo (optional)</Label>
+					<Input
+						id="weight-photo"
+						type="file"
+						accept="image/jpeg,image/png,image/webp,image/heic"
+						onChange={(event) => {
+							const file = event.target.files?.[0] ?? null;
+							setPhotoFile(file);
+							setPhotoPreview(file ? URL.createObjectURL(file) : null);
+						}}
+					/>
+					{photoPreview ? (
+						<img
+							src={photoPreview}
+							alt="Selected progress preview"
+							className="max-h-40 w-full rounded-md object-cover"
+						/>
+					) : null}
+				</div>
+			) : null}
 
 			<div className="space-y-2">
 				<Label htmlFor="weight-note">Note (optional)</Label>

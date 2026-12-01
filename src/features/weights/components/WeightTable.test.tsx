@@ -12,6 +12,10 @@ vi.mock("../queries", () => ({
 	useRemoveWeight: () => ({ mutateAsync: mocks.remove, isPending: false }),
 }));
 
+vi.mock("#/features/photos/upload-photo", () => ({
+	uploadPhotoFile: vi.fn(),
+}));
+
 vi.mock("sonner", () => ({
 	toast: { success: vi.fn(), error: vi.fn() },
 }));

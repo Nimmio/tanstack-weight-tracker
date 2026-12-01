@@ -37,6 +37,14 @@ class IntersectionObserverMock {
 vi.stubGlobal("ResizeObserver", ResizeObserverMock);
 vi.stubGlobal("IntersectionObserver", IntersectionObserverMock);
 
+if (!URL.createObjectURL) {
+	URL.createObjectURL = vi.fn(() => "blob:preview");
+}
+
+if (!URL.revokeObjectURL) {
+	URL.revokeObjectURL = vi.fn();
+}
+
 if (!Element.prototype.scrollIntoView) {
 	Element.prototype.scrollIntoView = vi.fn();
 }
