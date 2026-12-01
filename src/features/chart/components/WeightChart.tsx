@@ -1,3 +1,4 @@
+import { LineChart as LineChartIcon } from "lucide-react";
 import { useState } from "react";
 import {
 	CartesianGrid,
@@ -15,13 +16,20 @@ import {
 	ChartTooltip,
 	ChartTooltipContent,
 } from "#/components/ui/chart";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
-import { parseIsoDate, todayIso } from "#/lib/dates";
+import { todayIso } from "#/lib/dates";
+import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
+import { m } from "#/paraglide/messages";
 import { buildSeries, type ChartPoint } from "../buildSeries";
 
 export type RangeKey = "30" | "90" | "365" | "all";
@@ -123,23 +131,41 @@ export function WeightChart({
 
 	const config = {
 		weight: {
-			label: `Weight (${symbol})`,
+			label: m.weight_series_label({ unit: symbol }),
 			color: "var(--chart-1)",
 		},
 	} satisfies ChartConfig;
 
 	if (entries.length === 0 && photos.length === 0) {
 		return (
-			<div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
-				Add a weight entry to see your trend.
+			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
+				<LineChartIcon
+					className="size-8 text-muted-foreground"
+					aria-hidden="true"
+				/>
+				<p className="text-sm text-muted-foreground">
+					{m.add_weight_to_see_trend()}
+				</p>
 			</div>
 		);
 	}
 
+	const weightedPoints = data.filter(
+		(point): point is typeof point & { weight: number } =>
+			point.weight !== null,
+	);
+	const firstWeight = weightedPoints[0]?.weight;
+	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
+	const photoPoints = data.filter((point) => point.photos.length > 0);
+
+	const openPhotoDay = (point: ChartPoint) => {
+		onPhotoDayClick?.(point.date, point.photos as PhotoWithUrl[]);
+	};
+
 	return (
 		<div className="space-y-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="text-sm font-medium">Weight trend</p>
+				<p className="text-sm font-medium">{m.weight_trend()}</p>
 				<ToggleGroup
 					type="single"
 					size="sm"
@@ -149,16 +175,25 @@ export function WeightChart({
 							setRange(value as RangeKey);
 						}
 					}}
-					aria-label="Chart time range"
+					aria-label={m.chart_range_label()}
+					className="w-full overflow-x-auto sm:w-auto"
 				>
-					<ToggleGroupItem value="30">30 days</ToggleGroupItem>
-					<ToggleGroupItem value="90">90 days</ToggleGroupItem>
-					<ToggleGroupItem value="365">1 year</ToggleGroupItem>
-					<ToggleGroupItem value="all">All</ToggleGroupItem>
+					<ToggleGroupItem value="30">{m.range_30d()}</ToggleGroupItem>
+					<ToggleGroupItem value="90">{m.range_90d()}</ToggleGroupItem>
+					<ToggleGroupItem value="365">{m.range_1y()}</ToggleGroupItem>
+					<ToggleGroupItem value="all">{m.range_all()}</ToggleGroupItem>
 				</ToggleGroup>
 			</div>
 
-			<figure aria-label={`Weight trend in ${symbol}`} className="m-0">
+			<figure aria-label={m.weight_trend()} className="m-0">
+				{firstWeight !== undefined && lastWeight !== undefined ? (
+					<p className="sr-only">
+						{m.chart_summary({
+							from: `${formatNumber(firstWeight)} ${symbol}`,
+							to: `${formatNumber(lastWeight)} ${symbol}`,
+						})}
+					</p>
+				) : null}
 				<ChartContainer
 					config={config}
 					className="h-[220px] w-full sm:h-[320px]"
@@ -167,12 +202,7 @@ export function WeightChart({
 						<CartesianGrid vertical={false} />
 						<XAxis
 							dataKey="date"
-							tickFormatter={(value: string) =>
-								parseIsoDate(value).toLocaleDateString(undefined, {
-									month: "short",
-									day: "numeric",
-								})
-							}
+							tickFormatter={(value: string) => formatDate(value, "short")}
 							tickMargin={8}
 							minTickGap={24}
 						/>
@@ -193,7 +223,10 @@ export function WeightChart({
 								strokeWidth={1.5}
 								strokeDasharray="4 4"
 								label={{
-									value: `Goal ${goalValue} ${symbol}`,
+									value: m.goal_line_label({
+										value: formatNumber(goalValue),
+										unit: symbol,
+									}),
 									position: "insideTopRight",
 									fill: "var(--foreground)",
 									fontSize: 12,
@@ -211,14 +244,27 @@ export function WeightChart({
 									return <g />;
 								}
 								return (
+									// biome-ignore lint/a11y/useSemanticElements: SVG chart markers cannot be button elements
 									<circle
 										cx={props.cx}
 										cy={props.cy}
-										r={5}
+										r={7}
 										fill="var(--chart-2)"
 										stroke="var(--background)"
 										strokeWidth={2}
-										className="pointer-events-none"
+										role="button"
+										tabIndex={0}
+										aria-label={m.photo_marker({
+											date: formatDate(point.date, "long"),
+										})}
+										className="cursor-pointer"
+										onClick={() => openPhotoDay(point)}
+										onKeyDown={(event) => {
+											if (event.key === "Enter" || event.key === " ") {
+												event.preventDefault();
+												openPhotoDay(point);
+											}
+										}}
 									/>
 								);
 							}}
@@ -227,25 +273,52 @@ export function WeightChart({
 				</ChartContainer>
 			</figure>
 
-			{onPhotoDayClick && data.some((point) => point.photos.length > 0) ? (
+			{onPhotoDayClick && photoPoints.length > 0 ? (
 				<div className="flex flex-wrap items-center gap-2 text-sm">
-					<span className="text-muted-foreground">Photo days:</span>
-					{data
-						.filter((point) => point.photos.length > 0)
-						.map((point) => (
+					<span className="text-muted-foreground">{m.photo_days()}</span>
+					{photoPoints.length <= 4 ? (
+						photoPoints.map((point) => (
 							<Button
 								key={point.date}
 								type="button"
 								variant="outline"
 								size="sm"
-								aria-label={`Open photos from ${point.date}`}
-								onClick={() =>
-									onPhotoDayClick(point.date, point.photos as PhotoWithUrl[])
-								}
+								aria-label={m.open_photos_from({
+									date: formatDate(point.date, "long"),
+								})}
+								onClick={() => openPhotoDay(point)}
 							>
-								{point.date}
+								{formatDate(point.date, "medium")}
 							</Button>
-						))}
+						))
+					) : (
+						<Popover>
+							<PopoverTrigger asChild>
+								<Button type="button" variant="outline" size="sm">
+									{m.n_photo_days({ count: photoPoints.length })}
+								</Button>
+							</PopoverTrigger>
+							<PopoverContent align="start" className="w-60 p-1">
+								<div className="flex flex-col">
+									{photoPoints.map((point) => (
+										<Button
+											key={point.date}
+											type="button"
+											variant="ghost"
+											size="sm"
+											className="justify-start"
+											aria-label={m.open_photos_from({
+												date: formatDate(point.date, "long"),
+											})}
+											onClick={() => openPhotoDay(point)}
+										>
+											{formatDate(point.date, "medium")}
+										</Button>
+									))}
+								</div>
+							</PopoverContent>
+						</Popover>
+					)}
 				</div>
 			) : null}
 		</div>

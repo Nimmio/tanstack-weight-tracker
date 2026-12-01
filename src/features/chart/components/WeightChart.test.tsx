@@ -53,9 +53,9 @@ describe("WeightChart", () => {
 		);
 
 		expect(
-			screen.getByRole("figure", { name: "Weight trend in kg" }),
+			screen.getByRole("figure", { name: "Weight trend" }),
 		).toBeInTheDocument();
-		expect(screen.getByRole("radio", { name: "30 days" })).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: "30D" })).toBeInTheDocument();
 		expect(screen.getByRole("radio", { name: "All" })).toBeInTheDocument();
 	});
 

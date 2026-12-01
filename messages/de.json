@@ -89,5 +89,6 @@
   "actions": "Aktionen",
   "change": "Änderung",
   "on_track": "Auf Kurs",
-  "off_track": "Bewegt sich vom Ziel weg"
+  "off_track": "Bewegt sich vom Ziel weg",
+  "photo_marker": "Fotos vom {date} anzeigen"
 }

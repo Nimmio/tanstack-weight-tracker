@@ -89,5 +89,6 @@
   "actions": "Actions",
   "change": "Change",
   "on_track": "On track",
-  "off_track": "Moving away from your goal"
+  "off_track": "Moving away from your goal",
+  "photo_marker": "Show photos from {date}"
 }
