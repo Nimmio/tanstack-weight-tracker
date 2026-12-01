@@ -124,5 +124,15 @@
   "compressing": "Compressing...",
   "upload_progress": "Upload progress",
   "photo_uploaded": "Photo uploaded",
-  "upload_failed": "Upload failed"
+  "upload_failed": "Upload failed",
+  "goal_start_helper": "Used to calculate your progress",
+  "rate_hint": "That's about {value} per week",
+  "rate_warning": "More than 1 kg per week may be hard to sustain.",
+  "clear": "Clear",
+  "goal_target_weight": "Target weight ({unit})",
+  "goal_start_weight": "Start weight ({unit}, optional)",
+  "goal_target_date": "Target date (optional)",
+  "check_goal": "Check the goal values",
+  "invalid_start": "Enter a valid start weight in {unit}",
+  "target_required": "Enter a target weight in {unit}"
 }

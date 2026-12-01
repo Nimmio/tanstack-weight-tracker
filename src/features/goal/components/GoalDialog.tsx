@@ -7,6 +7,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import { useWeightUnit } from "#/features/settings/queries";
+import { useWeights } from "#/features/weights/queries";
 import { m } from "#/paraglide/messages";
 import { useGoal, useUpsertGoal } from "../queries";
 import { GoalForm } from "./GoalForm";
@@ -28,6 +29,9 @@ export function GoalDialog({ open, onOpenChange }: GoalDialogProps) {
 	const goal = useGoal().data;
 	const unit = useWeightUnit();
 	const upsert = useUpsertGoal();
+	const entries = useWeights().data ?? [];
+	const oldestWeight = entries[entries.length - 1]?.weightKg;
+	const currentWeight = entries[0]?.weightKg;
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,6 +45,8 @@ export function GoalDialog({ open, onOpenChange }: GoalDialogProps) {
 				<GoalForm
 					unit={unit}
 					initialValues={goal ?? undefined}
+					defaultStartWeightKg={oldestWeight}
+					currentWeightKg={currentWeight}
 					isSubmitting={upsert.isPending}
 					onCancel={() => onOpenChange(false)}
 					onSubmit={async (values) => {

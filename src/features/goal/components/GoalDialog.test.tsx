@@ -19,6 +19,10 @@ vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
 }));
 
+vi.mock("#/features/weights/queries", () => ({
+	useWeights: () => ({ data: [] }),
+}));
+
 vi.mock("../queries", () => ({
 	useGoal: () => ({ data: mocks.goal }),
 	useUpsertGoal: () => ({ mutateAsync: mocks.upsert, isPending: false }),
