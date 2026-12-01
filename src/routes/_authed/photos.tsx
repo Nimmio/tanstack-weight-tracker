@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PhotoGallery } from "#/features/photos/components/PhotoGallery";
+import { photosQueryOptions } from "#/features/photos/queries";
 
 export const Route = createFileRoute("/_authed/photos")({
+	loader: async ({ context }) => {
+		await context.queryClient.ensureQueryData(
+			photosQueryOptions(context.user.id),
+		);
+	},
 	component: PhotosPage,
 });
 
