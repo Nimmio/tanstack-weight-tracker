@@ -5,11 +5,14 @@ import { WeightTable } from "./WeightTable";
 const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	remove: vi.fn(),
+	create: vi.fn(),
+	toastSuccess: vi.fn(),
 }));
 
 vi.mock("../queries", () => ({
 	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),
 	useRemoveWeight: () => ({ mutateAsync: mocks.remove, isPending: false }),
+	useCreateWeight: () => ({ mutateAsync: mocks.create, isPending: false }),
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -32,7 +35,7 @@ vi.mock("#/features/photos/upload-photo", () => ({
 }));
 
 vi.mock("sonner", () => ({
-	toast: { success: vi.fn(), error: vi.fn() },
+	toast: { success: mocks.toastSuccess, error: vi.fn() },
 }));
 
 const entries = [
@@ -86,8 +89,9 @@ describe("WeightTable", () => {
 		});
 	});
 
-	it("asks for confirmation before deleting", async () => {
+	it("deletes immediately and offers an undo", async () => {
 		mocks.remove.mockResolvedValue({ removed: true });
+		mocks.create.mockResolvedValue({});
 		render(<WeightTable entries={entries} unit="KG" />);
 
 		fireEvent.click(
@@ -95,11 +99,24 @@ describe("WeightTable", () => {
 				name: /Delete entry from/,
 			})[0],
 		);
-		expect(await screen.findByText("Delete this entry?")).toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
 		await waitFor(() => {
 			expect(mocks.remove).toHaveBeenCalledWith("entry-1");
+		});
+		expect(screen.queryByText("Delete this entry?")).not.toBeInTheDocument();
+
+		const options = mocks.toastSuccess.mock.calls.at(-1)?.[1] as {
+			action: { label: string; onClick: () => void };
+		};
+		expect(options.action.label).toBe("Undo");
+		options.action.onClick();
+
+		await waitFor(() => {
+			expect(mocks.create).toHaveBeenCalledWith({
+				date: "2026-01-02",
+				weightKg: 72.4,
+				note: "Morning",
+			});
 		});
 	});
 

@@ -7,16 +7,6 @@ import {
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -46,7 +36,7 @@ import { authClient } from "#/lib/auth-client";
 import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
-import { useRemoveWeight, useUpdateWeight } from "../queries";
+import { useCreateWeight, useRemoveWeight, useUpdateWeight } from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
 
@@ -68,11 +58,11 @@ type WeightTableProps = {
  */
 export function WeightTable({ entries, unit }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
-	const [deleting, setDeleting] = useState<WeightEntryDto | null>(null);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
+	const createWeight = useCreateWeight();
 
 	const changeFor = useCallback(
 		(entry: WeightEntryDto) => {
@@ -81,6 +71,40 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 			return previous ? entry.weightKg - previous.weightKg : null;
 		},
 		[entries],
+	);
+
+	const handleDelete = useCallback(
+		(entry: WeightEntryDto) => {
+			void removeWeight
+				.mutateAsync(entry.id)
+				.then(() => {
+					toast.success(m.weight_deleted(), {
+						action: {
+							label: m.undo(),
+							onClick: () => {
+								void createWeight
+									.mutateAsync({
+										date: entry.date,
+										weightKg: entry.weightKg,
+										note: entry.note ?? undefined,
+									})
+									.then(() => toast.success(m.weight_added()))
+									.catch((error: unknown) => {
+										toast.error(
+											error instanceof Error ? error.message : m.unable_save(),
+										);
+									});
+							},
+						},
+					});
+				})
+				.catch((error: unknown) => {
+					toast.error(
+						error instanceof Error ? error.message : m.delete_entry_error(),
+					);
+				});
+		},
+		[removeWeight, createWeight],
 	);
 
 	const columns = useMemo(
@@ -159,7 +183,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											aria-label={m.delete_entry_aria({
 												date: formatDate(row.original.date, "medium"),
 											})}
-											onClick={() => setDeleting(row.original)}
+											onClick={() => handleDelete(row.original)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
 										</Button>
@@ -171,7 +195,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					),
 				}),
 			]),
-		[unit, changeFor],
+		[unit, changeFor, handleDelete],
 	);
 
 	const table = useTable({ features, columns, data: entries });
@@ -284,7 +308,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											aria-label={m.delete_entry_aria({
 												date: formatDate(entry.date, "medium"),
 											})}
-											onClick={() => setDeleting(entry)}
+											onClick={() => handleDelete(entry)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
 										</Button>
@@ -346,46 +370,6 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					) : null}
 				</DialogContent>
 			</Dialog>
-
-			<AlertDialog
-				open={Boolean(deleting)}
-				onOpenChange={(open) => !open && setDeleting(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>{m.delete_entry_title()}</AlertDialogTitle>
-						<AlertDialogDescription>
-							{m.delete_entry_description()}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
-						<AlertDialogAction
-							disabled={removeWeight.isPending}
-							onClick={() => {
-								if (!deleting) {
-									return;
-								}
-								void removeWeight
-									.mutateAsync(deleting.id)
-									.then(() => {
-										toast.success(m.weight_deleted());
-										setDeleting(null);
-									})
-									.catch((error: unknown) => {
-										toast.error(
-											error instanceof Error
-												? error.message
-												: m.delete_entry_error(),
-										);
-									});
-							}}
-						>
-							{m.delete()}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
 		</>
 	);
 }
