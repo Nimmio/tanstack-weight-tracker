@@ -7,6 +7,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import type { AxisDomain } from "recharts/types/util/types";
 import { Button } from "#/components/ui/button";
 import {
 	type ChartConfig,
@@ -105,6 +106,16 @@ export function WeightChart({
 		filterByRange(buildSeries(entries, photos), range),
 	);
 	const symbol = unitSymbol(unit);
+	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
+	const yDomain: AxisDomain = goalValue
+		? [
+				(min: number) => Math.floor(Math.min(min, goalValue) - 1),
+				(max: number) => Math.ceil(max + 1),
+			]
+		: [
+				(min: number) => Math.floor(min - 1),
+				(max: number) => Math.ceil(max + 1),
+			];
 	const data = series.map((point) => ({
 		...point,
 		weight: point.weightKg === null ? null : toDisplay(point.weightKg, unit),
@@ -148,7 +159,10 @@ export function WeightChart({
 			</div>
 
 			<figure aria-label={`Weight trend in ${symbol}`} className="m-0">
-				<ChartContainer config={config} className="h-[320px] w-full">
+				<ChartContainer
+					config={config}
+					className="h-[220px] w-full sm:h-[320px]"
+				>
 					<LineChart data={data} margin={{ left: 8, right: 16, top: 8 }}>
 						<CartesianGrid vertical={false} />
 						<XAxis
@@ -165,19 +179,25 @@ export function WeightChart({
 						<YAxis
 							unit={` ${symbol}`}
 							width={64}
-							domain={["auto", "auto"]}
+							domain={yDomain}
 							tickMargin={4}
 						/>
 						<ChartTooltip
 							cursor={false}
 							content={<ChartTooltipContent indicator="line" />}
 						/>
-						{goal ? (
+						{goal && goalValue !== null ? (
 							<ReferenceLine
-								y={toDisplay(goal.targetWeightKg, unit)}
-								stroke="var(--chart-3)"
+								y={goalValue}
+								stroke="var(--muted-foreground)"
+								strokeWidth={1.5}
 								strokeDasharray="4 4"
-								label={`Goal ${toDisplay(goal.targetWeightKg, unit)} ${symbol}`}
+								label={{
+									value: `Goal ${goalValue} ${symbol}`,
+									position: "insideTopRight",
+									fill: "var(--foreground)",
+									fontSize: 12,
+								}}
 							/>
 						) : null}
 						<Line
