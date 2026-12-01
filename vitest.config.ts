@@ -1,6 +1,13 @@
 import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import viteReact from "@vitejs/plugin-react";
+
+const loadedEnv = loadEnv("test", process.cwd(), "");
+const testDatabaseUrl =
+	process.env.TEST_DATABASE_URL ??
+	loadedEnv.TEST_DATABASE_URL ??
+	"postgresql://postgres:postgres@localhost:5433/weight_tracker_test";
 
 /**
  * Vitest configuration for unit, component, and integration tests.
@@ -18,6 +25,9 @@ export default defineConfig({
 	test: {
 		environment: "jsdom",
 		globals: false,
+		env: {
+			DATABASE_URL: testDatabaseUrl,
+		},
 		setupFiles: ["./src/test/setup.ts"],
 		globalSetup: ["./src/test/global-setup.ts"],
 		include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.test.{ts,tsx}"],
