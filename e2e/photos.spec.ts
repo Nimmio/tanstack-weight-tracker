@@ -8,7 +8,7 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 }) => {
 	await signUp(page);
 
-	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add weight/ }).click();
 	await page.getByLabel("Weight (kg)").fill("72");
 	await page.locator("#weight-photo").setInputFiles(photo);
@@ -24,7 +24,7 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 		timeout: 10_000,
 	});
 
-	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add photo/ }).click();
 	await page.locator("#photo-file").setInputFiles(photo);
 	await page.getByRole("button", { name: "Upload" }).click();

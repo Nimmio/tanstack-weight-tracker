@@ -35,7 +35,7 @@ export async function signUp(
 	);
 	await page.getByLabel("Name").fill("Playwright User");
 	await page.getByLabel("Email").fill(email);
-	await page.getByLabel("Password").fill("password123");
+	await page.getByLabel("Password", { exact: true }).fill("password123");
 	if (options.unit === "lb") {
 		await page.getByRole("radio", { name: "Pounds" }).click();
 	}
@@ -57,7 +57,7 @@ export async function addWeight(
 	weight: string,
 	unit: "kg" | "lb" = "kg",
 ) {
-	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add weight/ }).click();
 	await page.getByLabel(`Weight (${unit})`).fill(weight);
 	await page.getByRole("button", { name: "Save weight" }).click();
