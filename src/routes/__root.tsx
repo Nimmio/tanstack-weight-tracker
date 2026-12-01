@@ -1,4 +1,6 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/manrope";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,

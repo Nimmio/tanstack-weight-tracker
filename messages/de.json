@@ -197,5 +197,6 @@
   "settings": "Einstellungen",
   "account_name": "Name",
   "saved": "Gespeichert",
-  "export_data": "Daten exportieren"
+  "export_data": "Daten exportieren",
+  "query_error": "Deine Daten konnten nicht geladen werden."
 }

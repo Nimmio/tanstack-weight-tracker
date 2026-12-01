@@ -37,6 +37,25 @@ export function Dashboard() {
 		photos: PhotoWithUrl[];
 	} | null>(null);
 
+	if (weights.isError || goal.isError || photos.isError) {
+		return (
+			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
+				<p className="font-medium">{m.query_error()}</p>
+				<Button
+					type="button"
+					variant="outline"
+					onClick={() => {
+						void weights.refetch();
+						void goal.refetch();
+						void photos.refetch();
+					}}
+				>
+					{m.retry()}
+				</Button>
+			</div>
+		);
+	}
+
 	if (weights.isLoading || goal.isLoading || photos.isLoading) {
 		return (
 			<div className="space-y-4">

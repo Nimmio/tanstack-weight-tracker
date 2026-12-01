@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Loader2, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { DatePickerField } from "#/components/DatePickerField";
 import { PhotoPicker } from "#/components/PhotoPicker";
@@ -74,10 +74,6 @@ export function WeightForm({
 	const [photoFile, setPhotoFile] = useState<File | null>(null);
 
 	const existing = existingEntries.find((entry) => entry.date === date);
-	const savingLabel = isSubmitting
-		? m.saving()
-		: (submitLabel ?? m.save_weight());
-
 	const step = (direction: 1 | -1) => {
 		const current = Number(weight.replace(",", "."));
 		const next = (Number.isFinite(current) ? current : 0) + direction * 0.1;
@@ -272,7 +268,14 @@ export function WeightForm({
 					</Button>
 				) : null}
 				<Button type="submit" disabled={isSubmitting}>
-					{savingLabel}
+					{isSubmitting ? (
+						<>
+							<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+							{m.saving()}
+						</>
+					) : (
+						(submitLabel ?? m.save_weight())
+					)}
 				</Button>
 			</div>
 		</form>
