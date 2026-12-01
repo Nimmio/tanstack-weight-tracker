@@ -12,17 +12,31 @@ import { AddPhotoDialog } from "#/features/photos/components/AddPhotoDialog";
 import { QuickAddWeight } from "#/features/weights/components/QuickAddWeight";
 import { m } from "#/paraglide/messages";
 
+type AddMenuProps = {
+	variant?: "header" | "tab";
+	enableShortcuts?: boolean;
+};
+
 /**
- * Single header action that opens either the weight or the photo flow. The
+ * Single add action that opens either the weight or the photo flow. The
  * "W" and "P" shortcuts are ignored while typing or while a dialog is open.
  *
+ * @param props.variant - Header button or round mobile tab-bar button.
+ * @param props.enableShortcuts - Whether global keyboard shortcuts are active.
  * @returns The add button and both controlled dialogs.
  */
-export function AddMenu() {
+export function AddMenu({
+	variant = "header",
+	enableShortcuts = true,
+}: AddMenuProps) {
 	const [weightOpen, setWeightOpen] = useState(false);
 	const [photoOpen, setPhotoOpen] = useState(false);
 
 	useEffect(() => {
+		if (!enableShortcuts) {
+			return;
+		}
+
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.metaKey || event.ctrlKey || event.altKey) {
 				return;
@@ -55,18 +69,31 @@ export function AddMenu() {
 
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, []);
+	}, [enableShortcuts]);
 
 	return (
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button type="button" size="sm">
-						<Plus className="size-4" aria-hidden="true" />
-						{m.add()}
-					</Button>
+					{variant === "tab" ? (
+						<button
+							type="button"
+							aria-label={m.add()}
+							className="-mt-6 flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						>
+							<Plus className="size-6" aria-hidden="true" />
+						</button>
+					) : (
+						<Button type="button" size="sm">
+							<Plus className="size-4" aria-hidden="true" />
+							{m.add()}
+						</Button>
+					)}
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-48">
+				<DropdownMenuContent
+					align={variant === "tab" ? "center" : "end"}
+					className="w-48"
+				>
 					<DropdownMenuItem onSelect={() => setWeightOpen(true)}>
 						<Scale className="size-4" aria-hidden="true" />
 						{m.add_weight()}

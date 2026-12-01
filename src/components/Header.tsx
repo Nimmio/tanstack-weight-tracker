@@ -51,7 +51,11 @@ export default function Header() {
 				)}
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-					{!isAuthPage && session?.user ? <AddMenu /> : null}
+					{!isAuthPage && session?.user ? (
+						<div className="hidden sm:block">
+							<AddMenu />
+						</div>
+					) : null}
 					{!isAuthPage && !session?.user ? (
 						<Link
 							to="/login"

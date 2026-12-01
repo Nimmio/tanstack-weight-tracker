@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
+import { MobileTabBar } from "#/components/MobileTabBar";
 import { Toaster } from "#/components/ui/sonner";
 import { getLocale } from "#/paraglide/runtime";
 import { ErrorFallback, NotFound } from "../components/ErrorFallback";
@@ -70,11 +71,17 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
 				<HeadContent />
 			</head>
-			<body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)]">
+			<body className="pb-20 font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)] sm:pb-0">
 				<Header />
 				{children}
 				<Footer />
-				<Toaster richColors position="top-center" />
+				<MobileTabBar />
+				<Toaster
+					richColors
+					position="bottom-center"
+					offset={16}
+					mobileOffset={{ bottom: 88 }}
+				/>
 				<TanStackDevtools
 					config={{
 						position: "bottom-right",
