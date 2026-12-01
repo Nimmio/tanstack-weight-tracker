@@ -84,7 +84,10 @@ export function PhotoPicker({
 			{files.length > 0 ? (
 				<div className={multiple ? "grid grid-cols-2 gap-2" : "relative"}>
 					{files.map((file, index) => (
-						<div key={`${file.name}-${index}`} className="relative">
+						<div
+							key={`${file.name}-${file.size}-${file.lastModified}`}
+							className="relative"
+						>
 							<img
 								src={previewUrls[index]}
 								alt={m.photo_preview_alt()}
