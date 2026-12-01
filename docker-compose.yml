@@ -45,11 +45,14 @@ services:
     depends_on:
       minio:
         condition: service_healthy
+    volumes:
+      - ./docker/minio-cors.xml:/cors.xml:ro
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 minioadmin minioadmin &&
       mc mb --ignore-existing local/weight-tracker-photos &&
-      mc anonymous set none local/weight-tracker-photos
+      mc anonymous set none local/weight-tracker-photos &&
+      mc cors set local/weight-tracker-photos /cors.xml
       "
     restart: "no"
 
