@@ -1,7 +1,6 @@
-# shadcn instructions
+# Project notes
 
-Use the latest version of Shadcn to install new components, like this command to add a button component:
-
-```bash
-pnpm dlx shadcn@latest add button
-```
+- Package manager: npm (`package-lock.json`). Do not use pnpm.
+- Run `npm run check` and `npm test` before committing.
+- Install shadcn components with `npx shadcn@latest add <name>`.
+- Database: `npm run infra:up`, then `npm run db:migrate`.
