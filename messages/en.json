@@ -148,5 +148,20 @@
   "photo_deleted": "Photo deleted",
   "delete_photo_error": "Unable to delete photo",
   "new_date": "New date",
-  "save_date": "Save date"
+  "save_date": "Save date",
+  "auth_brand_tagline": "Track your progress privately",
+  "auth_password_rule": "At least 8 characters",
+  "auth_unit_hint": "You can change this later in the account menu.",
+  "show_password": "Show password",
+  "hide_password": "Hide password",
+  "signin_description": "Sign in to continue tracking your progress.",
+  "signup_description": "Track weight, photos, and goals in one private place.",
+  "no_account": "No account yet?",
+  "create_one": "Create one",
+  "have_account": "Already have an account?",
+  "create_account": "Create account",
+  "creating_account": "Creating account...",
+  "signing_in": "Signing in...",
+  "preferred_unit": "Preferred weight unit",
+  "weight_unit": "Weight unit"
 }

@@ -1,14 +1,17 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { PasswordInput } from "#/components/ui/password-input";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { updateSettings } from "#/features/settings/server/settings";
 import { authClient } from "#/lib/auth-client";
+import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { signupSchema } from "../schemas";
 
@@ -66,19 +69,19 @@ export function SignupForm() {
 	const fields = [
 		{
 			name: "name" as const,
-			label: "Name",
+			label: m.name(),
 			type: "text",
 			autoComplete: "name",
 		},
 		{
 			name: "email" as const,
-			label: "Email",
+			label: m.email(),
 			type: "email",
 			autoComplete: "email",
 		},
 		{
 			name: "password" as const,
-			label: "Password",
+			label: m.password(),
 			type: "password",
 			autoComplete: "new-password",
 		},
@@ -105,20 +108,34 @@ export function SignupForm() {
 				>
 					{(field) => {
 						const error = getFieldError(field.state.meta.errors[0]);
+						const inputProps = {
+							id: field.name,
+							name: field.name,
+							autoComplete: config.autoComplete,
+							value: field.state.value,
+							onBlur: field.handleBlur,
+							onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+								field.handleChange(event.target.value),
+							"aria-invalid": Boolean(error),
+							"aria-describedby": error ? `${field.name}-error` : undefined,
+						};
 						return (
 							<div className="space-y-2">
 								<Label htmlFor={field.name}>{config.label}</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									type={config.type}
-									autoComplete={config.autoComplete}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-									aria-invalid={Boolean(error)}
-									aria-describedby={error ? `${field.name}-error` : undefined}
-								/>
+								{config.name === "password" ? (
+									<PasswordInput {...inputProps} autoFocus={false} />
+								) : (
+									<Input
+										{...inputProps}
+										type={config.type}
+										autoFocus={config.name === "name"}
+									/>
+								)}
+								{config.name === "password" ? (
+									<p className="text-xs text-muted-foreground">
+										{m.auth_password_rule()}
+									</p>
+								) : null}
 								{error ? (
 									<p
 										id={`${field.name}-error`}
@@ -134,12 +151,20 @@ export function SignupForm() {
 			))}
 
 			<div className="space-y-2">
-				<p className="text-sm font-medium">Preferred weight unit</p>
+				<p className="text-sm font-medium">{m.preferred_unit()}</p>
 				<UnitToggle value={weightUnit} onChange={setWeightUnit} />
+				<p className="text-xs text-muted-foreground">{m.auth_unit_hint()}</p>
 			</div>
 
 			{serverError ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p
+					role="alert"
+					className="flex items-start gap-2 text-sm text-destructive"
+				>
+					<TriangleAlert
+						className="mt-0.5 size-4 shrink-0"
+						aria-hidden="true"
+					/>
 					{serverError}
 				</p>
 			) : null}
@@ -151,15 +176,15 @@ export function SignupForm() {
 						className="w-full"
 						disabled={isSubmitting || !ready}
 					>
-						{isSubmitting ? "Creating account..." : "Create account"}
+						{isSubmitting ? m.creating_account() : m.create_account()}
 					</Button>
 				)}
 			</form.Subscribe>
 
 			<p className="text-center text-sm text-muted-foreground">
-				Already have an account?{" "}
+				{m.have_account()}{" "}
 				<Link to="/login" className="font-medium underline">
-					Sign in
+					{m.sign_in()}
 				</Link>
 			</p>
 		</form>

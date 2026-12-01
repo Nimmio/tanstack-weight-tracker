@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AuthPreferences } from "#/components/AuthPreferences";
 import {
 	Card,
 	CardContent,
@@ -7,6 +8,7 @@ import {
 	CardTitle,
 } from "#/components/ui/card";
 import { SignupForm } from "#/features/auth/components/SignupForm";
+import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/signup")({
 	component: SignupPage,
@@ -19,18 +21,28 @@ export const Route = createFileRoute("/signup")({
  */
 function SignupPage() {
 	return (
-		<main className="page-wrap flex min-h-[70vh] items-center justify-center px-4 py-12">
+		<main className="page-wrap flex min-h-[70vh] flex-col items-center justify-center px-4 py-12">
+			<div className="mb-6 flex flex-col items-center gap-1 text-center">
+				<div className="inline-flex items-center gap-2 text-base font-semibold text-foreground">
+					<span className="h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]" />
+					{m.app_title()}
+				</div>
+				<p className="text-sm text-muted-foreground">
+					{m.auth_brand_tagline()}
+				</p>
+			</div>
 			<Card className="w-full max-w-md">
 				<CardHeader>
-					<CardTitle>Create your account</CardTitle>
-					<CardDescription>
-						Track weight, photos, and goals in one private place.
-					</CardDescription>
+					<CardTitle>{m.signup_title()}</CardTitle>
+					<CardDescription>{m.signup_description()}</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<SignupForm />
 				</CardContent>
 			</Card>
+			<div className="mt-4">
+				<AuthPreferences />
+			</div>
 		</main>
 	);
 }

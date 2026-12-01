@@ -1,11 +1,14 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { PasswordInput } from "#/components/ui/password-input";
 import { authClient } from "#/lib/auth-client";
+import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { loginSchema } from "../schemas";
 
@@ -70,12 +73,13 @@ export function LoginForm() {
 					const error = getFieldError(field.state.meta.errors[0]);
 					return (
 						<div className="space-y-2">
-							<Label htmlFor={field.name}>Email</Label>
+							<Label htmlFor={field.name}>{m.email()}</Label>
 							<Input
 								id={field.name}
 								name={field.name}
 								type="email"
 								autoComplete="email"
+								autoFocus
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
@@ -107,11 +111,10 @@ export function LoginForm() {
 					const error = getFieldError(field.state.meta.errors[0]);
 					return (
 						<div className="space-y-2">
-							<Label htmlFor={field.name}>Password</Label>
-							<Input
+							<Label htmlFor={field.name}>{m.password()}</Label>
+							<PasswordInput
 								id={field.name}
 								name={field.name}
-								type="password"
 								autoComplete="current-password"
 								value={field.state.value}
 								onBlur={field.handleBlur}
@@ -133,7 +136,14 @@ export function LoginForm() {
 			</form.Field>
 
 			{serverError ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p
+					role="alert"
+					className="flex items-start gap-2 text-sm text-destructive"
+				>
+					<TriangleAlert
+						className="mt-0.5 size-4 shrink-0"
+						aria-hidden="true"
+					/>
 					{serverError}
 				</p>
 			) : null}
@@ -145,15 +155,15 @@ export function LoginForm() {
 						className="w-full"
 						disabled={isSubmitting || !ready}
 					>
-						{isSubmitting ? "Signing in..." : "Sign in"}
+						{isSubmitting ? m.signing_in() : m.sign_in()}
 					</Button>
 				)}
 			</form.Subscribe>
 
 			<p className="text-center text-sm text-muted-foreground">
-				No account yet?{" "}
+				{m.no_account()}{" "}
 				<Link to="/signup" className="font-medium underline">
-					Create one
+					{m.create_one()}
 				</Link>
 			</p>
 		</form>

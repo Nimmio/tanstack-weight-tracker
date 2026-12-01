@@ -1,4 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
+import { m } from "#/paraglide/messages";
 import type { WeightUnit } from "../schemas";
 
 type UnitToggleProps = {
@@ -21,7 +22,7 @@ export function UnitToggle({
 	value,
 	onChange,
 	disabled,
-	ariaLabel = "Weight unit",
+	ariaLabel = m.weight_unit(),
 }: UnitToggleProps) {
 	return (
 		<ToggleGroup
@@ -36,10 +37,18 @@ export function UnitToggle({
 			aria-label={ariaLabel}
 			size="sm"
 		>
-			<ToggleGroupItem value="KG" aria-label="Kilograms">
+			<ToggleGroupItem
+				value="KG"
+				aria-label={m.kilograms()}
+				className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+			>
 				kg
 			</ToggleGroupItem>
-			<ToggleGroupItem value="LB" aria-label="Pounds">
+			<ToggleGroupItem
+				value="LB"
+				aria-label={m.pounds()}
+				className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+			>
 				lb
 			</ToggleGroupItem>
 		</ToggleGroup>

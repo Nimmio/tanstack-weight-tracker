@@ -148,5 +148,20 @@
   "photo_deleted": "Foto gelöscht",
   "delete_photo_error": "Foto konnte nicht gelöscht werden",
   "new_date": "Neues Datum",
-  "save_date": "Datum speichern"
+  "save_date": "Datum speichern",
+  "auth_brand_tagline": "Verfolge deinen Fortschritt privat",
+  "auth_password_rule": "Mindestens 8 Zeichen",
+  "auth_unit_hint": "Du kannst dies später im Kontomenü ändern.",
+  "show_password": "Passwort anzeigen",
+  "hide_password": "Passwort verbergen",
+  "signin_description": "Melde dich an, um deinen Fortschritt weiter zu verfolgen.",
+  "signup_description": "Gewicht, Fotos und Ziele an einem privaten Ort.",
+  "no_account": "Noch kein Konto?",
+  "create_one": "Jetzt erstellen",
+  "have_account": "Schon ein Konto?",
+  "create_account": "Konto erstellen",
+  "creating_account": "Konto wird erstellt...",
+  "signing_in": "Anmeldung...",
+  "preferred_unit": "Bevorzugte Gewichtseinheit",
+  "weight_unit": "Gewichtseinheit"
 }
