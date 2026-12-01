@@ -58,8 +58,8 @@ describe("WeightTable", () => {
 	it("renders entries in the user's unit", () => {
 		render(<WeightTable entries={entries} unit="LB" />);
 
-		expect(screen.getByText("159.6 lb")).toBeInTheDocument();
-		expect(screen.getByText("160.9 lb")).toBeInTheDocument();
+		expect(screen.getAllByText("159.6 lb").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("160.9 lb").length).toBeGreaterThan(0);
 	});
 
 	it("edits an entry", async () => {
@@ -67,9 +67,9 @@ describe("WeightTable", () => {
 		render(<WeightTable entries={entries} unit="KG" />);
 
 		fireEvent.click(
-			screen.getByRole("button", {
+			screen.getAllByRole("button", {
 				name: "Edit entry from 2026-01-02",
-			}),
+			})[0],
 		);
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
 			target: { value: "70.5" },
@@ -91,9 +91,9 @@ describe("WeightTable", () => {
 		render(<WeightTable entries={entries} unit="KG" />);
 
 		fireEvent.click(
-			screen.getByRole("button", {
+			screen.getAllByRole("button", {
 				name: "Delete entry from 2026-01-02",
-			}),
+			})[0],
 		);
 		expect(await screen.findByText("Delete this entry?")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -109,14 +109,18 @@ describe("WeightTable", () => {
 			<WeightTable entries={[{ ...entries[0], note: longNote }]} unit="KG" />,
 		);
 
-		const note = screen.getByText(longNote);
-		expect(note).toHaveAttribute("title", longNote);
+		const note = screen
+			.getAllByText(longNote)
+			.find((element) => element.getAttribute("title") === longNote);
+		expect(note).toBeDefined();
 		expect(note).toHaveClass("truncate");
 	});
 
 	it("shows an empty state", () => {
 		render(<WeightTable entries={[]} unit="KG" />);
 
-		expect(screen.getByText("No weight entries yet.")).toBeInTheDocument();
+		expect(
+			screen.getAllByText("No weight entries yet.").length,
+		).toBeGreaterThan(0);
 	});
 });

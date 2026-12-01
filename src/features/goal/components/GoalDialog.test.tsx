@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 		updatedAt: string;
 	},
 	upsert: vi.fn(),
+	onOpenChange: vi.fn(),
 }));
 
 vi.mock("#/features/settings/queries", () => ({
@@ -31,11 +32,10 @@ describe("GoalDialog", () => {
 	it("prompts for a goal and saves it", async () => {
 		mocks.goal = null;
 		mocks.upsert.mockResolvedValue({});
-		render(<GoalDialog />);
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
 
-		fireEvent.click(screen.getByRole("button", { name: "Set goal" }));
 		expect(
-			await screen.findByText("Choose a target weight to track your progress."),
+			screen.getByText("Choose a target weight to track your progress."),
 		).toBeInTheDocument();
 
 		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
@@ -50,9 +50,10 @@ describe("GoalDialog", () => {
 				targetDate: null,
 			});
 		});
+		expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
 	});
 
-	it("labels the trigger for an existing goal", () => {
+	it("uses the edit copy for an existing goal", () => {
 		mocks.goal = {
 			id: "goal-1",
 			targetWeightKg: 70,
@@ -61,10 +62,10 @@ describe("GoalDialog", () => {
 			createdAt: "2026-01-01T00:00:00.000Z",
 			updatedAt: "2026-01-01T00:00:00.000Z",
 		};
-		render(<GoalDialog />);
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
 
 		expect(
-			screen.getByRole("button", { name: "Edit goal" }),
+			screen.getByRole("heading", { name: "Edit goal" }),
 		).toBeInTheDocument();
 	});
 });

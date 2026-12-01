@@ -90,5 +90,10 @@
   "change": "Änderung",
   "on_track": "Auf Kurs",
   "off_track": "Bewegt sich vom Ziel weg",
-  "photo_marker": "Fotos vom {date} anzeigen"
+  "photo_marker": "Fotos vom {date} anzeigen",
+  "goal_edit_description": "Aktualisiere dein Zielgewicht oder Zieldatum.",
+  "goal_create_description": "Wähle ein Zielgewicht, um deinen Fortschritt zu verfolgen.",
+  "goal_saved": "Ziel gespeichert",
+  "show_more": "Mehr anzeigen",
+  "few_photos_hint": "Füge mehr Fotos hinzu, um deinen Fortschritt zu vergleichen"
 }

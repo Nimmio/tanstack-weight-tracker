@@ -43,7 +43,10 @@ vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
 }));
 vi.mock("#/features/goal/components/GoalDialog", () => ({
-	GoalDialog: () => <button type="button">Set goal</button>,
+	GoalDialog: () => null,
+}));
+vi.mock("#/features/weights/components/AddWeightButton", () => ({
+	AddWeightButton: () => <button type="button">Add weight</button>,
 }));
 vi.mock("#/features/progress/components/StatsCards", () => ({
 	StatsCards: () => <div>Stats cards</div>,
@@ -87,7 +90,9 @@ describe("Dashboard", () => {
 
 		expect(screen.getByText("No entries yet")).toBeInTheDocument();
 		expect(
-			screen.getByText("Set a goal to see remaining weight and completion."),
+			screen.getByText(
+				"Set a target weight to see remaining weight and completion.",
+			),
 		).toBeInTheDocument();
 	});
 

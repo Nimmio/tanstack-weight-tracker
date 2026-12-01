@@ -1,58 +1,52 @@
-import { Target } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "#/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "#/components/ui/dialog";
 import { useWeightUnit } from "#/features/settings/queries";
 import { m } from "#/paraglide/messages";
 import { useGoal, useUpsertGoal } from "../queries";
 import { GoalForm } from "./GoalForm";
 
+export type GoalDialogProps = {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+};
+
 /**
- * Dialog for creating or editing the user's goal. When no goal exists the
- * trigger reads "Set goal" and the dialog shows a short prompt.
+ * Controlled dialog for creating or editing the user's goal. The page decides
+ * which button opens it.
  *
- * @returns The goal dialog trigger and content.
+ * @param props.open - Whether the dialog is visible.
+ * @param props.onOpenChange - Called when the dialog opens or closes.
+ * @returns The goal dialog content.
  */
-export function GoalDialog() {
-	const [open, setOpen] = useState(false);
+export function GoalDialog({ open, onOpenChange }: GoalDialogProps) {
 	const goal = useGoal().data;
 	const unit = useWeightUnit();
 	const upsert = useUpsertGoal();
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>
-				<Button type="button" variant="outline" size="sm">
-					<Target className="size-4" aria-hidden="true" />
-					{goal ? m.edit_goal() : m.set_goal()}
-				</Button>
-			</DialogTrigger>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{goal ? m.edit_goal() : m.set_goal()}</DialogTitle>
 					<DialogDescription>
-						{goal
-							? "Update your target weight or target date."
-							: "Choose a target weight to track your progress."}
+						{goal ? m.goal_edit_description() : m.goal_create_description()}
 					</DialogDescription>
 				</DialogHeader>
 				<GoalForm
 					unit={unit}
 					initialValues={goal ?? undefined}
 					isSubmitting={upsert.isPending}
-					onCancel={() => setOpen(false)}
+					onCancel={() => onOpenChange(false)}
 					onSubmit={async (values) => {
 						await upsert.mutateAsync(values);
-						toast.success("Goal saved");
-						setOpen(false);
+						toast.success(m.goal_saved());
+						onOpenChange(false);
 					}}
 				/>
 			</DialogContent>
