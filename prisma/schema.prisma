@@ -17,6 +17,7 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  settings      UserSettings?
 
   @@map("user")
 }
@@ -66,4 +67,20 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+enum WeightUnit {
+  KG
+  LB
+}
+
+model UserSettings {
+  id         String     @id @default(cuid())
+  userId     String     @unique
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightUnit WeightUnit @default(KG)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@map("user_settings")
 }

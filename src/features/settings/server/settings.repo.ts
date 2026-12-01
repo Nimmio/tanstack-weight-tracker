@@ -1,0 +1,45 @@
+import { prisma } from "#/db";
+import type { UpdateSettingsInput } from "../schemas";
+
+/**
+ * Reads a user's settings without creating anything.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns The settings row, or null when it has not been created yet.
+ */
+export async function findSettings(userId: string) {
+	return prisma.userSettings.findUnique({ where: { userId } });
+}
+
+/**
+ * Reads a user's settings, creating the default row on first access.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns The user's settings.
+ */
+export async function getOrCreateSettings(userId: string) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: {},
+		create: { userId },
+	});
+}
+
+/**
+ * Updates a user's settings. The upsert is scoped by `userId`; it never accepts
+ * a row ID from the client.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - The validated settings change.
+ * @returns The updated settings.
+ */
+export async function updateSettingsForUser(
+	userId: string,
+	input: UpdateSettingsInput,
+) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: { weightUnit: input.weightUnit },
+		create: { userId, weightUnit: input.weightUnit },
+	});
+}

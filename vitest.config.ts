@@ -32,6 +32,7 @@ export default defineConfig({
 		globalSetup: ["./src/test/global-setup.ts"],
 		include: ["src/**/*.test.{ts,tsx}", "e2e/**/*.test.{ts,tsx}"],
 		exclude: ["node_modules", "dist", ".output", "e2e/**"],
+		fileParallelism: false,
 		testTimeout: 15000,
 		hookTimeout: 30000,
 	},
