@@ -10,6 +10,7 @@
   --sea-ink-soft: #416166;
   --lagoon: #4fb8b2;
   --lagoon-deep: #328f97;
+  --link: #246f76;
   --palm: #2f6a4a;
   --sand: #e7f0e8;
   --foam: #f3faf5;
@@ -66,6 +67,7 @@
   --sea-ink-soft: #afcdc8;
   --lagoon: #60d7cf;
   --lagoon-deep: #8de5db;
+  --link: #8de5db;
   --palm: #6ec89a;
   --sand: #0f1a1e;
   --foam: #101d22;
@@ -205,14 +207,14 @@ body::after {
 }
 
 a {
-  color: var(--lagoon-deep);
+  color: var(--link);
   text-decoration-color: rgba(50, 143, 151, 0.4);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 
 a:hover {
-  color: #246f76;
+  color: var(--sea-ink);
 }
 
 code {
