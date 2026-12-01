@@ -1,3 +1,5 @@
+import { localizeValidationMessage } from "#/lib/validation";
+
 /**
  * Extracts a human-readable message from a TanStack Form / Zod error.
  *
@@ -10,11 +12,11 @@ export function getFieldError(error: unknown): string | undefined {
 	}
 
 	if (typeof error === "string") {
-		return error;
+		return localizeValidationMessage(error);
 	}
 
 	if (typeof error === "object" && error !== null && "message" in error) {
-		return String(error.message);
+		return localizeValidationMessage(String(error.message));
 	}
 
 	return undefined;

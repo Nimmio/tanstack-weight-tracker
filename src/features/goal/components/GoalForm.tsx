@@ -7,6 +7,7 @@ import type { WeightUnit } from "#/features/settings/schemas";
 import { parseIsoDate, todayIso } from "#/lib/dates";
 import { formatNumber } from "#/lib/format";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
+import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { type UpsertGoalInput, upsertGoalSchema } from "../schemas";
 
@@ -102,7 +103,11 @@ export function GoalForm({
 		});
 
 		if (!parsed.success) {
-			setError(parsed.error.issues[0]?.message ?? m.check_goal());
+			setError(
+				localizeValidationMessage(
+					parsed.error.issues[0]?.message ?? m.check_goal(),
+				),
+			);
 			return;
 		}
 
@@ -110,7 +115,9 @@ export function GoalForm({
 			await onSubmit(parsed.data);
 		} catch (submitError) {
 			setError(
-				submitError instanceof Error ? submitError.message : m.unable_save(),
+				submitError instanceof Error
+					? localizeValidationMessage(submitError.message)
+					: m.unable_save(),
 			);
 		}
 	};

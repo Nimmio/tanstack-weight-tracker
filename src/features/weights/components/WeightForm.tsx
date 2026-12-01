@@ -9,6 +9,7 @@ import { Textarea } from "#/components/ui/textarea";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { todayIso } from "#/lib/dates";
 import { formatWeight, fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
+import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { createWeightSchema } from "../schemas";
 
@@ -112,7 +113,9 @@ export function WeightForm({
 
 		if (!parsed.success) {
 			const issue = parsed.error.issues[0];
-			const message = issue?.message ?? m.check_values();
+			const message = localizeValidationMessage(
+				issue?.message ?? m.check_values(),
+			);
 			if (issue?.path[0] === "date") {
 				setDateError(message);
 			} else if (issue?.path[0] === "weightKg") {
@@ -127,7 +130,9 @@ export function WeightForm({
 			await onSubmit({ ...parsed.data, photoFile: photoFile ?? undefined });
 		} catch (submitError) {
 			setGeneralError(
-				submitError instanceof Error ? submitError.message : m.unable_save(),
+				submitError instanceof Error
+					? localizeValidationMessage(submitError.message)
+					: m.unable_save(),
 			);
 		}
 	};
