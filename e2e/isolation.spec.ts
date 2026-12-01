@@ -10,6 +10,7 @@ test("user B never sees user A's data", async ({ browser, page }) => {
 	await page
 		.locator("#photo-file")
 		.setInputFiles({ name: "a.png", mimeType: "image/png", buffer: TINY_PNG });
+	await page.getByRole("button", { name: "Upload" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 
 	const contextB = await browser.newContext();

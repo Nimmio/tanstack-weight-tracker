@@ -28,6 +28,7 @@ describe("WeightForm", () => {
 		fireEvent.change(screen.getByLabelText("Weight (lb)"), {
 			target: { value: "159.6" },
 		});
+		fireEvent.click(screen.getByRole("button", { name: "Add note" }));
 		fireEvent.change(screen.getByLabelText("Note (optional)"), {
 			target: { value: "After run" },
 		});

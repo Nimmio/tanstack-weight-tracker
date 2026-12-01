@@ -27,6 +27,7 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 	await page.getByRole("button", { name: "Add" }).click();
 	await page.getByRole("menuitem", { name: /Add photo/ }).click();
 	await page.locator("#photo-file").setInputFiles(photo);
+	await page.getByRole("button", { name: "Upload" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(2);
 

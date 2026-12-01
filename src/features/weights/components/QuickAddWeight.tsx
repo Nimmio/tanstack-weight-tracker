@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ResponsiveDialog } from "#/components/ResponsiveDialog";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -11,24 +12,9 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "#/components/ui/alert-dialog";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "#/components/ui/dialog";
-import {
-	Drawer,
-	DrawerContent,
-	DrawerDescription,
-	DrawerHeader,
-	DrawerTitle,
-} from "#/components/ui/drawer";
 import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
-import { useMediaQuery } from "#/hooks/use-media-query";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
@@ -53,7 +39,6 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	);
 	const [pendingId, setPendingId] = useState<string | null>(null);
 	const [confirmOpen, setConfirmOpen] = useState(false);
-	const isDesktop = useMediaQuery("(min-width: 768px)");
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const unit = useWeightUnit();
@@ -135,44 +120,27 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	};
 
 	const content = (
-		<div className="px-1 pb-4">
-			<WeightForm
-				unit={unit}
-				enablePhoto
-				isSubmitting={isSubmitting}
-				onSubmit={handleSubmit}
-				onCancel={resetFlow}
-			/>
-		</div>
+		<WeightForm
+			unit={unit}
+			enablePhoto
+			isSubmitting={isSubmitting}
+			defaultWeightKg={entries[0]?.weightKg}
+			existingEntries={entries}
+			onSubmit={handleSubmit}
+			onCancel={resetFlow}
+		/>
 	);
 
 	return (
 		<>
-			{isDesktop ? (
-				<Dialog open={open} onOpenChange={onOpenChange}>
-					<DialogContent>
-						<DialogHeader>
-							<DialogTitle>{m.add_weight()}</DialogTitle>
-							<DialogDescription>
-								Log today&apos;s weight or choose an earlier date.
-							</DialogDescription>
-						</DialogHeader>
-						{content}
-					</DialogContent>
-				</Dialog>
-			) : (
-				<Drawer open={open} onOpenChange={onOpenChange}>
-					<DrawerContent>
-						<DrawerHeader>
-							<DrawerTitle>{m.add_weight()}</DrawerTitle>
-							<DrawerDescription>
-								Log today&apos;s weight or choose an earlier date.
-							</DrawerDescription>
-						</DrawerHeader>
-						{content}
-					</DrawerContent>
-				</Drawer>
-			)}
+			<ResponsiveDialog
+				open={open}
+				onOpenChange={onOpenChange}
+				title={m.add_weight()}
+				description={m.add_weight_description()}
+			>
+				{content}
+			</ResponsiveDialog>
 
 			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
 				<AlertDialogContent>

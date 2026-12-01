@@ -1,22 +1,27 @@
-import { CalendarDays } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
+import { DatePickerField } from "#/components/DatePickerField";
+import { PhotoPicker } from "#/components/PhotoPicker";
 import { Button } from "#/components/ui/button";
-import { Calendar } from "#/components/ui/calendar";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "#/components/ui/popover";
-import { formatIsoDate, parseIsoDate, todayIso } from "#/lib/dates";
+import { Progress } from "#/components/ui/progress";
+import { authClient } from "#/lib/auth-client";
+import { todayIso } from "#/lib/dates";
+import { compressImage } from "#/lib/image";
+import { uploadFileToS3 } from "#/lib/upload";
 import { m } from "#/paraglide/messages";
-import { PhotoUploader } from "./PhotoUploader";
+import { photosKeys } from "../queries";
+import { confirmPhotoUpload, requestPhotoUpload } from "../server/photos";
+
+type ContentType = "image/jpeg" | "image/png" | "image/webp" | "image/heic";
 
 export type AddPhotoDialogProps = {
 	open: boolean;
@@ -24,8 +29,8 @@ export type AddPhotoDialogProps = {
 };
 
 /**
- * Dialog for uploading a photo without a weight entry. The date defaults to
- * today and cannot be in the future.
+ * Two-step photo dialog: choose and preview a file, then upload it. The date
+ * defaults to today and cannot be in the future.
  *
  * @param props.open - Whether the dialog is visible.
  * @param props.onOpenChange - Called when the dialog opens or closes.
@@ -33,58 +38,128 @@ export type AddPhotoDialogProps = {
  */
 export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 	const [takenOn, setTakenOn] = useState(todayIso());
-	const [calendarOpen, setCalendarOpen] = useState(false);
+	const [file, setFile] = useState<File | null>(null);
+	const [progress, setProgress] = useState(0);
+	const [status, setStatus] = useState<
+		"idle" | "preparing" | "uploading" | "saving"
+	>("idle");
+	const [error, setError] = useState<string | null>(null);
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+
+	const busy = status !== "idle";
+
+	const upload = async () => {
+		if (!file) {
+			return;
+		}
+		setError(null);
+		setProgress(0);
+		setStatus("preparing");
+
+		try {
+			const compressed = await compressImage(file);
+			const uploadTarget = await requestPhotoUpload({
+				data: {
+					contentType: compressed.type as ContentType,
+					sizeBytes: compressed.size,
+				},
+			});
+
+			setStatus("uploading");
+			await uploadFileToS3(uploadTarget.url, compressed, setProgress);
+
+			setStatus("saving");
+			await confirmPhotoUpload({
+				data: {
+					key: uploadTarget.key,
+					takenOn,
+					contentType: compressed.type as ContentType,
+					sizeBytes: compressed.size,
+					weightEntryId: null,
+				},
+			});
+
+			if (session?.user.id) {
+				await queryClient.invalidateQueries({
+					queryKey: photosKeys.list(session.user.id),
+				});
+			}
+			toast.success(m.photo_uploaded());
+			setFile(null);
+			setStatus("idle");
+			onOpenChange(false);
+		} catch (uploadError) {
+			setStatus("idle");
+			const message =
+				uploadError instanceof Error ? uploadError.message : m.upload_failed();
+			setError(message);
+			toast.error(message);
+		}
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{m.add_photo()}</DialogTitle>
-					<DialogDescription>
-						Upload a progress photo on its own or alongside a weight entry.
-					</DialogDescription>
+					<DialogDescription>{m.add_photo_description()}</DialogDescription>
 				</DialogHeader>
 
-				<div className="space-y-2">
-					<p className="text-sm font-medium">Photo date</p>
-					<Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-						<PopoverTrigger asChild>
-							<Button
-								type="button"
-								variant="outline"
-								className="w-full justify-start text-left font-normal"
-							>
-								<CalendarDays className="size-4" aria-hidden="true" />
-								{parseIsoDate(takenOn).toLocaleDateString(undefined, {
-									year: "numeric",
-									month: "long",
-									day: "numeric",
-								})}
-							</Button>
-						</PopoverTrigger>
-						<PopoverContent className="w-auto p-0" align="start">
-							<Calendar
-								mode="single"
-								selected={parseIsoDate(takenOn)}
-								onSelect={(next) => {
-									if (next) {
-										setTakenOn(formatIsoDate(next));
-										setCalendarOpen(false);
-									}
-								}}
-								disabled={{ after: parseIsoDate(todayIso()) }}
-								autoFocus
+				<div className="max-h-[65vh] space-y-4 overflow-y-auto px-1">
+					<DatePickerField
+						id="photo-date"
+						label={m.photo_date()}
+						value={takenOn}
+						onChange={setTakenOn}
+					/>
+					<PhotoPicker
+						id="photo-file"
+						file={file}
+						onChange={setFile}
+						disabled={busy}
+					/>
+
+					{busy ? (
+						<div className="space-y-1">
+							<Progress
+								value={status === "preparing" ? 5 : progress}
+								aria-label={m.upload_progress()}
 							/>
-						</PopoverContent>
-					</Popover>
+							<p className="text-xs text-muted-foreground">
+								{status === "preparing"
+									? m.compressing()
+									: status === "saving"
+										? m.saving()
+										: `${progress}%`}
+							</p>
+						</div>
+					) : null}
+
+					{error ? (
+						<p role="alert" className="text-sm text-destructive">
+							{error}
+						</p>
+					) : null}
 				</div>
 
-				<PhotoUploader
-					takenOn={takenOn}
-					onUploaded={() => {
-						onOpenChange(false);
-					}}
-				/>
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => onOpenChange(false)}
+						disabled={busy}
+					>
+						{m.cancel()}
+					</Button>
+					<Button
+						type="button"
+						onClick={() => void upload()}
+						disabled={!file || busy}
+					>
+						{busy ? m.uploading() : m.upload()}
+					</Button>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

@@ -1,18 +1,15 @@
-import { CalendarDays } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
+import { DatePickerField } from "#/components/DatePickerField";
+import { PhotoPicker } from "#/components/PhotoPicker";
 import { Button } from "#/components/ui/button";
-import { Calendar } from "#/components/ui/calendar";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "#/components/ui/popover";
 import { Textarea } from "#/components/ui/textarea";
 import type { WeightUnit } from "#/features/settings/schemas";
-import { formatIsoDate, parseIsoDate, todayIso } from "#/lib/dates";
-import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
+import { todayIso } from "#/lib/dates";
+import { formatWeight, fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
+import { m } from "#/paraglide/messages";
 import { createWeightSchema } from "../schemas";
 
 export type WeightFormValues = {
@@ -29,6 +26,8 @@ type WeightFormProps = {
 		weightKg?: number;
 		note?: string | null;
 	};
+	defaultWeightKg?: number;
+	existingEntries?: Array<{ date: string; weightKg: number }>;
 	submitLabel?: string;
 	isSubmitting?: boolean;
 	onSubmit: (values: WeightFormValues) => void | Promise<void>;
@@ -42,48 +41,58 @@ type WeightFormProps = {
  *
  * @param props.unit - The user's display unit.
  * @param props.initialValues - Existing entry values for edit mode.
+ * @param props.defaultWeightKg - Prefill for a new entry.
+ * @param props.existingEntries - Entries used to warn about a replaced date.
  * @param props.submitLabel - Label for the submit button.
  * @param props.isSubmitting - Disables controls while a mutation runs.
  * @param props.onSubmit - Receives validated kilograms and a plain date.
  * @param props.onCancel - Optional cancel handler.
+ * @param props.enablePhoto - Shows the progress-photo picker.
  * @returns The weight form.
  */
 export function WeightForm({
 	unit,
 	initialValues,
-	submitLabel = "Save weight",
+	defaultWeightKg,
+	existingEntries = [],
+	submitLabel,
 	isSubmitting = false,
 	onSubmit,
 	onCancel,
 	enablePhoto = false,
 }: WeightFormProps) {
 	const [date, setDate] = useState(initialValues?.date ?? todayIso());
-	const [weight, setWeight] = useState(
-		initialValues?.weightKg !== undefined
-			? String(toDisplay(initialValues.weightKg, unit))
-			: "",
-	);
+	const [weight, setWeight] = useState(() => {
+		const initialKg = initialValues?.weightKg ?? defaultWeightKg;
+		return initialKg === undefined ? "" : String(toDisplay(initialKg, unit));
+	});
 	const [note, setNote] = useState(initialValues?.note ?? "");
-	const [error, setError] = useState<string | null>(null);
-	const [calendarOpen, setCalendarOpen] = useState(false);
+	const [showNote, setShowNote] = useState(Boolean(initialValues?.note));
+	const [weightError, setWeightError] = useState<string | null>(null);
+	const [dateError, setDateError] = useState<string | null>(null);
+	const [generalError, setGeneralError] = useState<string | null>(null);
 	const [photoFile, setPhotoFile] = useState<File | null>(null);
-	const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
-	useEffect(() => {
-		return () => {
-			if (photoPreview) {
-				URL.revokeObjectURL(photoPreview);
-			}
-		};
-	}, [photoPreview]);
+	const existing = existingEntries.find((entry) => entry.date === date);
+	const savingLabel = isSubmitting
+		? m.saving()
+		: (submitLabel ?? m.save_weight());
+
+	const step = (direction: 1 | -1) => {
+		const current = Number(weight.replace(",", "."));
+		const next = (Number.isFinite(current) ? current : 0) + direction * 0.1;
+		setWeight(String(Math.max(0, Math.round(next * 10) / 10)));
+	};
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		setError(null);
+		setWeightError(null);
+		setDateError(null);
+		setGeneralError(null);
 
 		const numericWeight = Number(weight.replace(",", "."));
 		if (!weight.trim() || !Number.isFinite(numericWeight)) {
-			setError(`Enter a weight in ${unitSymbol(unit)}`);
+			setWeightError(m.weight_required({ unit: unitSymbol(unit) }));
 			return;
 		}
 
@@ -91,10 +100,10 @@ export function WeightForm({
 		try {
 			weightKg = fromDisplay(numericWeight, unit);
 		} catch (conversionError) {
-			setError(
+			setWeightError(
 				conversionError instanceof Error
 					? conversionError.message
-					: "Enter a valid weight",
+					: m.valid_weight(),
 			);
 			return;
 		}
@@ -106,119 +115,164 @@ export function WeightForm({
 		});
 
 		if (!parsed.success) {
-			setError(parsed.error.issues[0]?.message ?? "Check the form values");
+			const issue = parsed.error.issues[0];
+			const message = issue?.message ?? m.check_values();
+			if (issue?.path[0] === "date") {
+				setDateError(message);
+			} else if (issue?.path[0] === "weightKg") {
+				setWeightError(message);
+			} else {
+				setGeneralError(message);
+			}
 			return;
 		}
 
 		try {
 			await onSubmit({ ...parsed.data, photoFile: photoFile ?? undefined });
 		} catch (submitError) {
-			setError(
-				submitError instanceof Error ? submitError.message : "Unable to save",
+			setGeneralError(
+				submitError instanceof Error ? submitError.message : m.unable_save(),
 			);
 		}
 	};
 
 	return (
-		<form className="space-y-4" onSubmit={handleSubmit} noValidate>
-			<div className="space-y-2">
-				<Label htmlFor="weight-date">Date</Label>
-				<Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-					<PopoverTrigger asChild>
+		<form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+			<div className="max-h-[65vh] space-y-4 overflow-y-auto px-1">
+				<div className="space-y-2">
+					<Label htmlFor="weight-value">
+						{m.weight()} ({unitSymbol(unit)})
+					</Label>
+					<div className="flex items-center gap-2">
 						<Button
-							id="weight-date"
 							type="button"
 							variant="outline"
-							className="w-full justify-start text-left font-normal"
+							size="icon"
+							onClick={() => step(-1)}
+							aria-label="-0.1"
 						>
-							<CalendarDays className="size-4" aria-hidden="true" />
-							{parseIsoDate(date).toLocaleDateString(undefined, {
-								year: "numeric",
-								month: "long",
-								day: "numeric",
-							})}
+							<Minus className="size-4" aria-hidden="true" />
 						</Button>
-					</PopoverTrigger>
-					<PopoverContent className="w-auto p-0" align="start">
-						<Calendar
-							mode="single"
-							selected={parseIsoDate(date)}
-							onSelect={(next) => {
-								if (next) {
-									setDate(formatIsoDate(next));
-									setCalendarOpen(false);
-								}
-							}}
-							disabled={{ after: parseIsoDate(todayIso()) }}
-							autoFocus
-						/>
-					</PopoverContent>
-				</Popover>
-			</div>
-
-			<div className="space-y-2">
-				<Label htmlFor="weight-value">Weight ({unitSymbol(unit)})</Label>
-				<Input
-					id="weight-value"
-					type="number"
-					inputMode="decimal"
-					step="0.1"
-					min="0"
-					value={weight}
-					onChange={(event) => setWeight(event.target.value)}
-					aria-invalid={Boolean(error)}
-					aria-describedby={error ? "weight-error" : undefined}
-				/>
-			</div>
-
-			{enablePhoto ? (
-				<div className="space-y-2">
-					<Label htmlFor="weight-photo">Progress photo (optional)</Label>
-					<Input
-						id="weight-photo"
-						type="file"
-						accept="image/jpeg,image/png,image/webp,image/heic"
-						onChange={(event) => {
-							const file = event.target.files?.[0] ?? null;
-							setPhotoFile(file);
-							setPhotoPreview(file ? URL.createObjectURL(file) : null);
-						}}
-					/>
-					{photoPreview ? (
-						<img
-							src={photoPreview}
-							alt="Selected progress preview"
-							className="max-h-40 w-full rounded-md object-cover"
-						/>
+						<div className="relative flex-1">
+							<Input
+								id="weight-value"
+								type="number"
+								inputMode="decimal"
+								step="0.1"
+								min="0"
+								autoFocus
+								value={weight}
+								onFocus={(event) => event.currentTarget.select()}
+								onWheel={(event) => event.currentTarget.blur()}
+								onChange={(event) => setWeight(event.target.value)}
+								aria-invalid={Boolean(weightError)}
+								aria-describedby={weightError ? "weight-error" : undefined}
+								className="h-14 pr-12 text-center text-2xl"
+							/>
+							<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+								{unitSymbol(unit)}
+							</span>
+						</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="icon"
+							onClick={() => step(1)}
+							aria-label="+0.1"
+						>
+							<Plus className="size-4" aria-hidden="true" />
+						</Button>
+					</div>
+					{weightError ? (
+						<p
+							id="weight-error"
+							role="alert"
+							className="text-sm text-destructive"
+						>
+							{weightError}
+						</p>
 					) : null}
 				</div>
-			) : null}
 
-			<div className="space-y-2">
-				<Label htmlFor="weight-note">Note (optional)</Label>
-				<Textarea
-					id="weight-note"
-					value={note}
-					maxLength={500}
-					rows={3}
-					onChange={(event) => setNote(event.target.value)}
+				<DatePickerField
+					id="weight-date"
+					label={m.date()}
+					value={date}
+					onChange={setDate}
 				/>
+				{dateError ? (
+					<p role="alert" className="text-sm text-destructive">
+						{dateError}
+					</p>
+				) : null}
+				{existing ? (
+					<p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+						{m.already_logged({
+							weight: formatWeight(existing.weightKg, unit),
+						})}
+					</p>
+				) : null}
+
+				{enablePhoto ? (
+					<div className="space-y-2">
+						<Label htmlFor="weight-photo">{m.progress_photo_optional()}</Label>
+						<PhotoPicker
+							id="weight-photo"
+							file={photoFile}
+							onChange={setPhotoFile}
+							disabled={isSubmitting}
+						/>
+					</div>
+				) : null}
+
+				{showNote ? (
+					<div className="space-y-2">
+						<div className="flex items-center justify-between">
+							<Label htmlFor="weight-note">{m.note_optional()}</Label>
+							<Button
+								type="button"
+								variant="ghost"
+								size="xs"
+								onClick={() => setShowNote(false)}
+							>
+								{m.hide_note()}
+							</Button>
+						</div>
+						<Textarea
+							id="weight-note"
+							value={note}
+							maxLength={500}
+							rows={3}
+							onChange={(event) => setNote(event.target.value)}
+						/>
+					</div>
+				) : (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="self-start"
+						onClick={() => setShowNote(true)}
+					>
+						{m.add_note()}
+					</Button>
+				)}
+
+				{generalError ? (
+					<p role="alert" className="text-sm text-destructive">
+						{generalError}
+					</p>
+				) : null}
 			</div>
 
-			{error ? (
-				<p id="weight-error" role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			) : null}
-
-			<div className="flex justify-end gap-2">
+			<div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t bg-background/95 px-1 pt-3 pb-1 backdrop-blur">
 				{onCancel ? (
 					<Button type="button" variant="ghost" onClick={onCancel}>
-						Cancel
+						{m.cancel()}
 					</Button>
 				) : null}
 				<Button type="submit" disabled={isSubmitting}>
-					{isSubmitting ? "Saving..." : submitLabel}
+					{savingLabel}
 				</Button>
 			</div>
 		</form>
