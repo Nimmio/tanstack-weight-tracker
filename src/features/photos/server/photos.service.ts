@@ -1,0 +1,123 @@
+import {
+	assertUploadablePhoto,
+	deleteObject,
+	headPhotoObject,
+	isUserPhotoKey,
+	presignGet,
+	presignPut,
+} from "#/lib/s3";
+import type {
+	ConfirmUploadInput,
+	RequestUploadInput,
+	UpdatePhotoDateInput,
+} from "../schemas";
+import {
+	createPhoto,
+	deletePhotoRow,
+	findPhoto,
+	listPhotos,
+	updatePhotoDate,
+} from "./photos.repo";
+
+export type PhotoWithUrl = Awaited<ReturnType<typeof listPhotos>>[number] & {
+	url: string;
+};
+
+/**
+ * Issues a presigned upload for the given user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Validated content type and size.
+ * @returns The server-generated key and upload URL.
+ */
+export async function requestUploadForUser(
+	userId: string,
+	input: RequestUploadInput,
+) {
+	return presignPut(userId, input);
+}
+
+/**
+ * Confirms an upload: the key must be in the user's prefix and the object must
+ * exist with an accepted type and size before a database row is created.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Upload metadata from the client.
+ * @returns The created photo.
+ */
+export async function confirmUploadForUser(
+	userId: string,
+	input: ConfirmUploadInput,
+) {
+	if (!isUserPhotoKey(userId, input.key)) {
+		throw new Error("Photo does not belong to this user");
+	}
+
+	const head = await headPhotoObject(userId, input.key);
+	const contentType = head.ContentType ?? input.contentType;
+	const sizeBytes = head.ContentLength ?? input.sizeBytes;
+	assertUploadablePhoto(contentType, sizeBytes);
+
+	return createPhoto(userId, {
+		...input,
+		s3Key: input.key,
+		contentType: contentType as ConfirmUploadInput["contentType"],
+		sizeBytes,
+	});
+}
+
+/**
+ * Lists a user's photos with short-lived download URLs.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Photos with presigned URLs.
+ */
+export async function listPhotosForUser(
+	userId: string,
+): Promise<PhotoWithUrl[]> {
+	const photos = await listPhotos(userId);
+	return Promise.all(
+		photos.map(async (photo) => ({
+			...photo,
+			url: await presignGet(userId, photo.s3Key),
+		})),
+	);
+}
+
+/**
+ * Changes a photo's date after checking ownership.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Photo ID and new date.
+ * @returns The updated photo.
+ */
+export function updatePhotoDateForUser(
+	userId: string,
+	input: UpdatePhotoDateInput,
+) {
+	return updatePhotoDate(userId, input.id, input.takenOn);
+}
+
+/**
+ * Deletes the S3 object and then the database row. Ownership is checked using a
+ * scoped query before any S3 call.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param id - The photo ID.
+ * @throws Error when the photo does not exist for this user.
+ */
+export async function removePhotoForUser(
+	userId: string,
+	id: string,
+): Promise<void> {
+	const photo = await findPhoto(userId, id);
+	if (!photo) {
+		throw new Error("Photo not found");
+	}
+
+	await deleteObject(userId, photo.s3Key);
+	const deleted = await deletePhotoRow(userId, id);
+	if (!deleted) {
+		throw new Error("Photo not found");
+	}
+}
