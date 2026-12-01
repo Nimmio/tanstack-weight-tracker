@@ -28,7 +28,7 @@ function SignupPage() {
 		>
 			<div className="mb-6 flex flex-col items-center gap-1 text-center">
 				<div className="inline-flex items-center gap-2 text-base font-semibold text-foreground">
-					<span className="h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]" />
+					<span className="brand-dot h-2 w-2 rounded-full" />
 					{m.app_title()}
 				</div>
 				<p className="text-sm text-muted-foreground">
