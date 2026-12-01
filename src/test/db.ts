@@ -8,6 +8,7 @@ import { prisma } from "#/db";
  */
 export async function resetDatabase() {
 	await prisma.$transaction([
+		prisma.goal.deleteMany(),
 		prisma.weightEntry.deleteMany(),
 		prisma.userSettings.deleteMany(),
 		prisma.session.deleteMany(),

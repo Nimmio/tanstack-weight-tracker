@@ -19,6 +19,7 @@ model User {
   accounts      Account[]
   settings      UserSettings?
   weightEntries WeightEntry[]
+  goal          Goal?
 
   @@map("user")
 }
@@ -99,4 +100,17 @@ model WeightEntry {
   @@unique([userId, date])
   @@index([userId, date])
   @@map("weight_entry")
+}
+
+model Goal {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetWeightKg Decimal   @db.Decimal(5, 2)
+  startWeightKg  Decimal?  @db.Decimal(5, 2)
+  targetDate     DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("goal")
 }
