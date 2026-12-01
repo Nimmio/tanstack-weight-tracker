@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
 import { Input } from "#/components/ui/input";
@@ -68,6 +68,14 @@ export function WeightForm({
 	const [calendarOpen, setCalendarOpen] = useState(false);
 	const [photoFile, setPhotoFile] = useState<File | null>(null);
 	const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (photoPreview) {
+				URL.revokeObjectURL(photoPreview);
+			}
+		};
+	}, [photoPreview]);
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
