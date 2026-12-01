@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_authed/photos")({
 			photosQueryOptions(context.user.id),
 		);
 	},
+	head: () => ({ meta: [{ title: "Photos · Weight Tracker" }] }),
 	component: PhotosPage,
 });
 
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_authed/photos")({
  */
 function PhotosPage() {
 	return (
-		<main className="page-wrap px-4 pb-8 pt-10">
+		<main id="main" className="page-wrap px-4 pb-8 pt-10">
 			<header className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.progress_gallery()}

@@ -43,8 +43,7 @@ import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { authClient } from "#/lib/auth-client";
-import { parseIsoDate } from "#/lib/dates";
-import { formatNumber } from "#/lib/format";
+import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { useRemoveWeight, useUpdateWeight } from "../queries";
@@ -88,16 +87,11 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 		() =>
 			helper.columns([
 				helper.accessor("date", {
-					header: "Date",
-					cell: ({ getValue }) =>
-						parseIsoDate(getValue()).toLocaleDateString(undefined, {
-							year: "numeric",
-							month: "short",
-							day: "numeric",
-						}),
+					header: m.date(),
+					cell: ({ getValue }) => formatDate(getValue(), "medium"),
 				}),
 				helper.accessor("weightKg", {
-					header: `Weight (${unit === "KG" ? "kg" : "lb"})`,
+					header: m.weight_with_unit({ unit: unit === "KG" ? "kg" : "lb" }),
 					cell: ({ getValue }) => formatWeight(getValue(), unit),
 				}),
 				helper.display({
@@ -120,7 +114,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					},
 				}),
 				helper.accessor("note", {
-					header: "Note",
+					header: m.note(),
 					cell: ({ getValue }) => {
 						const value = getValue();
 						return value ? (
@@ -134,7 +128,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 				}),
 				helper.display({
 					id: "actions",
-					header: "Actions",
+					header: m.actions(),
 					cell: ({ row }) => (
 						<TooltipProvider>
 							<div className="flex justify-end gap-1">
@@ -145,7 +139,9 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											variant="ghost"
 											size="icon-sm"
 											className="max-sm:size-10"
-											aria-label={`Edit entry from ${row.original.date}`}
+											aria-label={m.edit_entry_aria({
+												date: formatDate(row.original.date, "medium"),
+											})}
 											onClick={() => setEditing(row.original)}
 										>
 											<Pencil className="size-4" aria-hidden="true" />
@@ -160,7 +156,9 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											variant="ghost"
 											size="icon-sm"
 											className="max-sm:size-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
-											aria-label={`Delete entry from ${row.original.date}`}
+											aria-label={m.delete_entry_aria({
+												date: formatDate(row.original.date, "medium"),
+											})}
 											onClick={() => setDeleting(row.original)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
@@ -210,7 +208,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 										colSpan={columns.length}
 										className="h-24 text-center text-muted-foreground"
 									>
-										No weight entries yet.
+										{m.no_entries_table()}
 									</TableCell>
 								</TableRow>
 							) : (
@@ -250,11 +248,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 							<div key={entry.id} className="rounded-lg border bg-card p-3">
 								<div className="flex items-center justify-between gap-2">
 									<span className="text-sm text-muted-foreground">
-										{parseIsoDate(entry.date).toLocaleDateString(undefined, {
-											year: "numeric",
-											month: "short",
-											day: "numeric",
-										})}
+										{formatDate(entry.date, "medium")}
 									</span>
 									<span className="font-medium tabular-nums">
 										{formatWeight(entry.weightKg, unit)}
@@ -275,7 +269,9 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											type="button"
 											variant="ghost"
 											size="icon"
-											aria-label={`Edit entry from ${entry.date}`}
+											aria-label={m.edit_entry_aria({
+												date: formatDate(entry.date, "medium"),
+											})}
 											onClick={() => setEditing(entry)}
 										>
 											<Pencil className="size-4" aria-hidden="true" />
@@ -285,7 +281,9 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											variant="ghost"
 											size="icon"
 											className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-											aria-label={`Delete entry from ${entry.date}`}
+											aria-label={m.delete_entry_aria({
+												date: formatDate(entry.date, "medium"),
+											})}
 											onClick={() => setDeleting(entry)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
@@ -304,10 +302,8 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Edit weight</DialogTitle>
-						<DialogDescription>
-							Update the values for this entry.
-						</DialogDescription>
+						<DialogTitle>{m.edit_weight()}</DialogTitle>
+						<DialogDescription>{m.edit_weight_description()}</DialogDescription>
 					</DialogHeader>
 					{editing ? (
 						<WeightForm
@@ -323,7 +319,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 									id: editing.id,
 									...entryValues,
 								});
-								toast.success("Weight updated");
+								toast.success(m.weight_updated());
 								setEditing(null);
 								if (photoFile) {
 									try {
@@ -340,8 +336,8 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 									} catch (error) {
 										toast.error(
 											error instanceof Error
-												? `Entry saved, but the photo failed: ${error.message}`
-												: "Entry saved, but the photo failed",
+												? m.entry_photo_failed({ message: error.message })
+												: m.entry_photo_failed_generic(),
 										);
 									}
 								}
@@ -357,13 +353,13 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+						<AlertDialogTitle>{m.delete_entry_title()}</AlertDialogTitle>
 						<AlertDialogDescription>
-							This permanently removes the weight entry.
+							{m.delete_entry_description()}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
 						<AlertDialogAction
 							disabled={removeWeight.isPending}
 							onClick={() => {
@@ -373,19 +369,19 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 								void removeWeight
 									.mutateAsync(deleting.id)
 									.then(() => {
-										toast.success("Weight deleted");
+										toast.success(m.weight_deleted());
 										setDeleting(null);
 									})
 									.catch((error: unknown) => {
 										toast.error(
 											error instanceof Error
 												? error.message
-												: "Unable to delete entry",
+												: m.delete_entry_error(),
 										);
 									});
 							}}
 						>
-							Delete
+							{m.delete()}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

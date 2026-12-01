@@ -6,7 +6,8 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
-import { parseIsoDate } from "#/lib/dates";
+import { formatDate } from "#/lib/format";
+import { m } from "#/paraglide/messages";
 
 type PhotoDayDialogProps = {
 	date: string | null;
@@ -32,17 +33,12 @@ export function PhotoDayDialog({
 			<DialogContent className="max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>
-						{date
-							? parseIsoDate(date).toLocaleDateString(undefined, {
-									year: "numeric",
-									month: "long",
-									day: "numeric",
-								})
-							: "Photos"}
+						{date ? formatDate(date, "long") : m.photos()}
 					</DialogTitle>
 					<DialogDescription>
-						{photos.length} {photos.length === 1 ? "photo" : "photos"} on this
-						day
+						{photos.length === 1
+							? m.photo_on_day_single()
+							: m.photos_on_day({ count: photos.length })}
 					</DialogDescription>
 				</DialogHeader>
 				<div className="grid grid-cols-2 gap-3">
@@ -50,9 +46,9 @@ export function PhotoDayDialog({
 						<img
 							key={photo.id}
 							src={photo.url}
-							alt={`Progress on ${photo.takenOn}`}
+							alt={m.photo_alt({ date: formatDate(photo.takenOn, "long") })}
 							loading="lazy"
-							className="aspect-square w-full rounded-lg object-cover"
+							className="aspect-[3/4] w-full rounded-lg object-cover"
 						/>
 					))}
 				</div>

@@ -69,11 +69,11 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		} catch (error) {
 			toast.error(
 				error instanceof Error
-					? `Weight saved, but the photo failed: ${error.message}`
-					: "Weight saved, but the photo failed",
+					? m.weight_photo_failed({ message: error.message })
+					: m.weight_photo_failed_generic(),
 				{
 					action: {
-						label: "Retry",
+						label: m.retry(),
 						onClick: () => {
 							void uploadPhotoWithRetry(file, takenOn, weightEntryId);
 						},
@@ -95,7 +95,7 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		}
 
 		const created = await createWeight.mutateAsync(entryValues);
-		toast.success("Weight added");
+		toast.success(m.weight_added());
 		resetFlow();
 		if (photoFile) {
 			await uploadPhotoWithRetry(photoFile, entryValues.date, created.id);
@@ -112,7 +112,7 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 			id: pendingId,
 			...entryValues,
 		});
-		toast.success("Weight updated");
+		toast.success(m.weight_updated());
 		resetFlow();
 		if (photoFile) {
 			await uploadPhotoWithRetry(photoFile, entryValues.date, updated.id);
@@ -145,10 +145,9 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Update instead?</AlertDialogTitle>
+						<AlertDialogTitle>{m.update_instead()}</AlertDialogTitle>
 						<AlertDialogDescription>
-							There is already an entry for this date. Do you want to replace
-							it?
+							{m.update_instead_description()}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -158,7 +157,7 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 							onClick={() => {
 								void handleConfirmUpdate().catch((error: unknown) => {
 									toast.error(
-										error instanceof Error ? error.message : "Unable to update",
+										error instanceof Error ? error.message : m.unable_update(),
 									);
 								});
 							}}

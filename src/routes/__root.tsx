@@ -9,6 +9,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
 import { MobileTabBar } from "#/components/MobileTabBar";
 import { Toaster } from "#/components/ui/sonner";
+import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 import { ErrorFallback, NotFound } from "../components/ErrorFallback";
 import Footer from "../components/Footer";
@@ -41,13 +42,26 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				content: "width=device-width, initial-scale=1",
 			},
 			{
-				title: "TanStack Start Starter",
+				title: "Weight Tracker",
+			},
+			{
+				name: "theme-color",
+				content: "#e7f3ec",
 			},
 		],
 		links: [
 			{
 				rel: "stylesheet",
 				href: appCss,
+			},
+			{
+				rel: "icon",
+				href: "/favicon.svg",
+				type: "image/svg+xml",
+			},
+			{
+				rel: "apple-touch-icon",
+				href: "/apple-touch-icon.png",
 			},
 		],
 	}),
@@ -72,6 +86,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<HeadContent />
 			</head>
 			<body className="pb-20 font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)] sm:pb-0">
+				<a
+					href="#main"
+					className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
+				>
+					{m.skip_to_content()}
+				</a>
 				<Header />
 				{children}
 				<Footer />

@@ -12,6 +12,7 @@ export const Route = createFileRoute("/_authed/")({
 			context.queryClient.ensureQueryData(photosQueryOptions(context.user.id)),
 		]);
 	},
+	head: () => ({ meta: [{ title: "Dashboard · Weight Tracker" }] }),
 	component: DashboardPage,
 });
 
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_authed/")({
  */
 function DashboardPage() {
 	return (
-		<main className="page-wrap px-4 pb-8 pt-10">
+		<main id="main" className="page-wrap px-4 pb-8 pt-10">
 			<Dashboard />
 		</main>
 	);

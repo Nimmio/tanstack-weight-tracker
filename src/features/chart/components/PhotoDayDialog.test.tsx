@@ -26,7 +26,9 @@ describe("PhotoDayDialog", () => {
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
 		expect(screen.getByText("2 photos on this day")).toBeInTheDocument();
 		expect(
-			screen.getAllByRole("img", { name: "Progress on 2026-01-01" }),
+			screen.getAllByRole("img", {
+				name: "Progress on January 1, 2026",
+			}),
 		).toHaveLength(2);
 	});
 

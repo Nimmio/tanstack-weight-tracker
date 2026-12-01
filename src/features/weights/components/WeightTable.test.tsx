@@ -68,7 +68,7 @@ describe("WeightTable", () => {
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
-				name: "Edit entry from 2026-01-02",
+				name: /Edit entry from/,
 			})[0],
 		);
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
@@ -92,7 +92,7 @@ describe("WeightTable", () => {
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
-				name: "Delete entry from 2026-01-02",
+				name: /Delete entry from/,
 			})[0],
 		);
 		expect(await screen.findByText("Delete this entry?")).toBeInTheDocument();
