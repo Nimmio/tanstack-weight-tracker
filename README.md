@@ -1,282 +1,135 @@
-Welcome to your new TanStack Start app!
+# Weight Tracker
 
-# Getting Started
+A private weight-tracking app built with TanStack Start, Prisma, Better Auth, and
+an S3-compatible photo store. Track weight in kg or lb, set a goal, follow a
+trend chart, and keep progress photos next to your entries.
 
-To run this application:
+## Stack
+
+- TanStack Start, Router, Query, Form, and Table
+- React 19, Tailwind CSS 4, shadcn/ui, Recharts
+- Prisma 7 with PostgreSQL
+- Better Auth (email + password)
+- S3 / MinIO with presigned uploads and downloads
+- Vitest + React Testing Library, Playwright
+- Paraglide i18n (English and German)
+- Biome
+
+## Requirements
+
+- Node.js 24+ and npm
+- Docker with Compose
+- A Chromium browser for Playwright (`npx playwright install chromium`)
+
+## Setup
 
 ```bash
 npm install
+cp .env.example .env.local
+# Fill BETTER_AUTH_SECRET: npx -y @better-auth/cli secret
+npm run infra:up
+npm run db:migrate
 npm run dev
 ```
 
-# Building For Production
+The app runs at http://localhost:3000. `infra:up` starts PostgreSQL on port
+`5433`, MinIO (S3-compatible storage) on ports `9000`/`9001`, creates the private
+`weight-tracker-photos` bucket, applies its CORS rules, and creates the test
+database. Stop everything with `npm run infra:down`.
 
-To build this application for production:
+## Environment variables
 
-```bash
-npm run build
-```
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string for the app and Prisma. |
+| `TEST_DATABASE_URL` | Separate database used by integration tests. |
+| `BETTER_AUTH_URL` | Public app URL, for example `http://localhost:3000`. |
+| `BETTER_AUTH_SECRET` | Session signing secret. |
+| `S3_ENDPOINT` | S3 endpoint (`http://localhost:9000` for MinIO). |
+| `S3_REGION` | Bucket region. |
+| `S3_BUCKET` | Private photo bucket. |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Upload credentials. |
+| `S3_FORCE_PATH_STYLE` | `true` for MinIO, `false` for AWS S3. |
 
-## Styling
+Validation lives in `src/env.ts`, so missing or malformed values fail fast.
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-This project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:
-
+## Scripts
 
 ```bash
-npm run lint
-npm run format
-npm run check
+npm run dev             # Vite dev server
+npm run build           # production build
+npm run check           # Biome lint + format check
+npm test                # unit, component, and integration tests
+npm run test:watch      # Vitest watch mode
+npm run test:e2e        # Playwright suite (starts the dev server)
+npm run db:generate     # regenerate the Prisma client
+npm run db:migrate      # create/apply a development migration
+npm run db:studio       # Prisma Studio
+npm run infra:up        # Docker services and one-shot bucket setup
+npm run infra:down      # stop Docker services
 ```
 
+Integration tests push the Prisma schema to `TEST_DATABASE_URL` before running
+and reset tables between tests.
 
-## Deploy with Nitro
+## Architecture
 
-This project uses Nitro as a generic server adapter, so it can run on any Node-compatible host.
-
-```bash
-npm run build
-node .output/server/index.mjs
+```
+src/
+  features/
+    auth/        login/signup forms and sign-out
+    weights/     entry schemas, repo, server functions, queries, form, table
+    goal/        goal schema, repo, server functions, form/dialog
+    progress/    pure progress calculations and stats cards
+    photos/      S3 upload flow, gallery, photo server functions
+    chart/       chart series builder, trend chart, photo-day dialog
+    settings/    unit preference schema, repo, server functions, queries
+  lib/           units, dates, session, S3, image compression
+  routes/        thin route composition, public auth routes, _authed layout
+  test/          DB reset/user factory, global setup, jsdom setup
+prisma/          schema and migrations
+e2e/             Playwright tests
 ```
 
-The build output is a self-contained Node server. To deploy, push the `.output/` directory to your host (Render, Fly.io, your own VPS, etc.) and run the server command above.
-
-For host-specific presets (Vercel, Netlify, Cloudflare, AWS Lambda, etc.) and tuning, see https://v3.nitro.build/deploy.
-
-
-# Paraglide i18n
-
-This add-on wires up ParaglideJS for localized routing and message formatting.
-
-- Messages live in `project.inlang/messages`.
-- URLs are localized through the Paraglide Vite plugin and router `rewrite` hooks.
-- Run the dev server or build to regenerate the `src/paraglide` outputs.
-
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
-```bash
-pnpm dlx shadcn@latest add button
-```
-
-
-## T3Env
-
-- You can use T3Env to add type safety to your environment variables.
-- Add Environment variables to the `src/env.mjs` file.
-- Use the environment variables in your code.
-
-### Usage
-
-```ts
-import { env } from "#/env";
-
-console.log(env.VITE_APP_TITLE);
-```
-
-
-
-
-
-## Setting up Better Auth
-
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
-
-   ```bash
-   npx -y @better-auth/cli secret
-   ```
-
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
-
-### Adding a Database (Optional)
-
-Better Auth can work in stateless mode, but to persist user data, add a database:
-
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
-
-```bash
-npx -y @better-auth/cli migrate
-```
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+Feature flow: **schema → repo → server function → query hook → component →
+route**. All database access lives in `server/*.repo.ts` files and takes the
+authenticated `userId` as its first argument.
+
+## Data model
+
+- `User`, `Session`, `Account`, `Verification` — Better Auth tables.
+- `UserSettings` — per-user `weightUnit` (`KG` or `LB`, default `KG`).
+- `WeightEntry` — `date` (`@db.Date`), `weightKg` (`Decimal(5,2)`), note, unique
+  per user and date.
+- `Goal` — one per user, target/start weight in kg and optional target date.
+- `Photo` — private S3 key, `takenOn` date, optional link to a weight entry.
+
+The database always stores kilograms. Conversion happens only in
+`src/lib/units.ts` at the UI edge.
+
+## Security model
+
+- Every server function starts with `requireUser()`; no function accepts a
+  `userId` from the client.
+- Every query is scoped by `userId`. Updates and deletes use `updateMany` /
+  `deleteMany` with `{ id, userId }` and verify the affected count.
+- S3 keys are built server-side as `users/{userId}/photos/{uuid}.{ext}`. The
+  bucket is private. Uploads get a short-lived presigned PUT; downloads get a
+  short-lived presigned GET only after a scoped database lookup. Delete checks
+  ownership before removing the object.
+- TanStack Query keys include the user ID, and the cache is cleared on sign-in
+  and sign-out.
+- Integration tests create users A and B and verify that B cannot read, update,
+  delete, or sign URLs for A's rows. Playwright repeats this with two browser
+  contexts.
+
+Production S3 CORS setup is documented in [docs/s3-cors.md](docs/s3-cors.md).
+
+## Deployment notes
+
+- Set all environment variables from `.env.example` in the host environment.
+- Use a private S3 bucket, `S3_FORCE_PATH_STYLE=false`, and the CORS origin of
+  the deployed app.
+- Run `npm run db:migrate` (or `prisma migrate deploy`) before starting the app.
+- MinIO is only for local development. The S3 code uses the standard AWS SDK,
+  so the same code works with real S3.
