@@ -8,6 +8,12 @@ const mocks = vi.hoisted(() => ({
 	updateUnit: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+		<a href={to}>{children}</a>
+	),
+}));
+
 vi.mock("#/lib/auth-client", () => ({
 	authClient: {
 		useSession: () => ({

@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
 	DropdownMenu,
@@ -150,6 +152,12 @@ export function AccountMenu() {
 				</DropdownMenuRadioGroup>
 
 				<DropdownMenuSeparator />
+				<DropdownMenuItem asChild>
+					<Link to="/settings" className="cursor-pointer">
+						<Settings className="size-4" aria-hidden="true" />
+						{m.settings()}
+					</Link>
+				</DropdownMenuItem>
 				<DropdownMenuItem
 					variant="destructive"
 					onClick={() => {

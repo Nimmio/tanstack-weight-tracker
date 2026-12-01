@@ -187,5 +187,15 @@
   "not_found_title": "Seite nicht gefunden",
   "not_found_body": "Die angeforderte Seite existiert nicht.",
   "photo_on_day_single": "1 Foto an diesem Tag",
-  "skip_to_content": "Zum Inhalt springen"
+  "skip_to_content": "Zum Inhalt springen",
+  "history": "Verlauf",
+  "all_months": "Alle Monate",
+  "newest_first": "Neueste zuerst",
+  "oldest_first": "Älteste zuerst",
+  "export_csv": "CSV exportieren",
+  "history_empty": "Keine Einträge für diesen Filter.",
+  "settings": "Einstellungen",
+  "account_name": "Name",
+  "saved": "Gespeichert",
+  "export_data": "Daten exportieren"
 }

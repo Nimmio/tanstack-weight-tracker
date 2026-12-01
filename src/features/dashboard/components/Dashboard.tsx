@@ -114,6 +114,9 @@ export function Dashboard() {
 											total: entries.length,
 										})}
 									</span>
+									<Link to="/history" className="text-sm font-medium underline">
+										{m.history()}
+									</Link>
 									{visibleCount < entries.length ? (
 										<Button
 											type="button"
