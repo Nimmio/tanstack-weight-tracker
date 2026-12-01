@@ -33,12 +33,19 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
 import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { authClient } from "#/lib/auth-client";
 import { parseIsoDate } from "#/lib/dates";
 import { formatWeight } from "#/lib/units";
+import { m } from "#/paraglide/messages";
 import { useRemoveWeight, useUpdateWeight } from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
@@ -100,26 +107,40 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					id: "actions",
 					header: "Actions",
 					cell: ({ row }) => (
-						<div className="flex justify-end gap-1">
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon-sm"
-								aria-label={`Edit entry from ${row.original.date}`}
-								onClick={() => setEditing(row.original)}
-							>
-								<Pencil className="size-4" aria-hidden="true" />
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon-sm"
-								aria-label={`Delete entry from ${row.original.date}`}
-								onClick={() => setDeleting(row.original)}
-							>
-								<Trash2 className="size-4" aria-hidden="true" />
-							</Button>
-						</div>
+						<TooltipProvider>
+							<div className="flex justify-end gap-1">
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon-sm"
+											className="max-sm:size-10"
+											aria-label={`Edit entry from ${row.original.date}`}
+											onClick={() => setEditing(row.original)}
+										>
+											<Pencil className="size-4" aria-hidden="true" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>{m.edit_entry()}</TooltipContent>
+								</Tooltip>
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon-sm"
+											className="max-sm:size-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+											aria-label={`Delete entry from ${row.original.date}`}
+											onClick={() => setDeleting(row.original)}
+										>
+											<Trash2 className="size-4" aria-hidden="true" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>{m.delete_entry()}</TooltipContent>
+								</Tooltip>
+							</div>
+						</TooltipProvider>
 					),
 				}),
 			]),
