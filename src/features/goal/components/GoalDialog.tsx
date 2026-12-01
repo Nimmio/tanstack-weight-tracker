@@ -30,7 +30,7 @@ export function GoalDialog() {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button type="button" variant={goal ? "outline" : "default"} size="sm">
+				<Button type="button" variant="outline" size="sm">
 					<Target className="size-4" aria-hidden="true" />
 					{goal ? m.edit_goal() : m.set_goal()}
 				</Button>
