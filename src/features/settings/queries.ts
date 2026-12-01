@@ -1,0 +1,75 @@
+import {
+	queryOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { authClient } from "#/lib/auth-client";
+import type { UpdateSettingsInput, WeightUnit } from "./schemas";
+import { getSettings, updateSettings } from "./server/settings";
+
+/** Cache keys include the user ID so data never crosses sessions. */
+export const settingsKeys = {
+	all: ["settings"] as const,
+	detail: (userId: string) => [...settingsKeys.all, userId] as const,
+};
+
+/**
+ * Query options for the current user's settings.
+ *
+ * @param userId - The signed-in user's ID.
+ * @returns TanStack Query options.
+ */
+export function settingsQueryOptions(userId: string) {
+	return queryOptions({
+		queryKey: settingsKeys.detail(userId),
+		queryFn: () => getSettings(),
+		staleTime: 60_000,
+	});
+}
+
+/**
+ * Loads the signed-in user's settings.
+ *
+ * @returns The settings query.
+ */
+export function useSettings() {
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useQuery({
+		...settingsQueryOptions(userId ?? "anonymous"),
+		enabled: Boolean(userId),
+	});
+}
+
+/**
+ * Returns the user's preferred weight unit, defaulting to kilograms while
+ * settings load.
+ *
+ * @returns "KG" or "LB".
+ */
+export function useWeightUnit(): WeightUnit {
+	return useSettings().data?.weightUnit ?? "KG";
+}
+
+/**
+ * Updates the signed-in user's unit and refreshes the settings cache.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useUpdateWeightUnit() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: UpdateSettingsInput) => updateSettings({ data: input }),
+		onSuccess: async (data) => {
+			if (userId) {
+				queryClient.setQueryData(settingsKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+		},
+	});
+}

@@ -5,6 +5,7 @@ import { SignupForm } from "./SignupForm";
 
 const mocks = vi.hoisted(() => ({
 	signUp: vi.fn(),
+	updateSettings: vi.fn(),
 	navigate: vi.fn(),
 	invalidate: vi.fn(),
 }));
@@ -13,6 +14,10 @@ vi.mock("#/lib/auth-client", () => ({
 	authClient: {
 		signUp: { email: mocks.signUp },
 	},
+}));
+
+vi.mock("#/features/settings/server/settings", () => ({
+	updateSettings: mocks.updateSettings,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -42,6 +47,7 @@ function renderSignupForm() {
 describe("SignupForm", () => {
 	beforeEach(() => {
 		mocks.signUp.mockResolvedValue({ error: null });
+		mocks.updateSettings.mockResolvedValue({});
 	});
 
 	it("validates required fields on submit", async () => {
@@ -78,6 +84,7 @@ describe("SignupForm", () => {
 		fireEvent.change(screen.getByLabelText("Password"), {
 			target: { value: "password123" },
 		});
+		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
 		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
 		await waitFor(() => {
@@ -86,6 +93,9 @@ describe("SignupForm", () => {
 				email: "ada@example.com",
 				password: "password123",
 			});
+		});
+		expect(mocks.updateSettings).toHaveBeenCalledWith({
+			data: { weightUnit: "LB" },
 		});
 		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
 	});

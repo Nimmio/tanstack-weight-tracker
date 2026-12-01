@@ -5,6 +5,9 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { UnitToggle } from "#/features/settings/components/UnitToggle";
+import type { WeightUnit } from "#/features/settings/schemas";
+import { updateSettings } from "#/features/settings/server/settings";
 import { authClient } from "#/lib/auth-client";
 import { getFieldError } from "../errors";
 import { signupSchema } from "../schemas";
@@ -17,6 +20,7 @@ import { signupSchema } from "../schemas";
  */
 export function SignupForm() {
 	const [serverError, setServerError] = useState<string | null>(null);
+	const [weightUnit, setWeightUnit] = useState<WeightUnit>("KG");
 	const router = useRouter();
 	const queryClient = useQueryClient();
 
@@ -40,6 +44,12 @@ export function SignupForm() {
 			if (error) {
 				setServerError(error.message ?? "Unable to create account");
 				return;
+			}
+
+			try {
+				await updateSettings({ data: { weightUnit } });
+			} catch {
+				// The account exists; keep the default unit if settings fail.
 			}
 
 			queryClient.clear();
@@ -117,6 +127,11 @@ export function SignupForm() {
 					}}
 				</form.Field>
 			))}
+
+			<div className="space-y-2">
+				<p className="text-sm font-medium">Preferred weight unit</p>
+				<UnitToggle value={weightUnit} onChange={setWeightUnit} />
+			</div>
 
 			{serverError ? (
 				<p role="alert" className="text-sm text-destructive">
