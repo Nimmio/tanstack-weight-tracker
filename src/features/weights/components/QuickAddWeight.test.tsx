@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
 import { QuickAddWeight } from "./QuickAddWeight";
 
+const renderOpen = () =>
+	render(<QuickAddWeight open onOpenChange={() => undefined} />);
+
 const mocks = vi.hoisted(() => ({
 	entries: [] as Array<{
 		id: string;
@@ -59,9 +62,8 @@ describe("QuickAddWeight", () => {
 	it("adds a weight for today", async () => {
 		mocks.entries = [];
 		mocks.create.mockResolvedValue({});
-		render(<QuickAddWeight />);
+		renderOpen();
 
-		fireEvent.click(screen.getByRole("button", { name: /Add weight/ }));
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
 			target: { value: "72.4" },
 		});
@@ -87,9 +89,8 @@ describe("QuickAddWeight", () => {
 			},
 		];
 		mocks.update.mockResolvedValue({});
-		render(<QuickAddWeight />);
+		renderOpen();
 
-		fireEvent.click(screen.getByRole("button", { name: /Add weight/ }));
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
 			target: { value: "71" },
 		});
@@ -113,9 +114,8 @@ describe("QuickAddWeight", () => {
 		mocks.entries = [];
 		mocks.create.mockResolvedValue({ id: "entry-new" });
 		mocks.uploadPhoto.mockRejectedValue(new Error("network down"));
-		render(<QuickAddWeight />);
+		renderOpen();
 
-		fireEvent.click(screen.getByRole("button", { name: /Add weight/ }));
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
 			target: { value: "72" },
 		});
@@ -138,11 +138,9 @@ describe("QuickAddWeight", () => {
 		);
 	});
 
-	it("opens with the W shortcut", async () => {
+	it("renders the form when opened", async () => {
 		mocks.entries = [];
-		render(<QuickAddWeight />);
-
-		fireEvent.keyDown(window, { key: "w" });
+		renderOpen();
 
 		expect(await screen.findByRole("dialog")).toBeInTheDocument();
 	});

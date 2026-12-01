@@ -1,65 +1,66 @@
-import { Link } from "@tanstack/react-router";
-import { AddPhotoDialog } from "#/features/photos/components/AddPhotoDialog";
-import { QuickAddWeight } from "#/features/weights/components/QuickAddWeight";
-import BetterAuthHeader from "#/integrations/better-auth/header-user";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { AccountMenu } from "#/components/AccountMenu";
+import { AddMenu } from "#/components/AddMenu";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
-import ParaglideLocaleSwitcher from "./LocaleSwitcher";
-import ThemeToggle from "./ThemeToggle";
 
 /**
- * App header with brand navigation and the account menu.
+ * App header with the brand, primary navigation, one add action, and the
+ * account menu. Auth screens show only the brand.
  *
  * @returns The sticky site header.
  */
 export default function Header() {
 	const { data: session } = authClient.useSession();
+	const pathname = useRouterState({
+		select: (state) => state.location.pathname,
+	});
+	const isAuthPage = pathname === "/login" || pathname === "/signup";
 
 	return (
 		<header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
 			<nav
 				aria-label="Primary"
-				className="page-wrap flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:py-4"
+				className="page-wrap flex items-center gap-x-2 py-2 sm:gap-x-4"
 			>
-				<h2 className="m-0 flex-shrink-0 text-base font-semibold tracking-tight">
-					<Link
-						to="/"
-						className="inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] sm:px-4 sm:py-2"
-					>
-						<span className="h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]" />
-						Weight Tracker
-					</Link>
-				</h2>
+				<Link
+					to="/"
+					className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-foreground no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4"
+				>
+					<span className="h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]" />
+					<span className="hidden sm:inline">{m.app_title()}</span>
+				</Link>
 
-				<div className="order-3 flex w-full flex-wrap items-center gap-x-4 gap-y-1 pb-1 text-sm font-semibold sm:order-none sm:w-auto sm:flex-nowrap sm:pb-0">
-					<Link
-						to="/"
-						className="nav-link"
-						activeProps={{ className: "nav-link is-active" }}
-					>
-						{m.dashboard()}
-					</Link>
-					<Link
-						to="/photos"
-						className="nav-link"
-						activeProps={{ className: "nav-link is-active" }}
-					>
-						{m.photos()}
-					</Link>
-				</div>
+				{isAuthPage ? null : (
+					<div className="hidden items-center gap-x-4 text-sm font-semibold sm:flex">
+						<Link
+							to="/"
+							className="nav-link"
+							activeProps={{ className: "nav-link is-active" }}
+						>
+							{m.dashboard()}
+						</Link>
+						<Link
+							to="/photos"
+							className="nav-link"
+							activeProps={{ className: "nav-link is-active" }}
+						>
+							{m.photos()}
+						</Link>
+					</div>
+				)}
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-					{session?.user ? (
-						<>
-							<QuickAddWeight />
-							<div className="hidden sm:block">
-								<AddPhotoDialog />
-							</div>
-						</>
+					{!isAuthPage && session?.user ? <AddMenu /> : null}
+					{!isAuthPage && !session?.user ? (
+						<Link
+							to="/login"
+							className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium whitespace-nowrap shadow-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						>
+							{m.sign_in()}
+						</Link>
 					) : null}
-					<ParaglideLocaleSwitcher />
-					<BetterAuthHeader />
-					<ThemeToggle />
+					{isAuthPage ? null : <AccountMenu />}
 				</div>
 			</nav>
 		</header>

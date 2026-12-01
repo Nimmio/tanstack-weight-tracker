@@ -5,7 +5,8 @@ test("user B never sees user A's data", async ({ browser, page }) => {
 	await signUp(page);
 	await addWeight(page, "81");
 
-	await page.getByRole("button", { name: "Add photo" }).click();
+	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("menuitem", { name: /Add photo/ }).click();
 	await page
 		.locator("#photo-file")
 		.setInputFiles({ name: "a.png", mimeType: "image/png", buffer: TINY_PNG });

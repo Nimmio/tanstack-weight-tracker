@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -12,14 +11,12 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "#/components/ui/alert-dialog";
-import { Button } from "#/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "#/components/ui/dialog";
 import {
 	Drawer,
@@ -27,7 +24,6 @@ import {
 	DrawerDescription,
 	DrawerHeader,
 	DrawerTitle,
-	DrawerTrigger,
 } from "#/components/ui/drawer";
 import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
@@ -38,14 +34,20 @@ import { m } from "#/paraglide/messages";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
 
+export type QuickAddWeightProps = {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+};
+
 /**
- * Header quick-add flow. Uses a dialog on desktop and a drawer on mobile, and
- * asks before replacing an entry that already exists for the chosen date.
+ * Quick-add flow. Uses a dialog on desktop and a drawer on mobile, and asks
+ * before replacing an entry that already exists for the chosen date.
  *
- * @returns The quick-add trigger and its modal content.
+ * @param props.open - Whether the flow is visible.
+ * @param props.onOpenChange - Called when the flow opens or closes.
+ * @returns The quick-add modal content.
  */
-export function QuickAddWeight() {
-	const [open, setOpen] = useState(false);
+export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	const [pendingValues, setPendingValues] = useState<WeightFormValues | null>(
 		null,
 	);
@@ -60,32 +62,8 @@ export function QuickAddWeight() {
 	const updateWeight = useUpdateWeight();
 	const isSubmitting = createWeight.isPending || updateWeight.isPending;
 
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			const target = event.target as HTMLElement | null;
-			const isTyping =
-				target?.tagName === "INPUT" ||
-				target?.tagName === "TEXTAREA" ||
-				target?.isContentEditable;
-
-			if (
-				event.key.toLowerCase() === "w" &&
-				!event.metaKey &&
-				!event.ctrlKey &&
-				!event.altKey &&
-				!isTyping
-			) {
-				event.preventDefault();
-				setOpen(true);
-			}
-		};
-
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, []);
-
 	const resetFlow = () => {
-		setOpen(false);
+		onOpenChange(false);
 		setPendingValues(null);
 		setPendingId(null);
 		setConfirmOpen(false);
@@ -156,14 +134,6 @@ export function QuickAddWeight() {
 		}
 	};
 
-	const trigger = (
-		<Button type="button" size="sm">
-			<Plus className="size-4" aria-hidden="true" />
-			{m.add_weight()}
-			<span className="hidden text-xs opacity-70 sm:inline">W</span>
-		</Button>
-	);
-
 	const content = (
 		<div className="px-1 pb-4">
 			<WeightForm
@@ -179,8 +149,7 @@ export function QuickAddWeight() {
 	return (
 		<>
 			{isDesktop ? (
-				<Dialog open={open} onOpenChange={setOpen}>
-					<DialogTrigger asChild>{trigger}</DialogTrigger>
+				<Dialog open={open} onOpenChange={onOpenChange}>
 					<DialogContent>
 						<DialogHeader>
 							<DialogTitle>{m.add_weight()}</DialogTitle>
@@ -192,8 +161,7 @@ export function QuickAddWeight() {
 					</DialogContent>
 				</Dialog>
 			) : (
-				<Drawer open={open} onOpenChange={setOpen}>
-					<DrawerTrigger asChild>{trigger}</DrawerTrigger>
+				<Drawer open={open} onOpenChange={onOpenChange}>
 					<DrawerContent>
 						<DrawerHeader>
 							<DrawerTitle>{m.add_weight()}</DrawerTitle>

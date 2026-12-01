@@ -1,4 +1,4 @@
-import { CalendarDays, ImagePlus } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
@@ -8,7 +8,6 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "#/components/ui/dialog";
 import {
 	Popover,
@@ -19,25 +18,25 @@ import { formatIsoDate, parseIsoDate, todayIso } from "#/lib/dates";
 import { m } from "#/paraglide/messages";
 import { PhotoUploader } from "./PhotoUploader";
 
+export type AddPhotoDialogProps = {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+};
+
 /**
- * Header dialog for uploading a photo without a weight entry. The date defaults
- * to today and cannot be in the future.
+ * Dialog for uploading a photo without a weight entry. The date defaults to
+ * today and cannot be in the future.
  *
- * @returns The add-photo trigger and dialog.
+ * @param props.open - Whether the dialog is visible.
+ * @param props.onOpenChange - Called when the dialog opens or closes.
+ * @returns The add-photo dialog.
  */
-export function AddPhotoDialog() {
-	const [open, setOpen] = useState(false);
+export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 	const [takenOn, setTakenOn] = useState(todayIso());
 	const [calendarOpen, setCalendarOpen] = useState(false);
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>
-				<Button type="button" variant="outline" size="sm">
-					<ImagePlus className="size-4" aria-hidden="true" />
-					{m.add_photo()}
-				</Button>
-			</DialogTrigger>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{m.add_photo()}</DialogTitle>
@@ -83,7 +82,7 @@ export function AddPhotoDialog() {
 				<PhotoUploader
 					takenOn={takenOn}
 					onUploaded={() => {
-						setOpen(false);
+						onOpenChange(false);
 					}}
 				/>
 			</DialogContent>

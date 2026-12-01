@@ -59,7 +59,8 @@ export async function addWeight(
 	weight: string,
 	unit: "kg" | "lb" = "kg",
 ) {
-	await page.getByRole("button", { name: /Add weight/ }).click();
+	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("menuitem", { name: /Add weight/ }).click();
 	await page.getByLabel(`Weight (${unit})`).fill(weight);
 	await page.getByRole("button", { name: "Save weight" }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
