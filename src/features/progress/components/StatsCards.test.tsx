@@ -34,9 +34,9 @@ describe("StatsCards", () => {
 	it("shows current, goal, remaining, progress, and trend", () => {
 		render(<StatsCards entries={entries} goal={goal} unit="KG" />);
 
-		expect(screen.getByText("75.0 kg")).toBeInTheDocument();
-		expect(screen.getByText("70.0 kg")).toBeInTheDocument();
-		expect(screen.getByText("5.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("75.0")).toBeInTheDocument();
+		expect(screen.getByText("70.0")).toBeInTheDocument();
+		expect(screen.getByText("5.0")).toBeInTheDocument();
 		expect(screen.getByText("50%")).toBeInTheDocument();
 		expect(screen.getByText("-2.5 kg/week")).toBeInTheDocument();
 		expect(screen.getByRole("progressbar")).toHaveAttribute(
@@ -48,15 +48,17 @@ describe("StatsCards", () => {
 	it("formats values in pounds", () => {
 		render(<StatsCards entries={entries} goal={goal} unit="LB" />);
 
-		expect(screen.getByText("165.3 lb")).toBeInTheDocument();
-		expect(screen.getByText("154.3 lb")).toBeInTheDocument();
+		expect(screen.getByText("165.3")).toBeInTheDocument();
+		expect(screen.getByText("154.3")).toBeInTheDocument();
 	});
 
 	it("handles an empty history and missing goal", () => {
 		render(<StatsCards entries={[]} goal={null} unit="KG" />);
 
-		expect(screen.getByText("No entries")).toBeInTheDocument();
+		expect(screen.getAllByText("Add your first weight").length).toBeGreaterThan(
+			0,
+		);
 		expect(screen.getByText("Not set")).toBeInTheDocument();
-		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+		expect(screen.getByText("—")).toBeInTheDocument();
 	});
 });

@@ -1,4 +1,5 @@
 import type { WeightUnit } from "#/features/settings/schemas";
+import { formatNumber } from "#/lib/format";
 
 /** Number of pounds in one kilogram. */
 export const KG_TO_LB = 2.2046226218487757;
@@ -62,7 +63,7 @@ export function fromDisplay(value: number, unit: WeightUnit): number {
  */
 export function formatWeight(kg: number, unit: WeightUnit): string {
 	const value = toDisplay(kg, unit);
-	return `${value.toFixed(1)} ${unit === "KG" ? "kg" : "lb"}`;
+	return `${formatNumber(value)} ${unit === "KG" ? "kg" : "lb"}`;
 }
 
 /**
