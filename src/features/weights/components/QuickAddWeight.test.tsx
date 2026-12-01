@@ -20,8 +20,11 @@ vi.mock("#/hooks/use-media-query", () => ({
 	useMediaQuery: () => true,
 }));
 
-vi.mock("../queries", () => ({
+vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
+}));
+
+vi.mock("../queries", () => ({
 	useWeights: () => ({ data: mocks.entries }),
 	useCreateWeight: () => ({ mutateAsync: mocks.create, isPending: false }),
 	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),

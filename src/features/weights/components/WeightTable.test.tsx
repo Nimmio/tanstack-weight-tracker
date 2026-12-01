@@ -1,0 +1,92 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { WeightTable } from "./WeightTable";
+
+const mocks = vi.hoisted(() => ({
+	update: vi.fn(),
+	remove: vi.fn(),
+}));
+
+vi.mock("../queries", () => ({
+	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),
+	useRemoveWeight: () => ({ mutateAsync: mocks.remove, isPending: false }),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const entries = [
+	{
+		id: "entry-1",
+		date: "2026-01-02",
+		weightKg: 72.4,
+		note: "Morning",
+		createdAt: "2026-01-02T00:00:00.000Z",
+		updatedAt: "2026-01-02T00:00:00.000Z",
+	},
+	{
+		id: "entry-2",
+		date: "2026-01-01",
+		weightKg: 73,
+		note: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+	},
+];
+
+describe("WeightTable", () => {
+	it("renders entries in the user's unit", () => {
+		render(<WeightTable entries={entries} unit="LB" />);
+
+		expect(screen.getByText("159.6 lb")).toBeInTheDocument();
+		expect(screen.getByText("160.9 lb")).toBeInTheDocument();
+	});
+
+	it("edits an entry", async () => {
+		mocks.update.mockResolvedValue({});
+		render(<WeightTable entries={entries} unit="KG" />);
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: "Edit entry from 2026-01-02",
+			}),
+		);
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "70.5" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Update entry" }));
+
+		await waitFor(() => {
+			expect(mocks.update).toHaveBeenCalledWith({
+				id: "entry-1",
+				date: "2026-01-02",
+				weightKg: 70.5,
+				note: "Morning",
+			});
+		});
+	});
+
+	it("asks for confirmation before deleting", async () => {
+		mocks.remove.mockResolvedValue({ removed: true });
+		render(<WeightTable entries={entries} unit="KG" />);
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: "Delete entry from 2026-01-02",
+			}),
+		);
+		expect(await screen.findByText("Delete this entry?")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+		await waitFor(() => {
+			expect(mocks.remove).toHaveBeenCalledWith("entry-1");
+		});
+	});
+
+	it("shows an empty state", () => {
+		render(<WeightTable entries={[]} unit="KG" />);
+
+		expect(screen.getByText("No weight entries yet.")).toBeInTheDocument();
+	});
+});

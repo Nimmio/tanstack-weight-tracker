@@ -1,0 +1,227 @@
+import {
+	createColumnHelper,
+	tableFeatures,
+	useTable,
+} from "@tanstack/react-table";
+import { Pencil, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "#/components/ui/alert-dialog";
+import { Button } from "#/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "#/components/ui/dialog";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "#/components/ui/table";
+import type { WeightUnit } from "#/features/settings/schemas";
+import { parseIsoDate } from "#/lib/dates";
+import { formatWeight } from "#/lib/units";
+import { useRemoveWeight, useUpdateWeight } from "../queries";
+import type { WeightEntryDto } from "../server/weights.repo";
+import { WeightForm } from "./WeightForm";
+
+const features = tableFeatures({});
+const helper = createColumnHelper<typeof features, WeightEntryDto>();
+
+type WeightTableProps = {
+	entries: WeightEntryDto[];
+	unit: WeightUnit;
+};
+
+/**
+ * Table of weight entries with edit and confirmed delete actions. All weights
+ * are rendered in the user's chosen unit.
+ *
+ * @param props.entries - The signed-in user's entries.
+ * @param props.unit - The unit used for display and input.
+ * @returns The weight history table.
+ */
+export function WeightTable({ entries, unit }: WeightTableProps) {
+	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
+	const [deleting, setDeleting] = useState<WeightEntryDto | null>(null);
+	const updateWeight = useUpdateWeight();
+	const removeWeight = useRemoveWeight();
+
+	const columns = useMemo(
+		() =>
+			helper.columns([
+				helper.accessor("date", {
+					header: "Date",
+					cell: ({ getValue }) =>
+						parseIsoDate(getValue()).toLocaleDateString(undefined, {
+							year: "numeric",
+							month: "short",
+							day: "numeric",
+						}),
+				}),
+				helper.accessor("weightKg", {
+					header: `Weight (${unit === "KG" ? "kg" : "lb"})`,
+					cell: ({ getValue }) => formatWeight(getValue(), unit),
+				}),
+				helper.accessor("note", {
+					header: "Note",
+					cell: ({ getValue }) => getValue() ?? "—",
+				}),
+				helper.display({
+					id: "actions",
+					header: "Actions",
+					cell: ({ row }) => (
+						<div className="flex justify-end gap-1">
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={`Edit entry from ${row.original.date}`}
+								onClick={() => setEditing(row.original)}
+							>
+								<Pencil className="size-4" aria-hidden="true" />
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={`Delete entry from ${row.original.date}`}
+								onClick={() => setDeleting(row.original)}
+							>
+								<Trash2 className="size-4" aria-hidden="true" />
+							</Button>
+						</div>
+					),
+				}),
+			]),
+		[unit],
+	);
+
+	const table = useTable({ features, columns, data: entries });
+
+	return (
+		<>
+			<div className="rounded-lg border bg-card">
+				<Table>
+					<TableHeader>
+						{table.getHeaderGroups().map((group) => (
+							<TableRow key={group.id}>
+								{group.headers.map((header) => (
+									<TableHead key={header.id}>
+										{header.isPlaceholder ? null : (
+											<table.FlexRender header={header} />
+										)}
+									</TableHead>
+								))}
+							</TableRow>
+						))}
+					</TableHeader>
+					<TableBody>
+						{table.getRowModel().rows.length === 0 ? (
+							<TableRow>
+								<TableCell
+									colSpan={columns.length}
+									className="h-24 text-center text-muted-foreground"
+								>
+									No weight entries yet.
+								</TableCell>
+							</TableRow>
+						) : (
+							table.getRowModel().rows.map((row) => (
+								<TableRow key={row.id}>
+									{row.getAllCells().map((cell) => (
+										<TableCell key={cell.id}>
+											<table.FlexRender cell={cell} />
+										</TableCell>
+									))}
+								</TableRow>
+							))
+						)}
+					</TableBody>
+				</Table>
+			</div>
+
+			<Dialog
+				open={Boolean(editing)}
+				onOpenChange={(open) => !open && setEditing(null)}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Edit weight</DialogTitle>
+						<DialogDescription>
+							Update the values for this entry.
+						</DialogDescription>
+					</DialogHeader>
+					{editing ? (
+						<WeightForm
+							unit={unit}
+							submitLabel="Update entry"
+							isSubmitting={updateWeight.isPending}
+							initialValues={editing}
+							onCancel={() => setEditing(null)}
+							onSubmit={async (values) => {
+								await updateWeight.mutateAsync({ id: editing.id, ...values });
+								toast.success("Weight updated");
+								setEditing(null);
+							}}
+						/>
+					) : null}
+				</DialogContent>
+			</Dialog>
+
+			<AlertDialog
+				open={Boolean(deleting)}
+				onOpenChange={(open) => !open && setDeleting(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+						<AlertDialogDescription>
+							This permanently removes the weight entry.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							disabled={removeWeight.isPending}
+							onClick={() => {
+								if (!deleting) {
+									return;
+								}
+								void removeWeight
+									.mutateAsync(deleting.id)
+									.then(() => {
+										toast.success("Weight deleted");
+										setDeleting(null);
+									})
+									.catch((error: unknown) => {
+										toast.error(
+											error instanceof Error
+												? error.message
+												: "Unable to delete entry",
+										);
+									});
+							}}
+						>
+							Delete
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
+	);
+}

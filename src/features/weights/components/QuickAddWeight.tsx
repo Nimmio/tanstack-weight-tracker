@@ -28,13 +28,9 @@ import {
 	DrawerTitle,
 	DrawerTrigger,
 } from "#/components/ui/drawer";
+import { useWeightUnit } from "#/features/settings/queries";
 import { useMediaQuery } from "#/hooks/use-media-query";
-import {
-	useCreateWeight,
-	useUpdateWeight,
-	useWeights,
-	useWeightUnit,
-} from "../queries";
+import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
 
 /**
