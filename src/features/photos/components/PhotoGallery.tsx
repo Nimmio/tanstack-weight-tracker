@@ -1,5 +1,11 @@
-import { CalendarDays, Trash2 } from "lucide-react";
-import { useState } from "react";
+import {
+	CalendarDays,
+	ChevronLeft,
+	ChevronRight,
+	Images,
+	Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -21,26 +27,20 @@ import {
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
-import { parseIsoDate, todayIso } from "#/lib/dates";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "#/components/ui/tooltip";
+import { todayIso } from "#/lib/dates";
+import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 import { usePhotos, useRemovePhoto, useUpdatePhotoDate } from "../queries";
 import type { PhotoWithUrl } from "../server/photos.service";
+import { AddPhotoButton } from "./AddPhotoButton";
 
-/**
- * Formats a photo's plain date for display.
- *
- * @param iso - A `YYYY-MM-DD` string.
- * @returns A localized date.
- */
 const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
-
-function displayDate(iso: string): string {
-	return parseIsoDate(iso).toLocaleDateString(undefined, {
-		year: "numeric",
-		month: "long",
-		day: "numeric",
-	});
-}
 
 /**
  * Grid and lightbox for the user's progress photos.
@@ -49,24 +49,73 @@ function displayDate(iso: string): string {
  */
 export function PhotoGallery() {
 	const { data: photos = [], isLoading } = usePhotos();
-	const [selected, setSelected] = useState<PhotoWithUrl | null>(null);
+	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [editingDate, setEditingDate] = useState(false);
 	const [dateValue, setDateValue] = useState("");
 	const [deleting, setDeleting] = useState(false);
+	const pointerStart = useRef<number | null>(null);
 	const updateDate = useUpdatePhotoDate();
 	const removePhoto = useRemovePhoto();
 
+	const groups = useMemo(() => {
+		const map = new Map<string, PhotoWithUrl[]>();
+		for (const photo of photos) {
+			const key = photo.takenOn.slice(0, 7);
+			const bucket = map.get(key) ?? [];
+			bucket.push(photo);
+			map.set(key, bucket);
+		}
+		return [...map.entries()];
+	}, [photos]);
+
+	const selected = selectedIndex === null ? null : photos[selectedIndex];
+
 	const openPhoto = (photo: PhotoWithUrl) => {
-		setSelected(photo);
+		setSelectedIndex(photos.findIndex((item) => item.id === photo.id));
 		setDateValue(photo.takenOn);
 		setEditingDate(false);
 	};
+
+	const step = useCallback(
+		(direction: -1 | 1) => {
+			setSelectedIndex((index) => {
+				if (index === null) {
+					return index;
+				}
+				const next = index + direction;
+				if (next < 0 || next >= photos.length) {
+					return index;
+				}
+				setDateValue(photos[next].takenOn);
+				return next;
+			});
+		},
+		[photos],
+	);
+
+	useEffect(() => {
+		if (selectedIndex === null) {
+			return;
+		}
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				step(-1);
+			}
+			if (event.key === "ArrowRight") {
+				event.preventDefault();
+				step(1);
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [selectedIndex, step]);
 
 	if (isLoading) {
 		return (
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 				{SKELETON_KEYS.map((key) => (
-					<Skeleton key={key} className="aspect-square" />
+					<Skeleton key={key} className="aspect-[3/4] w-full" />
 				))}
 			</div>
 		);
@@ -74,60 +123,129 @@ export function PhotoGallery() {
 
 	if (photos.length === 0) {
 		return (
-			<div className="rounded-lg border border-dashed p-10 text-center">
+			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
+				<Images className="size-8 text-muted-foreground" aria-hidden="true" />
 				<p className="font-medium">{m.no_photos_yet()}</p>
-				<p className="text-sm text-muted-foreground">
-					Add a progress photo from the header to start your gallery.
+				<p className="max-w-sm text-sm text-muted-foreground">
+					{m.add_photo_empty_hint()}
 				</p>
+				<AddPhotoButton />
 			</div>
 		);
 	}
 
 	return (
 		<>
-			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-				{photos.map((photo) => (
-					<button
-						key={photo.id}
-						type="button"
-						className="group relative overflow-hidden rounded-lg border bg-muted text-left"
-						onClick={() => openPhoto(photo)}
-					>
-						<img
-							src={photo.url}
-							alt={`Progress on ${photo.takenOn}`}
-							loading="lazy"
-							className="aspect-square w-full object-cover transition group-hover:scale-105"
-						/>
-						<span className="absolute inset-x-0 bottom-0 bg-black/55 px-2 py-1 text-xs text-white">
-							{displayDate(photo.takenOn)}
-						</span>
-					</button>
+			<div className="space-y-8">
+				{groups.map(([month, monthPhotos]) => (
+					<section key={month} className="space-y-3">
+						<h2 className="text-sm font-semibold text-muted-foreground">
+							{formatDate(`${month}-01`, "monthYear")} ·{" "}
+							{m.photo_count({ count: monthPhotos.length })}
+						</h2>
+						<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+							{monthPhotos.map((photo) => (
+								<button
+									key={photo.id}
+									type="button"
+									className="group relative overflow-hidden rounded-lg border bg-muted text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+									onClick={() => openPhoto(photo)}
+								>
+									<img
+										src={photo.url}
+										alt={m.photo_alt({
+											date: formatDate(photo.takenOn, "long"),
+										})}
+										loading="lazy"
+										className="aspect-[3/4] w-full object-cover transition group-hover:scale-105"
+									/>
+									<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-6 pb-1 text-xs text-white transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+										{formatDate(photo.takenOn, "long")}
+									</span>
+								</button>
+							))}
+						</div>
+					</section>
 				))}
 			</div>
 
 			<Dialog
 				open={Boolean(selected)}
-				onOpenChange={(open) => !open && setSelected(null)}
+				onOpenChange={(open) => !open && setSelectedIndex(null)}
 			>
-				<DialogContent className="max-w-2xl">
+				<DialogContent className="max-w-3xl">
 					{selected ? (
 						<>
 							<DialogHeader>
-								<DialogTitle>{displayDate(selected.takenOn)}</DialogTitle>
-								<DialogDescription>Progress photo</DialogDescription>
+								<DialogTitle>
+									{formatDate(selected.takenOn, "long")}
+									<span className="ml-2 text-sm font-normal text-muted-foreground">
+										{selectedIndex === null ? "" : selectedIndex + 1} /{" "}
+										{photos.length}
+									</span>
+								</DialogTitle>
+								<DialogDescription className="sr-only">
+									{m.photo_preview_alt()}
+								</DialogDescription>
 							</DialogHeader>
-							<img
-								src={selected.url}
-								alt={`Progress on ${selected.takenOn}`}
-								className="max-h-[60vh] w-full rounded-lg object-contain"
-							/>
+
+							<div
+								className="relative"
+								onPointerDown={(event) => {
+									pointerStart.current = event.clientX;
+								}}
+								onPointerUp={(event) => {
+									if (pointerStart.current === null) {
+										return;
+									}
+									const delta = event.clientX - pointerStart.current;
+									pointerStart.current = null;
+									if (delta > 50) {
+										step(-1);
+									}
+									if (delta < -50) {
+										step(1);
+									}
+								}}
+							>
+								<img
+									src={selected.url}
+									alt={m.photo_alt({
+										date: formatDate(selected.takenOn, "long"),
+									})}
+									className="max-h-[70vh] w-full touch-pan-y rounded-lg object-contain"
+								/>
+								<Button
+									type="button"
+									variant="secondary"
+									size="icon"
+									className="absolute top-1/2 left-2 -translate-y-1/2"
+									aria-label={m.previous()}
+									disabled={selectedIndex === 0}
+									onClick={() => step(-1)}
+								>
+									<ChevronLeft className="size-4" aria-hidden="true" />
+								</Button>
+								<Button
+									type="button"
+									variant="secondary"
+									size="icon"
+									className="absolute top-1/2 right-2 -translate-y-1/2"
+									aria-label={m.next()}
+									disabled={
+										selectedIndex === null || selectedIndex >= photos.length - 1
+									}
+									onClick={() => step(1)}
+								>
+									<ChevronRight className="size-4" aria-hidden="true" />
+								</Button>
+							</div>
 
 							{editingDate ? (
 								<div className="flex flex-wrap items-end gap-2">
 									<div className="space-y-1">
 										<label htmlFor="photo-date" className="text-sm font-medium">
-											New date
+											{m.new_date()}
 										</label>
 										<Input
 											id="photo-date"
@@ -145,20 +263,19 @@ export function PhotoGallery() {
 											void updateDate
 												.mutateAsync({ id: selected.id, takenOn: dateValue })
 												.then(() => {
-													toast.success("Photo date updated");
-													setSelected({ ...selected, takenOn: dateValue });
+													toast.success(m.update_date_success());
 													setEditingDate(false);
 												})
 												.catch((error: unknown) => {
 													toast.error(
 														error instanceof Error
 															? error.message
-															: "Unable to update date",
+															: m.update_date_error(),
 													);
 												});
 										}}
 									>
-										Save date
+										{m.save_date()}
 									</Button>
 									<Button
 										type="button"
@@ -166,30 +283,45 @@ export function PhotoGallery() {
 										size="sm"
 										onClick={() => setEditingDate(false)}
 									>
-										Cancel
+										{m.cancel()}
 									</Button>
 								</div>
 							) : (
-								<div className="flex justify-between gap-2">
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => setEditingDate(true)}
-									>
-										<CalendarDays className="size-4" aria-hidden="true" />
-										Change date
-									</Button>
-									<Button
-										type="button"
-										variant="destructive"
-										size="sm"
-										onClick={() => setDeleting(true)}
-									>
-										<Trash2 className="size-4" aria-hidden="true" />
-										Delete photo
-									</Button>
-								</div>
+								<TooltipProvider>
+									<div className="flex items-center justify-between gap-2">
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button
+													type="button"
+													variant="outline"
+													size="icon"
+													aria-label={m.change_date()}
+													onClick={() => {
+														setDateValue(selected.takenOn);
+														setEditingDate(true);
+													}}
+												>
+													<CalendarDays className="size-4" aria-hidden="true" />
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent>{m.change_date()}</TooltipContent>
+										</Tooltip>
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button
+													type="button"
+													variant="destructive"
+													size="icon"
+													aria-label={m.delete_photo()}
+													onClick={() => setDeleting(true)}
+												>
+													<Trash2 className="size-4" aria-hidden="true" />
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent>{m.delete_photo()}</TooltipContent>
+										</Tooltip>
+									</div>
+								</TooltipProvider>
 							)}
 						</>
 					) : null}
@@ -199,13 +331,13 @@ export function PhotoGallery() {
 			<AlertDialog open={deleting} onOpenChange={setDeleting}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
-						<AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+						<AlertDialogTitle>{m.delete_photo_title()}</AlertDialogTitle>
 						<AlertDialogDescription>
-							This removes the photo from the gallery and object storage.
+							{m.delete_photo_description()}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
 						<AlertDialogAction
 							disabled={removePhoto.isPending}
 							onClick={() => {
@@ -215,20 +347,20 @@ export function PhotoGallery() {
 								void removePhoto
 									.mutateAsync(selected.id)
 									.then(() => {
-										toast.success("Photo deleted");
-										setSelected(null);
+										toast.success(m.photo_deleted());
+										setSelectedIndex(null);
 										setDeleting(false);
 									})
 									.catch((error: unknown) => {
 										toast.error(
 											error instanceof Error
 												? error.message
-												: "Unable to delete photo",
+												: m.delete_photo_error(),
 										);
 									});
 							}}
 						>
-							Delete
+							{m.delete()}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

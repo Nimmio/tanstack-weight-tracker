@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AddPhotoButton } from "#/features/photos/components/AddPhotoButton";
 import { PhotoGallery } from "#/features/photos/components/PhotoGallery";
 import { photosQueryOptions } from "#/features/photos/queries";
 import { m } from "#/paraglide/messages";
@@ -20,10 +21,11 @@ export const Route = createFileRoute("/_authed/photos")({
 function PhotosPage() {
 	return (
 		<main className="page-wrap px-4 pb-8 pt-10">
-			<header className="mb-6">
+			<header className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.progress_gallery()}
 				</h1>
+				<AddPhotoButton />
 			</header>
 			<PhotoGallery />
 		</main>

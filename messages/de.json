@@ -134,5 +134,19 @@
   "goal_target_date": "Zieldatum (optional)",
   "check_goal": "Prüfe die Zielwerte",
   "invalid_start": "Gib ein gültiges Startgewicht in {unit} ein",
-  "target_required": "Gib ein Zielgewicht in {unit} ein"
+  "target_required": "Gib ein Zielgewicht in {unit} ein",
+  "photo_count": "{count} Fotos",
+  "add_photo_empty_hint": "Füge ein Fortschrittsfoto hinzu, um deine Galerie zu starten.",
+  "previous": "Zurück",
+  "next": "Weiter",
+  "change_date": "Datum ändern",
+  "delete_photo": "Foto löschen",
+  "update_date_success": "Fotodatum aktualisiert",
+  "update_date_error": "Datum konnte nicht aktualisiert werden",
+  "delete_photo_title": "Dieses Foto löschen?",
+  "delete_photo_description": "Das Foto wird aus der Galerie und dem Objektspeicher entfernt.",
+  "photo_deleted": "Foto gelöscht",
+  "delete_photo_error": "Foto konnte nicht gelöscht werden",
+  "new_date": "Neues Datum",
+  "save_date": "Datum speichern"
 }

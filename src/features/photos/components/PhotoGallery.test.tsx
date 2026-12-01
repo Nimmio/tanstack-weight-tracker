@@ -29,6 +29,10 @@ vi.mock("../queries", () => ({
 	useRemovePhoto: () => ({ mutateAsync: mocks.remove, isPending: false }),
 }));
 
+vi.mock("./AddPhotoButton", () => ({
+	AddPhotoButton: () => <button type="button">Add photo</button>,
+}));
+
 vi.mock("sonner", () => ({
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -37,7 +41,9 @@ describe("PhotoGallery", () => {
 	it("renders lazy-loaded photos", () => {
 		render(<PhotoGallery />);
 
-		const image = screen.getByRole("img", { name: "Progress on 2026-01-01" });
+		const image = screen.getByRole("img", {
+			name: "Progress on January 1, 2026",
+		});
 		expect(image).toHaveAttribute("loading", "lazy");
 		expect(image).toHaveAttribute("src", "https://signed.example/photo-1");
 	});
@@ -47,7 +53,7 @@ describe("PhotoGallery", () => {
 		render(<PhotoGallery />);
 
 		fireEvent.click(
-			screen.getByRole("button", { name: /Progress on 2026-01-01/ }),
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Change date" }));
 		fireEvent.change(screen.getByLabelText("New date"), {
@@ -68,7 +74,7 @@ describe("PhotoGallery", () => {
 		render(<PhotoGallery />);
 
 		fireEvent.click(
-			screen.getByRole("button", { name: /Progress on 2026-01-01/ }),
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
 		);
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Delete photo" }),
