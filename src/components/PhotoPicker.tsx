@@ -15,80 +15,97 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 type PhotoPickerProps = {
 	id: string;
-	file: File | null;
-	onChange: (file: File | null) => void;
+	files: File[];
+	onChange: (files: File[]) => void;
+	multiple?: boolean;
 	disabled?: boolean;
 };
 
 /**
- * Drop zone with preview, validation, and an optional camera shortcut. The
- * parent owns the selected file and decides when to upload it.
+ * Drop zone with previews, validation, and an optional camera shortcut. The
+ * parent owns the selected files and decides when to upload them.
  *
  * @param props.id - Id for the file input.
- * @param props.file - The currently selected file.
- * @param props.onChange - Called with a valid file or null when removed.
+ * @param props.files - Currently selected files.
+ * @param props.onChange - Called with valid files or an empty list.
+ * @param props.multiple - Allows selecting more than one image.
  * @param props.disabled - Disables both inputs.
  * @returns The photo picker.
  */
 export function PhotoPicker({
 	id,
-	file,
+	files,
 	onChange,
+	multiple = false,
 	disabled,
 }: PhotoPickerProps) {
-	const [preview, setPreview] = useState<string | null>(null);
+	const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (!file) {
-			setPreview(null);
-			return;
-		}
-		const url = URL.createObjectURL(file);
-		setPreview(url);
-		return () => URL.revokeObjectURL(url);
-	}, [file]);
+		const urls = files.map((file) => URL.createObjectURL(file));
+		setPreviewUrls(urls);
+		return () => {
+			for (const url of urls) {
+				URL.revokeObjectURL(url);
+			}
+		};
+	}, [files]);
 
-	const accept = (next: File | undefined) => {
-		if (!next) {
+	const accept = (selected: FileList | null) => {
+		if (!selected || selected.length === 0) {
 			return;
 		}
-		if (!ACCEPTED_TYPES.has(next.type)) {
-			setError(m.photo_invalid_type());
-			return;
-		}
-		if (next.size > MAX_BYTES) {
-			setError(m.photo_too_large());
-			return;
+		const valid: File[] = [];
+		for (const file of Array.from(selected)) {
+			if (!ACCEPTED_TYPES.has(file.type)) {
+				setError(m.photo_invalid_type());
+				return;
+			}
+			if (file.size > MAX_BYTES) {
+				setError(m.photo_too_large());
+				return;
+			}
+			valid.push(file);
 		}
 		setError(null);
-		onChange(next);
+		onChange(multiple ? [...files, ...valid] : valid.slice(0, 1));
 	};
+
+	const removeAt = (index: number) => {
+		onChange(files.filter((_, fileIndex) => fileIndex !== index));
+		setError(null);
+	};
+
+	const showDropzone = files.length === 0 || multiple;
 
 	return (
 		<div className="space-y-2">
-			{preview ? (
-				<div className="relative">
-					<img
-						src={preview}
-						alt={m.photo_preview_alt()}
-						className="max-h-56 w-full rounded-lg border object-cover"
-					/>
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="absolute top-2 right-2"
-						onClick={() => {
-							onChange(null);
-							setError(null);
-						}}
-					>
-						<X className="size-4" aria-hidden="true" />
-						{m.remove()}
-					</Button>
+			{files.length > 0 ? (
+				<div className={multiple ? "grid grid-cols-2 gap-2" : "relative"}>
+					{files.map((file, index) => (
+						<div key={`${file.name}-${index}`} className="relative">
+							<img
+								src={previewUrls[index]}
+								alt={m.photo_preview_alt()}
+								className="max-h-56 w-full rounded-lg border object-cover"
+							/>
+							<Button
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="absolute top-2 right-2"
+								onClick={() => removeAt(index)}
+							>
+								<X className="size-4" aria-hidden="true" />
+								{m.remove()}
+							</Button>
+						</div>
+					))}
 				</div>
-			) : (
+			) : null}
+
+			{showDropzone ? (
 				<label
 					htmlFor={id}
 					className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-center transition hover:bg-accent/50"
@@ -97,7 +114,9 @@ export function PhotoPicker({
 						className="size-6 text-muted-foreground"
 						aria-hidden="true"
 					/>
-					<span className="text-sm font-medium">{m.choose_photo()}</span>
+					<span className="text-sm font-medium">
+						{files.length > 0 ? m.add_more_photos() : m.choose_photo()}
+					</span>
 					<span className="text-xs text-muted-foreground">
 						{m.photo_formats()}
 					</span>
@@ -105,17 +124,18 @@ export function PhotoPicker({
 						id={id}
 						type="file"
 						accept="image/jpeg,image/png,image/webp,image/heic"
+						multiple={multiple}
 						className="sr-only"
 						disabled={disabled}
 						onChange={(event) => {
-							accept(event.target.files?.[0]);
+							accept(event.target.files);
 							event.target.value = "";
 						}}
 					/>
 				</label>
-			)}
+			) : null}
 
-			{!preview ? (
+			{files.length === 0 ? (
 				<Button type="button" variant="outline" size="sm" asChild>
 					<label htmlFor={`${id}-camera`} className="sm:hidden">
 						<Camera className="size-4" aria-hidden="true" />
@@ -128,7 +148,7 @@ export function PhotoPicker({
 							className="sr-only"
 							disabled={disabled}
 							onChange={(event) => {
-								accept(event.target.files?.[0]);
+								accept(event.target.files);
 								event.target.value = "";
 							}}
 						/>

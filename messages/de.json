@@ -216,5 +216,7 @@
   "email_required": "E-Mail ist erforderlich",
   "email_invalid": "Gib eine gültige E-Mail-Adresse ein",
   "password_required": "Passwort ist erforderlich",
-  "password_min": "Verwende mindestens 8 Zeichen"
+  "password_min": "Verwende mindestens 8 Zeichen",
+  "photos_uploaded": "Fotos hochgeladen",
+  "add_more_photos": "Weitere Fotos hinzufügen"
 }

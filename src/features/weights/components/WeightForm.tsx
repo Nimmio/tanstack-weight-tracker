@@ -72,7 +72,7 @@ export function WeightForm({
 	const [weightError, setWeightError] = useState<string | null>(null);
 	const [dateError, setDateError] = useState<string | null>(null);
 	const [generalError, setGeneralError] = useState<string | null>(null);
-	const [photoFile, setPhotoFile] = useState<File | null>(null);
+	const [photoFiles, setPhotoFiles] = useState<File[]>([]);
 
 	const existing = existingEntries.find((entry) => entry.date === date);
 	const step = (direction: 1 | -1) => {
@@ -127,7 +127,7 @@ export function WeightForm({
 		}
 
 		try {
-			await onSubmit({ ...parsed.data, photoFile: photoFile ?? undefined });
+			await onSubmit({ ...parsed.data, photoFile: photoFiles[0] });
 		} catch (submitError) {
 			setGeneralError(
 				submitError instanceof Error
@@ -219,8 +219,8 @@ export function WeightForm({
 						<Label htmlFor="weight-photo">{m.progress_photo_optional()}</Label>
 						<PhotoPicker
 							id="weight-photo"
-							file={photoFile}
-							onChange={setPhotoFile}
+							files={photoFiles}
+							onChange={setPhotoFiles}
 							disabled={isSubmitting}
 						/>
 					</div>

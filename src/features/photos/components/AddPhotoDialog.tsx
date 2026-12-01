@@ -38,7 +38,7 @@ export type AddPhotoDialogProps = {
  */
 export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 	const [takenOn, setTakenOn] = useState(todayIso());
-	const [file, setFile] = useState<File | null>(null);
+	const [files, setFiles] = useState<File[]>([]);
 	const [progress, setProgress] = useState(0);
 	const [status, setStatus] = useState<
 		"idle" | "preparing" | "uploading" | "saving"
@@ -50,43 +50,49 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 	const busy = status !== "idle";
 
 	const upload = async () => {
-		if (!file) {
+		if (files.length === 0) {
 			return;
 		}
 		setError(null);
-		setProgress(0);
 		setStatus("preparing");
 
 		try {
-			const compressed = await compressImage(file);
-			const uploadTarget = await requestPhotoUpload({
-				data: {
-					contentType: compressed.type as ContentType,
-					sizeBytes: compressed.size,
-				},
-			});
+			for (const [index, file] of files.entries()) {
+				setProgress(0);
+				const compressed = await compressImage(file);
+				const uploadTarget = await requestPhotoUpload({
+					data: {
+						contentType: compressed.type as ContentType,
+						sizeBytes: compressed.size,
+					},
+				});
 
-			setStatus("uploading");
-			await uploadFileToS3(uploadTarget.url, compressed, setProgress);
+				setStatus("uploading");
+				await uploadFileToS3(uploadTarget.url, compressed, (value) => {
+					setProgress(Math.round(((index + value / 100) / files.length) * 100));
+				});
 
-			setStatus("saving");
-			await confirmPhotoUpload({
-				data: {
-					key: uploadTarget.key,
-					takenOn,
-					contentType: compressed.type as ContentType,
-					sizeBytes: compressed.size,
-					weightEntryId: null,
-				},
-			});
+				setStatus("saving");
+				await confirmPhotoUpload({
+					data: {
+						key: uploadTarget.key,
+						takenOn,
+						contentType: compressed.type as ContentType,
+						sizeBytes: compressed.size,
+						weightEntryId: null,
+					},
+				});
+			}
 
 			if (session?.user.id) {
 				await queryClient.invalidateQueries({
 					queryKey: photosKeys.list(session.user.id),
 				});
 			}
-			toast.success(m.photo_uploaded());
-			setFile(null);
+			toast.success(
+				files.length > 1 ? m.photos_uploaded() : m.photo_uploaded(),
+			);
+			setFiles([]);
 			setStatus("idle");
 			onOpenChange(false);
 		} catch (uploadError) {
@@ -115,8 +121,9 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 					/>
 					<PhotoPicker
 						id="photo-file"
-						file={file}
-						onChange={setFile}
+						files={files}
+						onChange={setFiles}
+						multiple
 						disabled={busy}
 					/>
 
@@ -155,7 +162,7 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 					<Button
 						type="button"
 						onClick={() => void upload()}
-						disabled={!file || busy}
+						disabled={files.length === 0 || busy}
 					>
 						{busy ? m.uploading() : m.upload()}
 					</Button>
