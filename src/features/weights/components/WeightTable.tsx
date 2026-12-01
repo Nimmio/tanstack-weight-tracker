@@ -85,7 +85,16 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 				}),
 				helper.accessor("note", {
 					header: "Note",
-					cell: ({ getValue }) => getValue() ?? "—",
+					cell: ({ getValue }) => {
+						const value = getValue();
+						return value ? (
+							<span className="block max-w-[16rem] truncate" title={value}>
+								{value}
+							</span>
+						) : (
+							"—"
+						);
+					},
 				}),
 				helper.display({
 					id: "actions",
@@ -121,13 +130,20 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 
 	return (
 		<>
-			<div className="rounded-lg border bg-card">
+			<div className="overflow-hidden rounded-lg border bg-card">
 				<Table>
 					<TableHeader>
 						{table.getHeaderGroups().map((group) => (
 							<TableRow key={group.id}>
 								{group.headers.map((header) => (
-									<TableHead key={header.id}>
+									<TableHead
+										key={header.id}
+										className={
+											header.column.id === "actions"
+												? "sticky right-0 bg-card"
+												: undefined
+										}
+									>
 										{header.isPlaceholder ? null : (
 											<table.FlexRender header={header} />
 										)}
@@ -150,7 +166,14 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 							table.getRowModel().rows.map((row) => (
 								<TableRow key={row.id}>
 									{row.getAllCells().map((cell) => (
-										<TableCell key={cell.id}>
+										<TableCell
+											key={cell.id}
+											className={
+												cell.column.id === "actions"
+													? "sticky right-0 bg-card"
+													: undefined
+											}
+										>
 											<table.FlexRender cell={cell} />
 										</TableCell>
 									))}

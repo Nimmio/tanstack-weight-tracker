@@ -103,6 +103,17 @@ describe("WeightTable", () => {
 		});
 	});
 
+	it("truncates long notes with a tooltip", () => {
+		const longNote = "a".repeat(200);
+		render(
+			<WeightTable entries={[{ ...entries[0], note: longNote }]} unit="KG" />,
+		);
+
+		const note = screen.getByText(longNote);
+		expect(note).toHaveAttribute("title", longNote);
+		expect(note).toHaveClass("truncate");
+	});
+
 	it("shows an empty state", () => {
 		render(<WeightTable entries={[]} unit="KG" />);
 
