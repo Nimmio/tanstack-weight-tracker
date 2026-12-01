@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	assertUploadablePhoto,
+	buildPhotoKey,
+	deleteObject,
+	isUserPhotoKey,
+	presignGet,
+	presignPut,
+} from "./s3";
+
+const mocks = vi.hoisted(() => ({
+	getSignedUrl: vi.fn(),
+	send: vi.fn(),
+}));
+
+vi.mock("#/env", () => ({
+	env: {
+		S3_ENDPOINT: "http://localhost:9000",
+		S3_REGION: "us-east-1",
+		S3_BUCKET: "weight-tracker-photos",
+		S3_ACCESS_KEY: "minioadmin",
+		S3_SECRET_KEY: "minioadmin",
+		S3_FORCE_PATH_STYLE: true,
+	},
+}));
+
+vi.mock("@aws-sdk/s3-request-presigner", () => ({
+	getSignedUrl: mocks.getSignedUrl,
+}));
+
+vi.mock("@aws-sdk/client-s3", () => ({
+	S3Client: class {
+		send = mocks.send;
+	},
+	PutObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	GetObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	DeleteObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	HeadObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+}));
+
+describe("s3 keys", () => {
+	it("builds keys under the user's prefix", () => {
+		const key = buildPhotoKey("user-a", "image/jpeg");
+		expect(key).toMatch(/^users\/user-a\/photos\/[a-f0-9-]+\.jpg$/);
+		expect(isUserPhotoKey("user-a", key)).toBe(true);
+		expect(isUserPhotoKey("user-b", key)).toBe(false);
+	});
+
+	it("rejects path traversal and foreign prefixes", () => {
+		expect(
+			isUserPhotoKey("user-a", "users/user-a/photos/../user-b/x.jpg"),
+		).toBe(false);
+		expect(isUserPhotoKey("user-b", "users/user-a/photos/x.jpg")).toBe(false);
+	});
+
+	it("validates content type and size", () => {
+		expect(assertUploadablePhoto("image/png", 1000)).toBe("image/png");
+		expect(() => assertUploadablePhoto("image/gif", 1000)).toThrow(
+			"Unsupported image type",
+		);
+		expect(() => assertUploadablePhoto("image/png", 11 * 1024 * 1024)).toThrow(
+			"10 MB",
+		);
+	});
+});
+
+describe("presigning", () => {
+	beforeEach(() => {
+		mocks.getSignedUrl.mockResolvedValue("https://signed.example/object");
+	});
+
+	it("presigns a PUT only under the user's prefix", async () => {
+		const result = await presignPut("user-a", {
+			contentType: "image/webp",
+			sizeBytes: 1000,
+		});
+
+		expect(result.url).toBe("https://signed.example/object");
+		expect(result.key.startsWith("users/user-a/photos/")).toBe(true);
+		const command = mocks.getSignedUrl.mock.calls[0][1];
+		expect(command.input).toMatchObject({
+			Bucket: "weight-tracker-photos",
+			Key: result.key,
+			ContentType: "image/webp",
+			ContentLength: 1000,
+		});
+	});
+
+	it("refuses to sign a GET for another user's key", async () => {
+		await expect(
+			presignGet("user-b", "users/user-a/photos/x.jpg"),
+		).rejects.toThrow("does not belong");
+	});
+
+	it("refuses to delete another user's key", async () => {
+		await expect(
+			deleteObject("user-b", "users/user-a/photos/x.jpg"),
+		).rejects.toThrow("does not belong");
+		expect(mocks.send).not.toHaveBeenCalled();
+	});
+});

@@ -1,0 +1,165 @@
+import {
+	DeleteObjectCommand,
+	GetObjectCommand,
+	HeadObjectCommand,
+	PutObjectCommand,
+	S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "#/env";
+
+/** Maximum accepted photo size in bytes. */
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+/** Content types the app accepts for progress photos. */
+export const ALLOWED_PHOTO_TYPES = {
+	"image/jpeg": "jpg",
+	"image/png": "png",
+	"image/webp": "webp",
+	"image/heic": "heic",
+} as const;
+
+export type AllowedPhotoType = keyof typeof ALLOWED_PHOTO_TYPES;
+
+const s3 = new S3Client({
+	endpoint: env.S3_ENDPOINT,
+	region: env.S3_REGION,
+	forcePathStyle: env.S3_FORCE_PATH_STYLE,
+	credentials: {
+		accessKeyId: env.S3_ACCESS_KEY,
+		secretAccessKey: env.S3_SECRET_KEY,
+	},
+});
+
+/**
+ * Builds the only prefix a user may write under.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns The user's object key prefix.
+ */
+export function userPhotoPrefix(userId: string): string {
+	return `users/${userId}/photos/`;
+}
+
+/**
+ * Checks that an object key belongs to the given user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The S3 object key.
+ * @returns True when the key is inside the user's prefix.
+ */
+export function isUserPhotoKey(userId: string, key: string): boolean {
+	return key.startsWith(userPhotoPrefix(userId)) && !key.includes("..");
+}
+
+/**
+ * Builds a new server-side photo key.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param contentType - An accepted image content type.
+ * @returns The object key.
+ */
+export function buildPhotoKey(
+	userId: string,
+	contentType: AllowedPhotoType,
+): string {
+	return `${userPhotoPrefix(userId)}${crypto.randomUUID()}.${ALLOWED_PHOTO_TYPES[contentType]}`;
+}
+
+/**
+ * Validates a content type and size before a presigned upload is issued.
+ *
+ * @param contentType - The declared image type.
+ * @param sizeBytes - The declared file size.
+ * @returns The content type narrowed to an accepted value.
+ * @throws Error when the type or size is not allowed.
+ */
+export function assertUploadablePhoto(
+	contentType: string,
+	sizeBytes: number,
+): AllowedPhotoType {
+	if (!(contentType in ALLOWED_PHOTO_TYPES)) {
+		throw new Error("Unsupported image type");
+	}
+	if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+		throw new Error("Invalid file size");
+	}
+	if (sizeBytes > MAX_PHOTO_BYTES) {
+		throw new Error("Photo must be 10 MB or smaller");
+	}
+	return contentType as AllowedPhotoType;
+}
+
+/**
+ * Creates a presigned PUT URL under the user's own prefix.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Content type and size of the file the client will upload.
+ * @returns The generated key and a short-lived upload URL.
+ */
+export async function presignPut(
+	userId: string,
+	input: { contentType: string; sizeBytes: number },
+): Promise<{ key: string; url: string }> {
+	const contentType = assertUploadablePhoto(input.contentType, input.sizeBytes);
+	const key = buildPhotoKey(userId, contentType);
+	const command = new PutObjectCommand({
+		Bucket: env.S3_BUCKET,
+		Key: key,
+		ContentType: contentType,
+		ContentLength: input.sizeBytes,
+	});
+	const url = await getSignedUrl(s3, command, { expiresIn: 300 });
+	return { key, url };
+}
+
+/**
+ * Creates a short-lived GET URL after the caller has checked ownership.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key from the database.
+ * @returns A signed download URL.
+ * @throws Error when the key does not belong to the user.
+ */
+export async function presignGet(userId: string, key: string): Promise<string> {
+	if (!isUserPhotoKey(userId, key)) {
+		throw new Error("Photo does not belong to this user");
+	}
+
+	const command = new GetObjectCommand({
+		Bucket: env.S3_BUCKET,
+		Key: key,
+	});
+	return getSignedUrl(s3, command, { expiresIn: 300 });
+}
+
+/**
+ * Checks object metadata after an upload.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key to inspect.
+ * @returns The object head response.
+ * @throws Error when the key does not belong to the user.
+ */
+export async function headPhotoObject(userId: string, key: string) {
+	if (!isUserPhotoKey(userId, key)) {
+		throw new Error("Photo does not belong to this user");
+	}
+
+	return s3.send(new HeadObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+}
+
+/**
+ * Deletes an object owned by the user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key from the database.
+ * @throws Error when the key does not belong to the user.
+ */
+export async function deleteObject(userId: string, key: string): Promise<void> {
+	if (!isUserPhotoKey(userId, key)) {
+		throw new Error("Photo does not belong to this user");
+	}
+
+	await s3.send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+}
