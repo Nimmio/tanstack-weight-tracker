@@ -1,0 +1,71 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForgotPasswordForm } from "./ForgotPasswordForm";
+
+const mocks = vi.hoisted(() => ({
+	requestPasswordReset: vi.fn(),
+}));
+
+vi.mock("#/lib/auth-client", () => ({
+	authClient: {
+		requestPasswordReset: mocks.requestPasswordReset,
+	},
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+		<a href={to}>{children}</a>
+	),
+}));
+
+describe("ForgotPasswordForm", () => {
+	beforeEach(() => {
+		mocks.requestPasswordReset.mockReset();
+		mocks.requestPasswordReset.mockResolvedValue({ error: null });
+	});
+
+	it("validates the email address", async () => {
+		render(<ForgotPasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "not-an-email" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+		expect(await screen.findByText("Enter a valid email")).toBeInTheDocument();
+		expect(mocks.requestPasswordReset).not.toHaveBeenCalled();
+	});
+
+	it("shows the same confirmation after sending", async () => {
+		render(<ForgotPasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+		await waitFor(() => {
+			expect(mocks.requestPasswordReset).toHaveBeenCalledWith({
+				email: "ada@example.com",
+				redirectTo: `${window.location.origin}/reset-password`,
+			});
+		});
+		expect(
+			screen.getByText("If that email exists, we sent a reset link."),
+		).toBeInTheDocument();
+	});
+
+	it("shows the same confirmation when the request fails", async () => {
+		mocks.requestPasswordReset.mockRejectedValue(new Error("network"));
+		render(<ForgotPasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+		expect(
+			await screen.findByText("If that email exists, we sent a reset link."),
+		).toBeInTheDocument();
+	});
+});

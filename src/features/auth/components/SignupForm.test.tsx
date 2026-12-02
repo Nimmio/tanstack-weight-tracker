@@ -5,9 +5,6 @@ import { SignupForm } from "./SignupForm";
 
 const mocks = vi.hoisted(() => ({
 	signUp: vi.fn(),
-	updateSettings: vi.fn(),
-	navigate: vi.fn(),
-	invalidate: vi.fn(),
 }));
 
 vi.mock("#/lib/auth-client", () => ({
@@ -16,15 +13,7 @@ vi.mock("#/lib/auth-client", () => ({
 	},
 }));
 
-vi.mock("#/features/settings/server/settings", () => ({
-	updateSettings: mocks.updateSettings,
-}));
-
 vi.mock("@tanstack/react-router", () => ({
-	useRouter: () => ({
-		navigate: mocks.navigate,
-		invalidate: mocks.invalidate,
-	}),
 	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
 		<a href={to}>{children}</a>
 	),
@@ -46,8 +35,8 @@ function renderSignupForm() {
 
 describe("SignupForm", () => {
 	beforeEach(() => {
+		window.localStorage.clear();
 		mocks.signUp.mockResolvedValue({ error: null });
-		mocks.updateSettings.mockResolvedValue({});
 	});
 
 	it("validates required fields on submit", async () => {
@@ -72,7 +61,7 @@ describe("SignupForm", () => {
 		).toBeInTheDocument();
 	});
 
-	it("creates the account and navigates home", async () => {
+	it("creates the account and asks the user to verify their email", async () => {
 		renderSignupForm();
 
 		fireEvent.change(screen.getByLabelText("Name"), {
@@ -94,9 +83,14 @@ describe("SignupForm", () => {
 				password: "correct-horse-battery",
 			});
 		});
-		expect(mocks.updateSettings).toHaveBeenCalledWith({
-			data: { weightUnit: "LB" },
-		});
-		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
+		expect(
+			await screen.findByRole("heading", { name: "Check your email" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/We sent a verification link to ada@example.com/),
+		).toBeInTheDocument();
+		expect(window.localStorage.getItem("weight-tracker.pending-unit")).toBe(
+			"LB",
+		);
 	});
 });

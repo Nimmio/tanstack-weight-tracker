@@ -5,6 +5,7 @@ import { LoginForm } from "./LoginForm";
 
 const mocks = vi.hoisted(() => ({
 	signIn: vi.fn(),
+	updateSettings: vi.fn(),
 	navigate: vi.fn(),
 	invalidate: vi.fn(),
 }));
@@ -13,6 +14,10 @@ vi.mock("#/lib/auth-client", () => ({
 	authClient: {
 		signIn: { email: mocks.signIn },
 	},
+}));
+
+vi.mock("#/features/settings/server/settings", () => ({
+	updateSettings: mocks.updateSettings,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -42,7 +47,9 @@ function renderLoginForm() {
 
 describe("LoginForm", () => {
 	beforeEach(() => {
+		window.localStorage.clear();
 		mocks.signIn.mockResolvedValue({ error: null });
+		mocks.updateSettings.mockResolvedValue({});
 	});
 
 	it("shows validation errors for an empty submit", async () => {
@@ -55,7 +62,8 @@ describe("LoginForm", () => {
 		expect(mocks.signIn).not.toHaveBeenCalled();
 	});
 
-	it("signs in, clears the cache, and navigates home", async () => {
+	it("signs in, applies the pending unit, clears the cache, and navigates home", async () => {
+		window.localStorage.setItem("weight-tracker.pending-unit", "LB");
 		const clearSpy = vi.spyOn(QueryClient.prototype, "clear");
 		renderLoginForm();
 
@@ -72,6 +80,9 @@ describe("LoginForm", () => {
 				email: "a@example.com",
 				password: "password123",
 			});
+		});
+		expect(mocks.updateSettings).toHaveBeenCalledWith({
+			data: { weightUnit: "LB" },
 		});
 		expect(clearSpy).toHaveBeenCalled();
 		expect(mocks.invalidate).toHaveBeenCalled();

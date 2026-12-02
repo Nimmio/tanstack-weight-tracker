@@ -218,5 +218,22 @@
   "password_required": "Password is required",
   "password_min": "Use at least 12 characters",
   "photos_uploaded": "Photos uploaded",
-  "add_more_photos": "Add more photos"
+  "add_more_photos": "Add more photos",
+  "check_email_title": "Check your email",
+  "check_email_body": "We sent a verification link to {email}. Open it to finish creating your account.",
+  "forgot_password": "Forgot password?",
+  "forgot_password_title": "Reset your password",
+  "forgot_password_description": "Enter your email and we will send a reset link if an account exists.",
+  "send_reset_link": "Send reset link",
+  "sending": "Sending...",
+  "reset_link_sent": "If that email exists, we sent a reset link.",
+  "reset_password_title": "Choose a new password",
+  "reset_password_description": "Enter a new password for your account.",
+  "new_password": "New password",
+  "confirm_password": "Confirm password",
+  "passwords_do_not_match": "Passwords do not match",
+  "reset_password": "Reset password",
+  "reset_password_success": "Your password was reset. You can sign in now.",
+  "reset_password_error": "The reset link is invalid or has expired.",
+  "back_to_sign_in": "Back to sign in"
 }

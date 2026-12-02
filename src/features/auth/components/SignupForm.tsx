@@ -1,6 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -9,8 +9,8 @@ import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import type { WeightUnit } from "#/features/settings/schemas";
-import { updateSettings } from "#/features/settings/server/settings";
 import { authClient } from "#/lib/auth-client";
+import { setPendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { signupSchema } from "../schemas";
@@ -24,8 +24,8 @@ import { signupSchema } from "../schemas";
 export function SignupForm() {
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [weightUnit, setWeightUnit] = useState<WeightUnit>("KG");
+	const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 	const [ready, setReady] = useState(false);
-	const router = useRouter();
 	const queryClient = useQueryClient();
 
 	useEffect(() => {
@@ -54,15 +54,9 @@ export function SignupForm() {
 				return;
 			}
 
-			try {
-				await updateSettings({ data: { weightUnit } });
-			} catch {
-				// The account exists; keep the default unit if settings fail.
-			}
-
+			setPendingUnit(weightUnit);
 			queryClient.clear();
-			await router.invalidate();
-			await router.navigate({ to: "/" });
+			setSubmittedEmail(value.email);
 		},
 	});
 
@@ -86,6 +80,22 @@ export function SignupForm() {
 			autoComplete: "new-password",
 		},
 	];
+
+	if (submittedEmail) {
+		return (
+			<div className="space-y-4 text-center">
+				<h2 className="text-xl font-semibold text-foreground">
+					{m.check_email_title()}
+				</h2>
+				<p className="text-sm text-muted-foreground">
+					{m.check_email_body({ email: submittedEmail })}
+				</p>
+				<Button asChild variant="outline" className="w-full">
+					<Link to="/login">{m.sign_in()}</Link>
+				</Button>
+			</div>
+		);
+	}
 
 	return (
 		<form

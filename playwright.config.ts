@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
+
+const loadedEnv = loadEnv("development", process.cwd(), "");
+process.env.DATABASE_URL ??= loadedEnv.DATABASE_URL;
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 

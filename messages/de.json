@@ -218,5 +218,22 @@
   "password_required": "Passwort ist erforderlich",
   "password_min": "Verwende mindestens 12 Zeichen",
   "photos_uploaded": "Fotos hochgeladen",
-  "add_more_photos": "Weitere Fotos hinzufügen"
+  "add_more_photos": "Weitere Fotos hinzufügen",
+  "check_email_title": "Prüfe deine E-Mail",
+  "check_email_body": "Wir haben einen Bestätigungslink an {email} gesendet. Öffne ihn, um dein Konto fertigzustellen.",
+  "forgot_password": "Passwort vergessen?",
+  "forgot_password_title": "Passwort zurücksetzen",
+  "forgot_password_description": "Gib deine E-Mail ein. Wenn ein Konto existiert, senden wir einen Link.",
+  "send_reset_link": "Link senden",
+  "sending": "Wird gesendet...",
+  "reset_link_sent": "Wenn diese E-Mail existiert, haben wir einen Link gesendet.",
+  "reset_password_title": "Neues Passwort wählen",
+  "reset_password_description": "Gib ein neues Passwort für dein Konto ein.",
+  "new_password": "Neues Passwort",
+  "confirm_password": "Passwort bestätigen",
+  "passwords_do_not_match": "Passwörter stimmen nicht überein",
+  "reset_password": "Passwort zurücksetzen",
+  "reset_password_success": "Dein Passwort wurde zurückgesetzt. Du kannst dich jetzt anmelden.",
+  "reset_password_error": "Der Link ist ungültig oder abgelaufen.",
+  "back_to_sign_in": "Zurück zur Anmeldung"
 }

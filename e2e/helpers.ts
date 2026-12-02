@@ -1,4 +1,8 @@
 import { expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+/** A password that satisfies the server policy and is not commonly breached. */
+export const E2E_PASSWORD = "correct-horse-battery";
 
 /** A valid 1x1 PNG used for upload tests. */
 export const TINY_PNG = Buffer.from(
@@ -17,7 +21,26 @@ export function uniqueEmail(prefix: string): string {
 }
 
 /**
- * Signs up through the UI and waits for the dashboard.
+ * Marks an e2e account's email as verified. Production requires verification;
+ * the console-only email sender cannot be clicked from a test.
+ *
+ * @param email - The account email.
+ */
+async function markEmailVerified(email: string): Promise<void> {
+	const client = new Client({ connectionString: process.env.DATABASE_URL });
+	await client.connect();
+	try {
+		await client.query(
+			'UPDATE "user" SET "emailVerified" = true WHERE email = $1',
+			[email],
+		);
+	} finally {
+		await client.end();
+	}
+}
+
+/**
+ * Signs up through the UI, verifies the account in the database, then signs in.
  *
  * @param page - The Playwright page.
  * @param options - Optional unit and email.
@@ -35,13 +58,24 @@ export async function signUp(
 	);
 	await page.getByLabel("Name").fill("Playwright User");
 	await page.getByLabel("Email").fill(email);
-	await page
-		.getByLabel("Password", { exact: true })
-		.fill("correct-horse-battery");
+	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
 	if (options.unit === "lb") {
 		await page.getByRole("radio", { name: "Pounds" }).click();
 	}
 	await page.getByRole("button", { name: "Create account" }).click();
+	await expect(
+		page.getByRole("heading", { name: "Check your email" }),
+	).toBeVisible();
+
+	await markEmailVerified(email);
+
+	await page.goto("/login");
+	await page.waitForFunction(
+		() => document.documentElement.dataset.hydrated === "true",
+	);
+	await page.getByLabel("Email").fill(email);
+	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole("heading", { name: /progress/ })).toBeVisible();
 	return email;

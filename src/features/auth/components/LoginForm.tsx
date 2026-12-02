@@ -7,7 +7,9 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { updateSettings } from "#/features/settings/server/settings";
 import { authClient } from "#/lib/auth-client";
+import { takePendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { loginSchema } from "../schemas";
@@ -43,6 +45,15 @@ export function LoginForm() {
 			if (error) {
 				setServerError(error.message ?? "Unable to sign in");
 				return;
+			}
+
+			const pendingUnit = takePendingUnit();
+			if (pendingUnit) {
+				try {
+					await updateSettings({ data: { weightUnit: pendingUnit } });
+				} catch {
+					// Keep the default unit if saving the preference fails.
+				}
 			}
 
 			queryClient.clear();
@@ -159,6 +170,12 @@ export function LoginForm() {
 					</Button>
 				)}
 			</form.Subscribe>
+
+			<p className="text-center text-sm">
+				<Link to="/forgot-password" className="underline">
+					{m.forgot_password()}
+				</Link>
+			</p>
 
 			<p className="text-center text-sm text-muted-foreground">
 				{m.no_account()}{" "}

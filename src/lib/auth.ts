@@ -5,6 +5,7 @@ import { isPasswordCompromised } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { prisma } from "../db";
 import { env } from "../env";
+import { sendEmail } from "./email";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -62,6 +63,29 @@ export const auth = betterAuth({
 		enabled: true,
 		minPasswordLength: 12,
 		maxPasswordLength: 128,
+		requireEmailVerification: true,
+		revokeSessionsOnPasswordReset: true,
+		sendResetPassword: async ({ user, url }) => {
+			void sendEmail({
+				to: user.email,
+				subject: "Reset your Weight Tracker password",
+				text: `Choose a new password: ${url}`,
+			}).catch((error) => {
+				console.error("[email] Failed to send reset email", error);
+			});
+		},
+	},
+	emailVerification: {
+		sendOnSignUp: true,
+		sendVerificationEmail: async ({ user, url }) => {
+			void sendEmail({
+				to: user.email,
+				subject: "Verify your Weight Tracker email",
+				text: `Verify your email: ${url}`,
+			}).catch((error) => {
+				console.error("[email] Failed to send verification email", error);
+			});
+		},
 	},
 	rateLimit: {
 		enabled: true,
