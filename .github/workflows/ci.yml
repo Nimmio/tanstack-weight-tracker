@@ -40,6 +40,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Create test database
         run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE weight_tracker_test"
       - run: npm run db:generate

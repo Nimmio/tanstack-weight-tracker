@@ -35,6 +35,19 @@ suggested `npm audit fix --force` downgrades Prisma to 6.x, which is a breaking
 change from the project's Prisma 7 setup, so it was not applied. Revisit when
 Prisma publishes an `effect` update.
 
+## Dependency risks to re-check
+
+- `nitro 3.0.260610-beta` runs the production server. It is a beta release, so
+  check for security fixes before every deployment and upgrade when a stable
+  version is available.
+- `@prisma/config` 7.10.1 pins `effect` 3.20.0, which has a ReDoS advisory
+  (`GHSA-7589-6fvf-x4pw`). `package.json` overrides it to the patched 3.22.6
+  release. Remove the override once Prisma ships a version that already uses
+  `effect` 3.22.1 or newer.
+- `npm audit` also reports dev/build-only advisories (for example
+  `postcss-selector-parser` through `@tailwindcss/typography`). CI checks
+  production dependencies only so these do not block releases.
+
 ## Optional future hardening
 
 - Enable PostgreSQL row-level security on `weight_entry`, `goal`, `photo`, and
