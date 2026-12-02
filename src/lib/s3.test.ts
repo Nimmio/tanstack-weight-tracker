@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	assertUploadablePhoto,
 	buildPhotoKey,
+	deleteAllUserObjects,
 	deleteObject,
 	isUserPhotoKey,
 	presignGet,
@@ -45,6 +46,18 @@ vi.mock("@aws-sdk/client-s3", () => ({
 		}
 	},
 	DeleteObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	DeleteObjectsCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	ListObjectsV2Command: class {
 		input: unknown;
 		constructor(input: unknown) {
 			this.input = input;
@@ -181,5 +194,32 @@ describe("presigning", () => {
 			deleteObject("user-b", "users/user-a/photos/x.jpg"),
 		).rejects.toThrow("Not found");
 		expect(mocks.send).not.toHaveBeenCalled();
+	});
+
+	it("deletes every object under the user's prefix", async () => {
+		mocks.send
+			.mockResolvedValueOnce({
+				Contents: [
+					{ Key: "users/user-a/photos/one.jpg" },
+					{ Key: "users/user-a/photos/two.jpg" },
+				],
+				IsTruncated: false,
+			})
+			.mockResolvedValueOnce({});
+
+		await deleteAllUserObjects("user-a");
+
+		expect(mocks.send.mock.calls[0][0].input).toMatchObject({
+			Bucket: "weight-tracker-photos",
+			Prefix: "users/user-a/",
+		});
+		expect(mocks.send.mock.calls[1][0].input).toMatchObject({
+			Delete: {
+				Objects: [
+					{ Key: "users/user-a/photos/one.jpg" },
+					{ Key: "users/user-a/photos/two.jpg" },
+				],
+			},
+		});
 	});
 });

@@ -70,10 +70,16 @@ npm run db:migrate      # create/apply a development migration
 npm run db:studio       # Prisma Studio
 npm run infra:up        # Docker services and one-shot bucket setup
 npm run infra:down      # stop Docker services
+npm run photos:cleanup  # delete unconfirmed S3 objects older than 24 hours
 ```
 
 Integration tests push the Prisma schema to `TEST_DATABASE_URL` before running
 and reset tables between tests.
+
+`npm run photos:cleanup` removes objects under `users/` that are older than 24
+hours and have no `photo` row, covering uploads that were started but never
+confirmed. In production, run it from cron (for example nightly):
+`ORPHAN_PHOTO_MAX_AGE_HOURS=24 npm run photos:cleanup`.
 
 ## Architecture
 

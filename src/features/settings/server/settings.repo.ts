@@ -43,3 +43,14 @@ export async function updateSettingsForUser(
 		create: { userId, weightUnit: input.weightUnit },
 	});
 }
+
+/**
+ * Deletes a user and every row that cascades from it.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns True when the user row was deleted.
+ */
+export async function deleteUserAccount(userId: string): Promise<boolean> {
+	const result = await prisma.user.deleteMany({ where: { id: userId } });
+	return result.count === 1;
+}

@@ -1,16 +1,30 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { PasswordInput } from "#/components/ui/password-input";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import {
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
+import { deleteAccount } from "#/features/settings/server/account";
 import { useWeights } from "#/features/weights/queries";
 import { authClient } from "#/lib/auth-client";
 import { downloadCsv } from "#/lib/csv";
@@ -40,8 +54,13 @@ function SettingsPage() {
 	const { data: entries = [] } = useWeights();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
+	const queryClient = useQueryClient();
+	const router = useRouter();
 	const [name, setName] = useState(session?.user.name ?? "");
 	const [mode, setMode] = useState<ThemeMode>("auto");
+	const [deleteOpen, setDeleteOpen] = useState(false);
+	const [deletePassword, setDeletePassword] = useState("");
+	const [deleting, setDeleting] = useState(false);
 
 	useEffect(() => {
 		setMode(getInitialMode());
@@ -65,6 +84,26 @@ function SettingsPage() {
 			entry.note ?? "",
 		]);
 		downloadCsv("weight-tracker-data.csv", [header, ...rows]);
+	};
+
+	const confirmDelete = async (event: React.MouseEvent<HTMLButtonElement>) => {
+		event.preventDefault();
+		if (!deletePassword) return;
+
+		setDeleting(true);
+		try {
+			await deleteAccount({ data: { password: deletePassword } });
+			queryClient.clear();
+			setDeleteOpen(false);
+			await router.invalidate();
+			await router.navigate({ to: "/login" });
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : m.delete_account_error(),
+			);
+		} finally {
+			setDeleting(false);
+		}
 	};
 
 	return (
@@ -160,6 +199,57 @@ function SettingsPage() {
 						<Download className="size-4" aria-hidden="true" />
 						{m.export_csv()}
 					</Button>
+				</CardContent>
+			</Card>
+
+			<Card className="border-destructive/40">
+				<CardHeader>
+					<CardTitle className="text-base text-destructive">
+						{m.danger_zone()}
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-3">
+					<p className="text-sm text-muted-foreground">
+						{m.delete_account_description()}
+					</p>
+					<AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+						<AlertDialogTrigger asChild>
+							<Button type="button" variant="destructive">
+								{m.delete_account()}
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>{m.delete_account()}</AlertDialogTitle>
+								<AlertDialogDescription>
+									{m.delete_account_description()}
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<div className="space-y-2">
+								<Label htmlFor="delete-account-password">
+									{m.delete_account_password()}
+								</Label>
+								<PasswordInput
+									id="delete-account-password"
+									autoComplete="current-password"
+									value={deletePassword}
+									onChange={(event) => setDeletePassword(event.target.value)}
+								/>
+							</div>
+							<AlertDialogFooter>
+								<AlertDialogCancel disabled={deleting}>
+									{m.cancel()}
+								</AlertDialogCancel>
+								<AlertDialogAction
+									variant="destructive"
+									disabled={deleting || !deletePassword}
+									onClick={confirmDelete}
+								>
+									{deleting ? m.deleting() : m.delete_account_confirm()}
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
 				</CardContent>
 			</Card>
 		</main>

@@ -24,7 +24,8 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "photos:cleanup": "dotenv -e .env.local -- tsx scripts/cleanup-orphan-photos.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

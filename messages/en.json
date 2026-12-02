@@ -235,5 +235,12 @@
   "reset_password": "Reset password",
   "reset_password_success": "Your password was reset. You can sign in now.",
   "reset_password_error": "The reset link is invalid or has expired.",
-  "back_to_sign_in": "Back to sign in"
+  "back_to_sign_in": "Back to sign in",
+  "danger_zone": "Danger zone",
+  "delete_account": "Delete account",
+  "delete_account_description": "This permanently deletes your account, weight entries, goals, settings, and photos. This cannot be undone.",
+  "delete_account_password": "Confirm your password",
+  "delete_account_confirm": "Delete account",
+  "deleting": "Deleting...",
+  "delete_account_error": "Unable to delete account"
 }

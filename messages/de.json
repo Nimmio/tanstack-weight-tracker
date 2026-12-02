@@ -235,5 +235,12 @@
   "reset_password": "Passwort zurücksetzen",
   "reset_password_success": "Dein Passwort wurde zurückgesetzt. Du kannst dich jetzt anmelden.",
   "reset_password_error": "Der Link ist ungültig oder abgelaufen.",
-  "back_to_sign_in": "Zurück zur Anmeldung"
+  "back_to_sign_in": "Zurück zur Anmeldung",
+  "danger_zone": "Gefahrenzone",
+  "delete_account": "Konto löschen",
+  "delete_account_description": "Dies löscht dein Konto, Gewichtseinträge, Ziele, Einstellungen und Fotos dauerhaft. Das kann nicht rückgängig gemacht werden.",
+  "delete_account_password": "Passwort bestätigen",
+  "delete_account_confirm": "Konto löschen",
+  "deleting": "Wird gelöscht...",
+  "delete_account_error": "Konto konnte nicht gelöscht werden"
 }

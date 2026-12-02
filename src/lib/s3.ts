@@ -1,7 +1,9 @@
 import {
 	DeleteObjectCommand,
+	DeleteObjectsCommand,
 	GetObjectCommand,
 	HeadObjectCommand,
+	ListObjectsV2Command,
 	PutObjectCommand,
 	S3Client,
 } from "@aws-sdk/client-s3";
@@ -46,6 +48,85 @@ const s3 = new S3Client({
  */
 export function userPhotoPrefix(userId: string): string {
 	return `users/${userId}/photos/`;
+}
+
+/**
+ * Builds the prefix that holds every object for one user, including pending
+ * uploads.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns The user's object prefix.
+ */
+export function userObjectPrefix(userId: string): string {
+	return `users/${userId}/`;
+}
+
+/**
+ * Lists every object under a prefix, following pagination.
+ *
+ * @param prefix - The object key prefix.
+ * @returns Object keys and their last-modified timestamps.
+ */
+export async function listObjects(
+	prefix: string,
+): Promise<Array<{ key: string; lastModified: Date | undefined }>> {
+	const objects: Array<{ key: string; lastModified: Date | undefined }> = [];
+	let continuationToken: string | undefined;
+
+	do {
+		const response = await s3.send(
+			new ListObjectsV2Command({
+				Bucket: env.S3_BUCKET,
+				Prefix: prefix,
+				ContinuationToken: continuationToken,
+			}),
+		);
+		for (const object of response.Contents ?? []) {
+			if (object.Key) {
+				objects.push({
+					key: object.Key,
+					lastModified: object.LastModified,
+				});
+			}
+		}
+		continuationToken = response.IsTruncated
+			? response.NextContinuationToken
+			: undefined;
+	} while (continuationToken);
+
+	return objects;
+}
+
+/**
+ * Deletes a batch of objects.
+ *
+ * @param keys - Object keys to delete. Callers must scope them to the user or
+ * cleanup prefix before calling.
+ */
+export async function deleteObjectsByKeys(keys: string[]): Promise<void> {
+	for (let index = 0; index < keys.length; index += 1000) {
+		const batch = keys.slice(index, index + 1000);
+		if (batch.length === 0) continue;
+		await s3.send(
+			new DeleteObjectsCommand({
+				Bucket: env.S3_BUCKET,
+				Delete: {
+					Objects: batch.map((key) => ({ Key: key })),
+					Quiet: true,
+				},
+			}),
+		);
+	}
+}
+
+/**
+ * Deletes every object under a user's prefix.
+ *
+ * @param userId - The authenticated user's ID.
+ */
+export async function deleteAllUserObjects(userId: string): Promise<void> {
+	const objects = await listObjects(userObjectPrefix(userId));
+	await deleteObjectsByKeys(objects.map((object) => object.key));
 }
 
 /** Exact shape of keys created by {@link buildPhotoKey}. */
