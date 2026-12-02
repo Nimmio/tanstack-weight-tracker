@@ -111,132 +111,124 @@ export function Dashboard() {
 				<StatsCards entries={entries} goal={goalData} unit={unit} />
 			)}
 
-			<div className="grid gap-6 lg:grid-cols-3">
-				<div className="space-y-6 lg:col-span-2">
-					<Card>
-						<CardContent className="pt-6">
-							<WeightChart
-								entries={entries}
-								photos={photoList}
-								goal={goalData}
-								unit={unit}
-								onPhotoDayClick={(date, dayPhotos) =>
-									setPhotoDay({ date, photos: dayPhotos })
-								}
-							/>
-						</CardContent>
-					</Card>
+			{!goalData ? (
+				<Card className="border-dashed">
+					<CardContent className="flex flex-wrap items-center gap-3 pt-6">
+						<Target
+							className="size-5 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						<div className="flex-1">
+							<p className="font-medium">{m.set_goal()}</p>
+							<p className="text-sm text-muted-foreground">
+								{m.set_goal_banner_body()}
+							</p>
+						</div>
+						<Button type="button" onClick={() => setGoalOpen(true)}>
+							{m.set_goal()}
+						</Button>
+					</CardContent>
+				</Card>
+			) : null}
 
-					<section className="space-y-3">
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
-							{entries.length > 0 ? (
-								<div className="flex items-center gap-2">
-									<span className="text-sm text-muted-foreground">
-										{m.showing_count({
-											shown: visibleEntries.length,
-											total: entries.length,
-										})}
-									</span>
-									<Link to="/history" className="text-sm font-medium underline">
-										{m.history()}
-									</Link>
-									{visibleCount < entries.length ? (
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											onClick={() => setVisibleCount((count) => count + 5)}
-										>
-											{m.show_more()}
-										</Button>
-									) : null}
-								</div>
+			<Card>
+				<CardContent className="pt-6">
+					<WeightChart
+						entries={entries}
+						photos={photoList}
+						goal={goalData}
+						unit={unit}
+						onPhotoDayClick={(date, dayPhotos) =>
+							setPhotoDay({ date, photos: dayPhotos })
+						}
+					/>
+				</CardContent>
+			</Card>
+
+			<section className="space-y-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
+					{entries.length > 0 ? (
+						<div className="flex items-center gap-2">
+							<span className="text-sm text-muted-foreground">
+								{m.showing_count({
+									shown: visibleEntries.length,
+									total: entries.length,
+								})}
+							</span>
+							<Link to="/history" className="text-sm font-medium underline">
+								{m.history()}
+							</Link>
+							{visibleCount < entries.length ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => setVisibleCount((count) => count + 5)}
+								>
+									{m.show_more()}
+								</Button>
 							) : null}
 						</div>
-						{entries.length === 0 ? (
-							<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
-								<Scale
-									className="size-8 text-muted-foreground"
-									aria-hidden="true"
-								/>
-								<p className="font-medium">{m.no_entries_yet()}</p>
-								<p className="max-w-sm text-sm text-muted-foreground">
-									{m.empty_entries_hint()}
-								</p>
-								<AddWeightButton />
-							</div>
-						) : (
-							<WeightTable entries={visibleEntries} unit={unit} />
-						)}
-					</section>
+					) : null}
 				</div>
+				{entries.length === 0 ? (
+					<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
+						<Scale
+							className="size-8 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						<p className="font-medium">{m.no_entries_yet()}</p>
+						<p className="max-w-sm text-sm text-muted-foreground">
+							{m.empty_entries_hint()}
+						</p>
+						<AddWeightButton />
+					</div>
+				) : (
+					<WeightTable entries={visibleEntries} unit={unit} />
+				)}
+			</section>
 
-				<div className="space-y-6">
-					{!goalData ? (
-						<Card className="border-dashed">
-							<CardContent className="flex flex-col gap-3 pt-6">
-								<div className="flex items-start gap-3">
-									<Target
-										className="mt-0.5 size-5 text-muted-foreground"
-										aria-hidden="true"
+			{recentPhotos.length > 0 ? (
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between">
+						<CardTitle className="text-base">{m.recent_photos()}</CardTitle>
+						<Link to="/photos" className="text-sm font-medium underline">
+							{m.view_all()}
+						</Link>
+					</CardHeader>
+					<CardContent>
+						<div className="flex gap-2 overflow-x-auto pb-1">
+							{recentPhotos.map((photo) => (
+								<button
+									key={photo.id}
+									type="button"
+									className="group relative size-24 shrink-0 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+									onClick={() => openDay(photo.takenOn)}
+								>
+									<img
+										src={photo.url}
+										alt={m.photo_alt({
+											date: formatDate(photo.takenOn, "long"),
+										})}
+										loading="lazy"
+										className="size-24 object-cover transition group-hover:scale-105"
 									/>
-									<div>
-										<p className="font-medium">{m.set_goal()}</p>
-										<p className="text-sm text-muted-foreground">
-											{m.set_goal_banner_body()}
-										</p>
-									</div>
-								</div>
-								<Button type="button" onClick={() => setGoalOpen(true)}>
-									{m.set_goal()}
-								</Button>
-							</CardContent>
-						</Card>
-					) : null}
-
-					{recentPhotos.length > 0 ? (
-						<Card>
-							<CardHeader className="flex flex-row items-center justify-between">
-								<CardTitle className="text-base">{m.recent_photos()}</CardTitle>
-								<Link to="/photos" className="text-sm font-medium underline">
-									{m.view_all()}
-								</Link>
-							</CardHeader>
-							<CardContent>
-								<div className="flex gap-2 overflow-x-auto pb-1">
-									{recentPhotos.map((photo) => (
-										<button
-											key={photo.id}
-											type="button"
-											className="group relative size-24 shrink-0 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-											onClick={() => openDay(photo.takenOn)}
-										>
-											<img
-												src={photo.url}
-												alt={m.photo_alt({
-													date: formatDate(photo.takenOn, "long"),
-												})}
-												loading="lazy"
-												className="size-24 object-cover transition group-hover:scale-105"
-											/>
-											<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-4 pb-1 text-[11px] text-white opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
-												{formatDate(photo.takenOn, "medium")}
-											</span>
-										</button>
-									))}
-								</div>
-								{recentPhotos.length < 3 ? (
-									<p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-										<ImagePlus className="size-4" aria-hidden="true" />
-										{m.few_photos_hint()}
-									</p>
-								) : null}
-							</CardContent>
-						</Card>
-					) : null}
-				</div>
-			</div>
+									<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-4 pb-1 text-[11px] text-white opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
+										{formatDate(photo.takenOn, "medium")}
+									</span>
+								</button>
+							))}
+						</div>
+						{recentPhotos.length < 3 ? (
+							<p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+								<ImagePlus className="size-4" aria-hidden="true" />
+								{m.few_photos_hint()}
+							</p>
+						) : null}
+					</CardContent>
+				</Card>
+			) : null}
 
 			<GoalDialog open={goalOpen} onOpenChange={setGoalOpen} />
 			<PhotoDayDialog
