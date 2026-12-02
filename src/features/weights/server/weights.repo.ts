@@ -78,6 +78,16 @@ export async function listWeightEntries(
 }
 
 /**
+ * Counts a user's weight entries.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns The number of entries.
+ */
+export async function countWeightEntries(userId: string): Promise<number> {
+	return prisma.weightEntry.count({ where: { userId } });
+}
+
+/**
  * Finds one user's entry for a date.
  *
  * @param userId - The authenticated user's ID.

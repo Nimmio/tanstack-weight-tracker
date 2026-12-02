@@ -1,10 +1,15 @@
+import { AppError } from "#/lib/errors";
 import type { CreateWeightInput, UpdateWeightInput } from "../schemas";
 import {
+	countWeightEntries,
 	createWeightEntry,
 	listWeightEntries,
 	removeWeightEntry,
 	updateWeightEntry,
 } from "./weights.repo";
+
+/** Maximum number of weight entries per user. */
+export const MAX_WEIGHT_ENTRIES_PER_USER = 20_000;
 
 /**
  * Lists the authenticated user's entries. Kept separate from the server
@@ -24,7 +29,14 @@ export function listWeightsForUser(userId: string) {
  * @param input - Validated entry data.
  * @returns The created entry.
  */
-export function createWeightForUser(userId: string, input: CreateWeightInput) {
+export async function createWeightForUser(
+	userId: string,
+	input: CreateWeightInput,
+) {
+	const count = await countWeightEntries(userId);
+	if (count >= MAX_WEIGHT_ENTRIES_PER_USER) {
+		throw new AppError("Entry limit reached", "CONFLICT");
+	}
 	return createWeightEntry(userId, input);
 }
 

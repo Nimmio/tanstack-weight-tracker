@@ -6,6 +6,8 @@ import {
 	deleteObject,
 	headPhotoObject,
 	isUserPhotoKey,
+	MAX_BYTES_PER_USER,
+	MAX_PHOTOS_PER_USER,
 	presignGet,
 	presignPut,
 	readPhotoHeader,
@@ -19,6 +21,7 @@ import {
 	createPhoto,
 	deletePhotoRow,
 	findPhoto,
+	getPhotoUsage,
 	listPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
@@ -38,6 +41,13 @@ export async function requestUploadForUser(
 	userId: string,
 	input: RequestUploadInput,
 ) {
+	const usage = await getPhotoUsage(userId);
+	if (
+		usage.count >= MAX_PHOTOS_PER_USER ||
+		usage.bytes + input.sizeBytes > MAX_BYTES_PER_USER
+	) {
+		throw new AppError("Storage limit reached", "CONFLICT");
+	}
 	return presignPut(userId, input);
 }
 

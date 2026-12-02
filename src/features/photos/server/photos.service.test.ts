@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "#/db";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
+import { MAX_BYTES_PER_USER, MAX_PHOTOS_PER_USER } from "#/lib/s3";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	confirmUploadForUser,
 	listPhotosForUser,
 	removePhotoForUser,
+	requestUploadForUser,
 	updatePhotoDateForUser,
 } from "./photos.service";
 
@@ -21,6 +24,8 @@ const PHOTO_KEY =
 
 vi.mock("#/lib/s3", () => ({
 	MAX_PHOTO_BYTES: 10 * 1024 * 1024,
+	MAX_PHOTOS_PER_USER: 200,
+	MAX_BYTES_PER_USER: 500 * 1024 * 1024,
 	ALLOWED_PHOTO_TYPES: {
 		"image/jpeg": "jpg",
 		"image/png": "png",
@@ -113,6 +118,48 @@ describe("photo server logic", () => {
 			uploadInput.key,
 			"image/jpeg",
 		);
+	});
+
+	it("refuses an upload request at the photo count limit", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await prisma.photo.createMany({
+			data: Array.from({ length: MAX_PHOTOS_PER_USER }, () => ({
+				userId: user.id,
+				s3Key: `users/user-a/photos/${crypto.randomUUID()}.jpg`,
+				takenOn: new Date("2026-01-01T00:00:00.000Z"),
+				contentType: "image/jpeg",
+				sizeBytes: 1,
+			})),
+		});
+
+		await expect(
+			requestUploadForUser(user.id, {
+				contentType: "image/jpeg",
+				sizeBytes: 1000,
+			}),
+		).rejects.toThrow("Storage limit reached");
+		expect(s3.presignPut).not.toHaveBeenCalled();
+	});
+
+	it("refuses an upload request at the byte limit", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await prisma.photo.create({
+			data: {
+				userId: user.id,
+				s3Key: `users/user-a/photos/${crypto.randomUUID()}.jpg`,
+				takenOn: new Date("2026-01-01T00:00:00.000Z"),
+				contentType: "image/jpeg",
+				sizeBytes: MAX_BYTES_PER_USER - 1,
+			},
+		});
+
+		await expect(
+			requestUploadForUser(user.id, {
+				contentType: "image/jpeg",
+				sizeBytes: 10,
+			}),
+		).rejects.toThrow("Storage limit reached");
+		expect(s3.presignPut).not.toHaveBeenCalled();
 	});
 
 	it("rejects a forged key from another user", async () => {

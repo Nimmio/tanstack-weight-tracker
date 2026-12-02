@@ -12,6 +12,12 @@ import { AppError } from "./errors";
 /** Maximum accepted photo size in bytes. */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
+/** Maximum number of stored photos per user. */
+export const MAX_PHOTOS_PER_USER = 200;
+
+/** Maximum total photo storage per user, in bytes. */
+export const MAX_BYTES_PER_USER = 500 * 1024 * 1024;
+
 /** Content types the app accepts for progress photos. */
 export const ALLOWED_PHOTO_TYPES = {
 	"image/jpeg": "jpg",
