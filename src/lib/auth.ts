@@ -1,10 +1,49 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { isPasswordCompromised } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { prisma } from "../db";
 import { env } from "../env";
 
 const isProduction = process.env.NODE_ENV === "production";
+
+const PASSWORD_CHECK_PATHS = new Set([
+	"/sign-up/email",
+	"/change-password",
+	"/reset-password",
+]);
+
+/**
+ * Rejects known-breached passwords without making sign-up unavailable when
+ * HaveIBeenPwned is unreachable. Only a 5-character hash prefix is sent.
+ */
+const checkCompromisedPassword = createAuthMiddleware(async (ctx) => {
+	if (!ctx.path || !PASSWORD_CHECK_PATHS.has(ctx.path)) return;
+
+	const body = ctx.body as { password?: unknown } | undefined;
+	const password = body?.password;
+	if (typeof password !== "string" || password.length === 0) return;
+
+	let compromised: boolean;
+	try {
+		compromised = await isPasswordCompromised(password);
+	} catch (error) {
+		console.error(
+			"[auth] HaveIBeenPwned check failed; allowing password",
+			error,
+		);
+		return;
+	}
+
+	if (compromised) {
+		throw new APIError("BAD_REQUEST", {
+			message:
+				"The password you entered has been compromised. Please choose a different password.",
+			code: "PASSWORD_COMPROMISED",
+		});
+	}
+});
 
 /**
  * Better Auth server instance. Email/password is the only enabled provider for
@@ -34,6 +73,9 @@ export const auth = betterAuth({
 			"/sign-up/email": { window: 3600, max: isProduction ? 5 : 1000 },
 			"/request-password-reset": { window: 3600, max: isProduction ? 3 : 1000 },
 		},
+	},
+	hooks: {
+		before: checkCompromisedPassword,
 	},
 	advanced: {
 		ipAddress: {
