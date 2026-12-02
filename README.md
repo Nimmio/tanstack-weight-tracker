@@ -37,6 +37,9 @@ The app runs at http://localhost:3000. `infra:up` starts PostgreSQL on port
 `weight-tracker-photos` bucket, applies its CORS rules, and creates the test
 database. Stop everything with `npm run infra:down`.
 
+The Compose file is for development only. It uses default credentials and binds
+every port to `127.0.0.1`, so the services are not reachable from other machines.
+
 ## Environment variables
 
 | Variable | Purpose |
