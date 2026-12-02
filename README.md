@@ -119,6 +119,9 @@ The database always stores kilograms. Conversion happens only in
   ownership before removing the object.
 - TanStack Query keys include the user ID, and the cache is cleared on sign-in
   and sign-out.
+- Better Auth rate limits are stored in PostgreSQL. In production, sign-in is
+  limited to 5 attempts per minute per IP and sign-up/password-reset to 5 and 3
+  requests per hour. Development and e2e runs use higher limits.
 - Integration tests create users A and B and verify that B cannot read, update,
   delete, or sign URLs for A's rows. Playwright repeats this with two browser
   contexts.
