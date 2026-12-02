@@ -40,6 +40,33 @@ async function markEmailVerified(email: string): Promise<void> {
 }
 
 /**
+ * Reads the newest password-reset token for an account.
+ *
+ * @param email - The account email.
+ * @returns The reset token.
+ */
+export async function getResetToken(email: string): Promise<string> {
+	const client = new Client({ connectionString: process.env.DATABASE_URL });
+	await client.connect();
+	try {
+		const result = await client.query<{ identifier: string }>(
+			`SELECT v.identifier
+			 FROM verification v
+			 JOIN "user" u ON u.id = v.value
+			 WHERE u.email = $1 AND v.identifier LIKE 'reset-password:%'
+			 ORDER BY v."createdAt" DESC
+			 LIMIT 1`,
+			[email],
+		);
+		const identifier = result.rows[0]?.identifier;
+		if (!identifier) throw new Error("Reset token not found");
+		return identifier.slice("reset-password:".length);
+	} finally {
+		await client.end();
+	}
+}
+
+/**
  * Signs up through the UI, verifies the account in the database, then signs in.
  *
  * @param page - The Playwright page.
