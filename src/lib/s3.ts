@@ -123,17 +123,29 @@ export async function presignPut(
  *
  * @param userId - The authenticated user's ID.
  * @param key - The object key from the database.
+ * @param contentType - The content type stored in the database.
  * @returns A signed download URL.
  * @throws Error when the key does not belong to the user.
  */
-export async function presignGet(userId: string, key: string): Promise<string> {
+export async function presignGet(
+	userId: string,
+	key: string,
+	contentType: string,
+): Promise<string> {
 	if (!isUserPhotoKey(userId, key)) {
 		throw new Error("Photo does not belong to this user");
 	}
 
+	const safeContentType =
+		contentType in ALLOWED_PHOTO_TYPES
+			? contentType
+			: "application/octet-stream";
 	const command = new GetObjectCommand({
 		Bucket: env.S3_BUCKET,
 		Key: key,
+		ResponseContentType: safeContentType,
+		ResponseContentDisposition: "inline",
+		ResponseCacheControl: "private, max-age=300",
 	});
 	return getSignedUrl(s3, command, { expiresIn: 300 });
 }

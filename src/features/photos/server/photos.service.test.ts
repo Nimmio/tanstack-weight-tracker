@@ -91,6 +91,11 @@ describe("photo server logic", () => {
 		expect((await listPhotosForUser(user.id))[0].url).toBe(
 			"https://signed.example/get",
 		);
+		expect(s3.presignGet).toHaveBeenCalledWith(
+			user.id,
+			uploadInput.key,
+			"image/jpeg",
+		);
 	});
 
 	it("rejects a forged key from another user", async () => {

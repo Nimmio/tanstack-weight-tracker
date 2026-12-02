@@ -124,6 +124,8 @@ describe("s3 keys", () => {
 
 describe("presigning", () => {
 	beforeEach(() => {
+		mocks.getSignedUrl.mockClear();
+		mocks.send.mockClear();
 		mocks.getSignedUrl.mockResolvedValue("https://signed.example/object");
 	});
 
@@ -146,8 +148,32 @@ describe("presigning", () => {
 
 	it("refuses to sign a GET for another user's key", async () => {
 		await expect(
-			presignGet("user-b", "users/user-a/photos/x.jpg"),
+			presignGet("user-b", "users/user-a/photos/x.jpg", "image/jpeg"),
 		).rejects.toThrow("does not belong");
+	});
+
+	it("forces a safe response type and cache policy on downloads", async () => {
+		const key = "users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
+
+		await presignGet("user-a", key, "image/jpeg");
+
+		const command = mocks.getSignedUrl.mock.calls[0][1];
+		expect(command.input).toMatchObject({
+			Bucket: "weight-tracker-photos",
+			Key: key,
+			ResponseContentType: "image/jpeg",
+			ResponseContentDisposition: "inline",
+			ResponseCacheControl: "private, max-age=300",
+		});
+	});
+
+	it("falls back to a non-rendering content type", async () => {
+		const key = "users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
+
+		await presignGet("user-a", key, "text/html");
+
+		const command = mocks.getSignedUrl.mock.calls[0][1];
+		expect(command.input.ResponseContentType).toBe("application/octet-stream");
 	});
 
 	it("refuses to delete another user's key", async () => {

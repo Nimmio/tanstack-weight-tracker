@@ -101,7 +101,7 @@ export async function listPhotosForUser(
 	return Promise.all(
 		photos.map(async (photo) => ({
 			...photo,
-			url: await presignGet(userId, photo.s3Key),
+			url: await presignGet(userId, photo.s3Key, photo.contentType),
 		})),
 	);
 }
