@@ -41,15 +41,20 @@ export function userPhotoPrefix(userId: string): string {
 	return `users/${userId}/photos/`;
 }
 
+/** Exact shape of keys created by {@link buildPhotoKey}. */
+export const PHOTO_KEY_PATTERN =
+	/^users\/([^/]+)\/photos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic)$/;
+
 /**
  * Checks that an object key belongs to the given user.
  *
  * @param userId - The authenticated user's ID.
  * @param key - The S3 object key.
- * @returns True when the key is inside the user's prefix.
+ * @returns True when the key has the exact server-generated shape and user.
  */
 export function isUserPhotoKey(userId: string, key: string): boolean {
-	return key.startsWith(userPhotoPrefix(userId)) && !key.includes("..");
+	const match = PHOTO_KEY_PATTERN.exec(key);
+	return match !== null && match[1] === userId;
 }
 
 /**

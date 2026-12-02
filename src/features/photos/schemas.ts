@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { entryDateSchema } from "#/features/weights/schemas";
-import { MAX_PHOTO_BYTES } from "#/lib/s3";
+import { MAX_PHOTO_BYTES, PHOTO_KEY_PATTERN } from "#/lib/s3";
 
 export const photoContentTypeSchema = z.enum([
 	"image/jpeg",
@@ -24,10 +24,7 @@ export const confirmUploadSchema = z.object({
 	key: z
 		.string()
 		.min(1)
-		.refine(
-			(key) => /\.(jpe?g|png|webp|heic)$/i.test(key),
-			"Unexpected photo key",
-		),
+		.refine((key) => PHOTO_KEY_PATTERN.test(key), "Unexpected photo key"),
 	takenOn: entryDateSchema,
 	contentType: photoContentTypeSchema,
 	sizeBytes: z.number().int().positive().max(MAX_PHOTO_BYTES),

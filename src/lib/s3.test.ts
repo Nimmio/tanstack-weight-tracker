@@ -66,11 +66,49 @@ describe("s3 keys", () => {
 		expect(isUserPhotoKey("user-b", key)).toBe(false);
 	});
 
-	it("rejects path traversal and foreign prefixes", () => {
+	it("rejects path traversal, nested paths, and foreign prefixes", () => {
 		expect(
-			isUserPhotoKey("user-a", "users/user-a/photos/../user-b/x.jpg"),
+			isUserPhotoKey(
+				"user-a",
+				"users/user-a/photos/../user-b/11111111-1111-4111-8111-111111111111.jpg",
+			),
 		).toBe(false);
-		expect(isUserPhotoKey("user-b", "users/user-a/photos/x.jpg")).toBe(false);
+		expect(
+			isUserPhotoKey(
+				"user-a",
+				"users/user-a/photos/sub/11111111-1111-4111-8111-111111111111.jpg",
+			),
+		).toBe(false);
+		expect(
+			isUserPhotoKey(
+				"user-b",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+			),
+		).toBe(false);
+	});
+
+	it("rejects keys that are not an exact UUID with a known extension", () => {
+		expect(isUserPhotoKey("user-a", "users/user-a/photos/not-a-uuid.jpg")).toBe(
+			false,
+		);
+		expect(
+			isUserPhotoKey(
+				"user-a",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg\n",
+			),
+		).toBe(false);
+		expect(
+			isUserPhotoKey(
+				"user-a",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg ",
+			),
+		).toBe(false);
+		expect(
+			isUserPhotoKey(
+				"user-a",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpeg",
+			),
+		).toBe(false);
 	});
 
 	it("validates content type and size", () => {

@@ -27,8 +27,13 @@ vi.mock("#/lib/s3", () => ({
 		"image/webp": "webp",
 		"image/heic": "heic",
 	},
-	isUserPhotoKey: (userId: string, key: string) =>
-		key.startsWith(`users/${userId}/photos/`) && !key.includes(".."),
+	isUserPhotoKey: (userId: string, key: string) => {
+		const match =
+			/^users\/([^/]+)\/photos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic)$/.exec(
+				key,
+			);
+		return match !== null && match[1] === userId;
+	},
 	assertUploadablePhoto: (contentType: string, sizeBytes: number) => {
 		if (
 			!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(
