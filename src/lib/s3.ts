@@ -134,6 +134,35 @@ export async function presignGet(userId: string, key: string): Promise<string> {
 }
 
 /**
+ * Reads the first bytes of an object the user owns.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key.
+ * @returns The first 32 bytes.
+ * @throws Error when the key does not belong to the user or has no body.
+ */
+export async function readPhotoHeader(
+	userId: string,
+	key: string,
+): Promise<Uint8Array> {
+	if (!isUserPhotoKey(userId, key)) {
+		throw new Error("Photo does not belong to this user");
+	}
+
+	const response = await s3.send(
+		new GetObjectCommand({
+			Bucket: env.S3_BUCKET,
+			Key: key,
+			Range: "bytes=0-31",
+		}),
+	);
+	if (!response.Body) {
+		throw new Error("Not found");
+	}
+	return response.Body.transformToByteArray();
+}
+
+/**
  * Checks object metadata after an upload.
  *
  * @param userId - The authenticated user's ID.

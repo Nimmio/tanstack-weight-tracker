@@ -13,10 +13,20 @@ const s3 = vi.hoisted(() => ({
 	delete: vi.fn(),
 	presignGet: vi.fn(),
 	presignPut: vi.fn(),
+	readHeader: vi.fn(),
 }));
+
+const PHOTO_KEY =
+	"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
 
 vi.mock("#/lib/s3", () => ({
 	MAX_PHOTO_BYTES: 10 * 1024 * 1024,
+	ALLOWED_PHOTO_TYPES: {
+		"image/jpeg": "jpg",
+		"image/png": "png",
+		"image/webp": "webp",
+		"image/heic": "heic",
+	},
 	isUserPhotoKey: (userId: string, key: string) =>
 		key.startsWith(`users/${userId}/photos/`) && !key.includes(".."),
 	assertUploadablePhoto: (contentType: string, sizeBytes: number) => {
@@ -33,13 +43,17 @@ vi.mock("#/lib/s3", () => ({
 		return contentType;
 	},
 	headPhotoObject: s3.head,
+	readPhotoHeader: s3.readHeader,
 	deleteObject: s3.delete,
 	presignGet: s3.presignGet,
 	presignPut: s3.presignPut,
 }));
 
+const JPEG_HEADER = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
+const HTML_HEADER = new TextEncoder().encode("<html><body>hi</body></html>");
+
 const uploadInput = {
-	key: "users/user-a/photos/photo-1.jpg",
+	key: PHOTO_KEY,
 	takenOn: "2026-01-01",
 	contentType: "image/jpeg" as const,
 	sizeBytes: 1000,
@@ -47,11 +61,13 @@ const uploadInput = {
 
 describe("photo server logic", () => {
 	beforeEach(async () => {
+		vi.clearAllMocks();
 		await resetDatabase();
 		s3.head.mockResolvedValue({
 			ContentType: "image/jpeg",
 			ContentLength: 1000,
 		});
+		s3.readHeader.mockResolvedValue(JPEG_HEADER);
 		s3.delete.mockResolvedValue(undefined);
 		s3.presignGet.mockResolvedValue("https://signed.example/get");
 		s3.presignPut.mockResolvedValue({
@@ -79,6 +95,41 @@ describe("photo server logic", () => {
 			"does not belong",
 		);
 		expect(s3.head).not.toHaveBeenCalled();
+	});
+
+	it("rejects and removes an HTML file labelled as JPEG", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		s3.readHeader.mockResolvedValue(HTML_HEADER);
+
+		await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+			"Invalid upload",
+		);
+		expect(s3.delete).toHaveBeenCalledWith(user.id, uploadInput.key);
+		expect(await listPhotosForUser(user.id)).toHaveLength(0);
+	});
+
+	it("rejects a key whose extension does not match the content type", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		const pngKey =
+			"users/user-a/photos/22222222-2222-4222-8222-222222222222.png";
+
+		await expect(
+			confirmUploadForUser(user.id, { ...uploadInput, key: pngKey }),
+		).rejects.toThrow("Invalid upload");
+		expect(s3.delete).toHaveBeenCalledWith(user.id, pngKey);
+	});
+
+	it("rejects an object without a content length", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		s3.head.mockResolvedValue({
+			ContentType: "image/jpeg",
+			ContentLength: undefined,
+		});
+
+		await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+			"Invalid upload",
+		);
+		expect(s3.delete).toHaveBeenCalledWith(user.id, uploadInput.key);
 	});
 
 	it("keeps photo lists isolated", async () => {
@@ -129,7 +180,7 @@ describe("photo server logic", () => {
 		await expect(
 			confirmUploadForUser(userB.id, {
 				...uploadInput,
-				key: "users/user-b/photos/photo-2.jpg",
+				key: "users/user-b/photos/33333333-3333-4333-8333-333333333333.jpg",
 				weightEntryId: entry.id,
 			}),
 		).rejects.toThrow("Weight entry not found");

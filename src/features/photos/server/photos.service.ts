@@ -1,10 +1,13 @@
+import { sniffImageType } from "#/lib/image-sniff";
 import {
+	ALLOWED_PHOTO_TYPES,
 	assertUploadablePhoto,
 	deleteObject,
 	headPhotoObject,
 	isUserPhotoKey,
 	presignGet,
 	presignPut,
+	readPhotoHeader,
 } from "#/lib/s3";
 import type {
 	ConfirmUploadInput,
@@ -54,15 +57,34 @@ export async function confirmUploadForUser(
 	}
 
 	const head = await headPhotoObject(userId, input.key);
-	const contentType = head.ContentType ?? input.contentType;
-	const sizeBytes = head.ContentLength ?? input.sizeBytes;
-	assertUploadablePhoto(contentType, sizeBytes);
+	if (head.ContentType === undefined || head.ContentLength === undefined) {
+		await deleteObject(userId, input.key);
+		throw new Error("Invalid upload");
+	}
+
+	let declared: ConfirmUploadInput["contentType"];
+	try {
+		declared = assertUploadablePhoto(head.ContentType, head.ContentLength);
+	} catch {
+		await deleteObject(userId, input.key);
+		throw new Error("Invalid upload");
+	}
+
+	const sniffed = sniffImageType(await readPhotoHeader(userId, input.key));
+	const extension = input.key.split(".").pop()?.toLowerCase();
+	const extensionMatches =
+		ALLOWED_PHOTO_TYPES[declared] === extension ||
+		(declared === "image/jpeg" && extension === "jpeg");
+	if (sniffed !== declared || !extensionMatches) {
+		await deleteObject(userId, input.key);
+		throw new Error("Invalid upload");
+	}
 
 	return createPhoto(userId, {
 		...input,
 		s3Key: input.key,
-		contentType: contentType as ConfirmUploadInput["contentType"],
-		sizeBytes,
+		contentType: declared,
+		sizeBytes: head.ContentLength,
 	});
 }
 
