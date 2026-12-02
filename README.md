@@ -136,6 +136,7 @@ The database always stores kilograms. Conversion happens only in
   contexts.
 
 Production S3 CORS setup is documented in [docs/s3-cors.md](docs/s3-cors.md).
+The deployment checklist is in [docs/deployment.md](docs/deployment.md).
 
 ## Deployment notes
 
