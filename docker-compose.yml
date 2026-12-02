@@ -22,7 +22,7 @@ services:
       retries: 10
 
   minio:
-    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     container_name: weight-tracker-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -41,7 +41,7 @@ services:
       retries: 10
 
   minio-init:
-    image: docker.io/pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+    image: docker.io/pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
     container_name: weight-tracker-minio-init
     depends_on:
       minio:
