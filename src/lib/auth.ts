@@ -20,6 +20,8 @@ export const auth = betterAuth({
 	secret: env.BETTER_AUTH_SECRET,
 	emailAndPassword: {
 		enabled: true,
+		minPasswordLength: 12,
+		maxPasswordLength: 128,
 	},
 	rateLimit: {
 		enabled: true,

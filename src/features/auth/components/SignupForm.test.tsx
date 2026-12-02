@@ -60,7 +60,7 @@ describe("SignupForm", () => {
 		expect(mocks.signUp).not.toHaveBeenCalled();
 	});
 
-	it("requires a password with at least eight characters", async () => {
+	it("requires a password with at least twelve characters", async () => {
 		renderSignupForm();
 
 		fireEvent.change(screen.getByLabelText("Password"), {
@@ -68,7 +68,7 @@ describe("SignupForm", () => {
 		});
 
 		expect(
-			await screen.findByText("Use at least 8 characters"),
+			await screen.findByText("Use at least 12 characters"),
 		).toBeInTheDocument();
 	});
 
@@ -82,7 +82,7 @@ describe("SignupForm", () => {
 			target: { value: "ada@example.com" },
 		});
 		fireEvent.change(screen.getByLabelText("Password"), {
-			target: { value: "password123" },
+			target: { value: "correct-horse-battery" },
 		});
 		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
 		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -91,7 +91,7 @@ describe("SignupForm", () => {
 			expect(mocks.signUp).toHaveBeenCalledWith({
 				name: "Ada",
 				email: "ada@example.com",
-				password: "password123",
+				password: "correct-horse-battery",
 			});
 		});
 		expect(mocks.updateSettings).toHaveBeenCalledWith({

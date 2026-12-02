@@ -15,7 +15,7 @@ export function localizeValidationMessage(message: string): string {
 			return m.email_invalid();
 		case "Password is required":
 			return m.password_required();
-		case "Use at least 8 characters":
+		case "Use at least 12 characters":
 			return m.password_min();
 		case "Name is required":
 			return m.name_required();

@@ -10,7 +10,7 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
 	name: z.string().trim().min(1, "Name is required").max(100),
 	email: z.string().min(1, "Email is required").email("Enter a valid email"),
-	password: z.string().min(8, "Use at least 8 characters").max(128),
+	password: z.string().min(12, "Use at least 12 characters").max(128),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

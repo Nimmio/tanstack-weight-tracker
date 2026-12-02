@@ -144,7 +144,7 @@
   "new_date": "New date",
   "save_date": "Save date",
   "auth_brand_tagline": "Track your progress privately",
-  "auth_password_rule": "At least 8 characters",
+  "auth_password_rule": "At least 12 characters",
   "auth_unit_hint": "You can change this later in the account menu.",
   "show_password": "Show password",
   "hide_password": "Hide password",
@@ -216,7 +216,7 @@
   "email_required": "Email is required",
   "email_invalid": "Enter a valid email",
   "password_required": "Password is required",
-  "password_min": "Use at least 8 characters",
+  "password_min": "Use at least 12 characters",
   "photos_uploaded": "Photos uploaded",
   "add_more_photos": "Add more photos"
 }

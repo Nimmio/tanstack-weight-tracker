@@ -35,7 +35,9 @@ export async function signUp(
 	);
 	await page.getByLabel("Name").fill("Playwright User");
 	await page.getByLabel("Email").fill(email);
-	await page.getByLabel("Password", { exact: true }).fill("password123");
+	await page
+		.getByLabel("Password", { exact: true })
+		.fill("correct-horse-battery");
 	if (options.unit === "lb") {
 		await page.getByRole("radio", { name: "Pounds" }).click();
 	}
