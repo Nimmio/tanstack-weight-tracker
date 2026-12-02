@@ -29,7 +29,9 @@ export function createAppEnv(
 			SERVER_URL: z.url().optional(),
 			DATABASE_URL: z.string().min(1),
 			BETTER_AUTH_URL: z.url(),
-			BETTER_AUTH_SECRET: z.string().min(1),
+			BETTER_AUTH_SECRET: z
+				.string()
+				.min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
 			S3_ENDPOINT: z.url(),
 			S3_REGION: z.string().min(1),
 			S3_BUCKET: z.string().min(1),
@@ -57,3 +59,48 @@ export function createAppEnv(
 }
 
 export const env = createAppEnv();
+
+const FORBIDDEN_PROD_VALUES = ["minioadmin", "postgres", "changeme", "secret"];
+
+/**
+ * Throws when production is configured with default or insecure values.
+ *
+ * @param values - Parsed environment values.
+ * @param nodeEnv - The current NODE_ENV.
+ * @throws Error describing the first insecure setting.
+ */
+export function assertProductionEnv(
+	values: {
+		S3_ACCESS_KEY: string;
+		S3_SECRET_KEY: string;
+		DATABASE_URL: string;
+		BETTER_AUTH_URL: string;
+		S3_ENDPOINT: string;
+	},
+	nodeEnv: string | undefined,
+): void {
+	if (nodeEnv !== "production") return;
+	if (
+		FORBIDDEN_PROD_VALUES.includes(values.S3_ACCESS_KEY) ||
+		FORBIDDEN_PROD_VALUES.includes(values.S3_SECRET_KEY)
+	) {
+		throw new Error("Refusing to start: default S3 credentials in production");
+	}
+	if (/\/\/postgres:postgres@/.test(values.DATABASE_URL)) {
+		throw new Error(
+			"Refusing to start: default database credentials in production",
+		);
+	}
+	if (
+		!values.BETTER_AUTH_URL.startsWith("https://") ||
+		!values.S3_ENDPOINT.startsWith("https://")
+	) {
+		throw new Error(
+			"Refusing to start: BETTER_AUTH_URL and S3_ENDPOINT must use https in production",
+		);
+	}
+}
+
+if (typeof window === "undefined") {
+	assertProductionEnv(env, process.env.NODE_ENV);
+}
