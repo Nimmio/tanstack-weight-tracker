@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import { createWeightSchema, updateWeightSchema } from "../schemas";
 import {
@@ -10,15 +11,16 @@ import {
 } from "./weights.service";
 
 /** Lists the current user's weight entries. */
-export const listWeights = createServerFn({ method: "GET" }).handler(
-	async () => {
+export const listWeights = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
 		const user = await requireUser();
 		return listWeightsForUser(user.id);
-	},
-);
+	});
 
 /** Creates a weight entry for the current user. */
 export const createWeight = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(createWeightSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
@@ -27,6 +29,7 @@ export const createWeight = createServerFn({ method: "POST" })
 
 /** Updates one of the current user's weight entries. */
 export const updateWeight = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(updateWeightSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
@@ -35,6 +38,7 @@ export const updateWeight = createServerFn({ method: "POST" })
 
 /** Deletes one of the current user's weight entries. */
 export const removeWeight = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const user = await requireUser();

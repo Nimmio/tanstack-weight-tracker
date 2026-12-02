@@ -1,5 +1,21 @@
 import { prisma } from "#/db";
+import { AppError } from "#/lib/errors";
 import type { CreateWeightInput, UpdateWeightInput } from "../schemas";
+
+/**
+ * Checks whether an error is Prisma's unique-constraint violation.
+ *
+ * @param error - Any caught value.
+ * @returns True for Prisma error code P2002.
+ */
+function isUniqueViolation(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		error.code === "P2002"
+	);
+}
 
 export type WeightEntryDto = {
 	id: string;
@@ -86,15 +102,22 @@ export async function createWeightEntry(
 	userId: string,
 	input: CreateWeightInput,
 ): Promise<WeightEntryDto> {
-	const row = await prisma.weightEntry.create({
-		data: {
-			userId,
-			date: toDatabaseDate(input.date),
-			weightKg: input.weightKg,
-			note: input.note,
-		},
-	});
-	return toDto(row);
+	try {
+		const row = await prisma.weightEntry.create({
+			data: {
+				userId,
+				date: toDatabaseDate(input.date),
+				weightKg: input.weightKg,
+				note: input.note,
+			},
+		});
+		return toDto(row);
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			throw new AppError("An entry for this date already exists", "CONFLICT");
+		}
+		throw error;
+	}
 }
 
 /**
@@ -109,24 +132,31 @@ export async function updateWeightEntry(
 	userId: string,
 	input: UpdateWeightInput,
 ): Promise<WeightEntryDto> {
-	const result = await prisma.weightEntry.updateMany({
-		where: { id: input.id, userId },
-		data: {
-			date: toDatabaseDate(input.date),
-			weightKg: input.weightKg,
-			note: input.note,
-		},
-	});
+	try {
+		const result = await prisma.weightEntry.updateMany({
+			where: { id: input.id, userId },
+			data: {
+				date: toDatabaseDate(input.date),
+				weightKg: input.weightKg,
+				note: input.note,
+			},
+		});
 
-	if (result.count !== 1) {
-		throw new Error("Weight entry not found");
+		if (result.count !== 1) {
+			throw new AppError("Not found", "NOT_FOUND");
+		}
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			throw new AppError("An entry for this date already exists", "CONFLICT");
+		}
+		throw error;
 	}
 
 	const row = await prisma.weightEntry.findFirst({
 		where: { id: input.id, userId },
 	});
 	if (!row) {
-		throw new Error("Weight entry not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 	return toDto(row);
 }

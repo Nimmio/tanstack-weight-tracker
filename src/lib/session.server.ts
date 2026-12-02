@@ -1,5 +1,6 @@
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { auth } from "./auth";
+import { AppError } from "./errors";
 
 export type SessionUser = {
 	id: string;
@@ -31,7 +32,7 @@ export async function requireUser(
 	const session = await getSession(headers);
 
 	if (!session?.user) {
-		throw new Error("Unauthorized");
+		throw new AppError("Unauthorized", "UNAUTHORIZED");
 	}
 
 	return {

@@ -149,7 +149,7 @@ describe("presigning", () => {
 	it("refuses to sign a GET for another user's key", async () => {
 		await expect(
 			presignGet("user-b", "users/user-a/photos/x.jpg", "image/jpeg"),
-		).rejects.toThrow("does not belong");
+		).rejects.toThrow("Not found");
 	});
 
 	it("forces a safe response type and cache policy on downloads", async () => {
@@ -179,7 +179,7 @@ describe("presigning", () => {
 	it("refuses to delete another user's key", async () => {
 		await expect(
 			deleteObject("user-b", "users/user-a/photos/x.jpg"),
-		).rejects.toThrow("does not belong");
+		).rejects.toThrow("Not found");
 		expect(mocks.send).not.toHaveBeenCalled();
 	});
 });

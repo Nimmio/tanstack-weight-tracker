@@ -43,6 +43,38 @@ describe("weights repository", () => {
 		expect(await findWeightEntryByDate(user.id, "2026-01-02")).toBeNull();
 	});
 
+	it("reports a friendly conflict for a duplicate date", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+
+		await expect(createWeightEntry(user.id, entry)).rejects.toMatchObject({
+			name: "AppError",
+			code: "CONFLICT",
+			message: "An entry for this date already exists",
+		});
+	});
+
+	it("reports a friendly conflict when an update collides with another date", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+		const second = await createWeightEntry(user.id, {
+			...entry,
+			date: "2026-01-02",
+		});
+
+		await expect(
+			updateWeightEntry(user.id, {
+				id: second.id,
+				...entry,
+				weightKg: 71,
+			}),
+		).rejects.toMatchObject({
+			name: "AppError",
+			code: "CONFLICT",
+			message: "An entry for this date already exists",
+		});
+	});
+
 	it("allows different users to log the same date", async () => {
 		const userA = await createTestUser({ email: "a@example.com" });
 		const userB = await createTestUser({ email: "b@example.com" });
@@ -65,7 +97,7 @@ describe("weights repository", () => {
 				...entry,
 				weightKg: 99,
 			}),
-		).rejects.toThrow("Weight entry not found");
+		).rejects.toThrow("Not found");
 
 		const list = await listWeightEntries(userA.id);
 		expect(list[0].weightKg).toBe(72.4);

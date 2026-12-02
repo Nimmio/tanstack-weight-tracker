@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
+import { isAppError } from "#/lib/errors";
 import { m } from "#/paraglide/messages";
 
 type ErrorFallbackProps = {
@@ -24,9 +25,7 @@ export function ErrorFallback({ error, reset }: ErrorFallbackProps) {
 				{m.error_title()}
 			</h1>
 			<p className="max-w-md text-sm text-muted-foreground">
-				{error instanceof Error && error.message
-					? error.message
-					: m.error_body()}
+				{isAppError(error) ? error.message : m.error_body()}
 			</p>
 			<div className="flex gap-2">
 				{reset ? (

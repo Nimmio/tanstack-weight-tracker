@@ -7,6 +7,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "#/env";
+import { AppError } from "./errors";
 
 /** Maximum accepted photo size in bytes. */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -84,13 +85,13 @@ export function assertUploadablePhoto(
 	sizeBytes: number,
 ): AllowedPhotoType {
 	if (!(contentType in ALLOWED_PHOTO_TYPES)) {
-		throw new Error("Unsupported image type");
+		throw new AppError("Unsupported image type", "INVALID");
 	}
 	if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
-		throw new Error("Invalid file size");
+		throw new AppError("Invalid file size", "INVALID");
 	}
 	if (sizeBytes > MAX_PHOTO_BYTES) {
-		throw new Error("Photo must be 10 MB or smaller");
+		throw new AppError("Photo must be 10 MB or smaller", "INVALID");
 	}
 	return contentType as AllowedPhotoType;
 }
@@ -133,7 +134,7 @@ export async function presignGet(
 	contentType: string,
 ): Promise<string> {
 	if (!isUserPhotoKey(userId, key)) {
-		throw new Error("Photo does not belong to this user");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
 	const safeContentType =
@@ -163,7 +164,7 @@ export async function readPhotoHeader(
 	key: string,
 ): Promise<Uint8Array> {
 	if (!isUserPhotoKey(userId, key)) {
-		throw new Error("Photo does not belong to this user");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
 	const response = await s3.send(
@@ -174,7 +175,7 @@ export async function readPhotoHeader(
 		}),
 	);
 	if (!response.Body) {
-		throw new Error("Not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 	return response.Body.transformToByteArray();
 }
@@ -189,7 +190,7 @@ export async function readPhotoHeader(
  */
 export async function headPhotoObject(userId: string, key: string) {
 	if (!isUserPhotoKey(userId, key)) {
-		throw new Error("Photo does not belong to this user");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
 	return s3.send(new HeadObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
@@ -204,7 +205,7 @@ export async function headPhotoObject(userId: string, key: string) {
  */
 export async function deleteObject(userId: string, key: string): Promise<void> {
 	if (!isUserPhotoKey(userId, key)) {
-		throw new Error("Photo does not belong to this user");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
 	await s3.send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));

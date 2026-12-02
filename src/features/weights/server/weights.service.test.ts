@@ -38,7 +38,7 @@ describe("weight server logic", () => {
 				...input,
 				weightKg: 80,
 			}),
-		).rejects.toThrow("Weight entry not found");
+		).rejects.toThrow("Not found");
 	});
 
 	it("does not delete another user's entry", async () => {

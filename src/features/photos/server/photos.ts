@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import {
 	confirmUploadSchema,
@@ -16,6 +17,7 @@ import {
 
 /** Issues a presigned PUT under the current user's prefix. */
 export const requestPhotoUpload = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(requestUploadSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
@@ -24,6 +26,7 @@ export const requestPhotoUpload = createServerFn({ method: "POST" })
 
 /** Confirms an upload and creates the photo row. */
 export const confirmPhotoUpload = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(confirmUploadSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
@@ -31,15 +34,16 @@ export const confirmPhotoUpload = createServerFn({ method: "POST" })
 	});
 
 /** Lists the current user's photos with presigned URLs. */
-export const listPhotos = createServerFn({ method: "GET" }).handler(
-	async () => {
+export const listPhotos = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
 		const user = await requireUser();
 		return listPhotosForUser(user.id);
-	},
-);
+	});
 
 /** Changes a photo's date. */
 export const updatePhotoDate = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(updatePhotoDateSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
@@ -48,6 +52,7 @@ export const updatePhotoDate = createServerFn({ method: "POST" })
 
 /** Deletes a photo object and row. */
 export const removePhoto = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const user = await requireUser();

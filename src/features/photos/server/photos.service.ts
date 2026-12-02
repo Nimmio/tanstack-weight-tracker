@@ -1,3 +1,4 @@
+import { AppError } from "#/lib/errors";
 import { sniffImageType } from "#/lib/image-sniff";
 import {
 	ALLOWED_PHOTO_TYPES,
@@ -53,13 +54,18 @@ export async function confirmUploadForUser(
 	input: ConfirmUploadInput,
 ) {
 	if (!isUserPhotoKey(userId, input.key)) {
-		throw new Error("Photo does not belong to this user");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
-	const head = await headPhotoObject(userId, input.key);
+	let head: Awaited<ReturnType<typeof headPhotoObject>>;
+	try {
+		head = await headPhotoObject(userId, input.key);
+	} catch {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
 	if (head.ContentType === undefined || head.ContentLength === undefined) {
 		await deleteObject(userId, input.key);
-		throw new Error("Invalid upload");
+		throw new AppError("Invalid upload", "INVALID");
 	}
 
 	let declared: ConfirmUploadInput["contentType"];
@@ -67,17 +73,23 @@ export async function confirmUploadForUser(
 		declared = assertUploadablePhoto(head.ContentType, head.ContentLength);
 	} catch {
 		await deleteObject(userId, input.key);
-		throw new Error("Invalid upload");
+		throw new AppError("Invalid upload", "INVALID");
 	}
 
-	const sniffed = sniffImageType(await readPhotoHeader(userId, input.key));
+	let header: Uint8Array;
+	try {
+		header = await readPhotoHeader(userId, input.key);
+	} catch {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	const sniffed = sniffImageType(header);
 	const extension = input.key.split(".").pop()?.toLowerCase();
 	const extensionMatches =
 		ALLOWED_PHOTO_TYPES[declared] === extension ||
 		(declared === "image/jpeg" && extension === "jpeg");
 	if (sniffed !== declared || !extensionMatches) {
 		await deleteObject(userId, input.key);
-		throw new Error("Invalid upload");
+		throw new AppError("Invalid upload", "INVALID");
 	}
 
 	return createPhoto(userId, {
@@ -134,12 +146,12 @@ export async function removePhotoForUser(
 ): Promise<void> {
 	const photo = await findPhoto(userId, id);
 	if (!photo) {
-		throw new Error("Photo not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 
 	await deleteObject(userId, photo.s3Key);
 	const deleted = await deletePhotoRow(userId, id);
 	if (!deleted) {
-		throw new Error("Photo not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 }

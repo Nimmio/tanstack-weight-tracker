@@ -64,6 +64,23 @@ const uploadInput = {
 	sizeBytes: 1000,
 };
 
+/**
+ * Returns the message a promise rejects with.
+ *
+ * @param promise - The promise to await.
+ * @returns The rejection message, or null when it resolves.
+ */
+async function rejectionMessage(
+	promise: Promise<unknown>,
+): Promise<string | null> {
+	try {
+		await promise;
+		return null;
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+}
+
 describe("photo server logic", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
@@ -102,7 +119,7 @@ describe("photo server logic", () => {
 		const userB = await createTestUser({ id: "user-b" });
 
 		await expect(confirmUploadForUser(userB.id, uploadInput)).rejects.toThrow(
-			"does not belong",
+			"Not found",
 		);
 		expect(s3.head).not.toHaveBeenCalled();
 	});
@@ -157,16 +174,32 @@ describe("photo server logic", () => {
 		const photo = await confirmUploadForUser(userA.id, uploadInput);
 
 		await expect(removePhotoForUser(userB.id, photo.id)).rejects.toThrow(
-			"Photo not found",
+			"Not found",
 		);
 		await expect(
 			updatePhotoDateForUser(userB.id, {
 				id: photo.id,
 				takenOn: "2026-01-02",
 			}),
-		).rejects.toThrow("Photo not found");
+		).rejects.toThrow("Not found");
 		expect(s3.delete).not.toHaveBeenCalled();
 		expect(await listPhotosForUser(userA.id)).toHaveLength(1);
+	});
+
+	it("gives the same error for a foreign photo and a missing photo", async () => {
+		const userA = await createTestUser({ id: "user-a" });
+		const userB = await createTestUser({ id: "user-b" });
+		const photo = await confirmUploadForUser(userA.id, uploadInput);
+
+		const foreign = await rejectionMessage(
+			removePhotoForUser(userB.id, photo.id),
+		);
+		const missing = await rejectionMessage(
+			removePhotoForUser(userA.id, "missing-photo"),
+		);
+
+		expect(foreign).toBe("Not found");
+		expect(missing).toBe(foreign);
 	});
 
 	it("deletes the object and row for the owner", async () => {
@@ -193,6 +226,6 @@ describe("photo server logic", () => {
 				key: "users/user-b/photos/33333333-3333-4333-8333-333333333333.jpg",
 				weightEntryId: entry.id,
 			}),
-		).rejects.toThrow("Weight entry not found");
+		).rejects.toThrow("Not found");
 	});
 });

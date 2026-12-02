@@ -1,5 +1,6 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { safeErrors } from "./safe-errors";
 import type { SessionUser } from "./session.server";
 
 export type { SessionUser };
@@ -24,13 +25,13 @@ export function assertAuthenticated(user: SessionUser | null): SessionUser {
  * The server-only module is imported inside the handler so it never reaches the
  * client bundle.
  */
-export const getCurrentUser = createServerFn({ method: "GET" }).handler(
-	async (): Promise<SessionUser | null> => {
+export const getCurrentUser = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async (): Promise<SessionUser | null> => {
 		const { requireUser } = await import("./session.server");
 		try {
 			return await requireUser();
 		} catch {
 			return null;
 		}
-	},
-);
+	});

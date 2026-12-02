@@ -1,4 +1,5 @@
 import { prisma } from "#/db";
+import { AppError } from "#/lib/errors";
 import type { ConfirmUploadInput } from "../schemas";
 
 export type PhotoDto = {
@@ -81,7 +82,7 @@ export async function createPhoto(
 			select: { id: true },
 		});
 		if (!entry) {
-			throw new Error("Weight entry not found");
+			throw new AppError("Not found", "NOT_FOUND");
 		}
 	}
 
@@ -117,11 +118,11 @@ export async function updatePhotoDate(
 		data: { takenOn: new Date(`${takenOn}T00:00:00.000Z`) },
 	});
 	if (result.count !== 1) {
-		throw new Error("Photo not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 	const row = await prisma.photo.findFirst({ where: { id, userId } });
 	if (!row) {
-		throw new Error("Photo not found");
+		throw new AppError("Not found", "NOT_FOUND");
 	}
 	return toDto(row);
 }
