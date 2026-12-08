@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "format": "biome format",
+    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy url baseLocale",
     "lint": "biome lint",
     "check": "biome check",
     "test": "vitest run",
