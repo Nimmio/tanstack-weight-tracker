@@ -164,6 +164,8 @@ export function GoalForm({
 						label={m.goal_target_date()}
 						value={targetDate}
 						onChange={setTargetDate}
+						minDate={todayIso()}
+						maxDate={null}
 					/>
 				</div>
 				{targetDate ? (

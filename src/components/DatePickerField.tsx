@@ -1,5 +1,6 @@
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
+import type { Matcher } from "react-day-picker";
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
 import { Label } from "#/components/ui/label";
@@ -17,7 +18,9 @@ type DatePickerFieldProps = {
 	label: string;
 	value: string;
 	onChange: (value: string) => void;
-	maxDate?: string;
+	minDate?: string;
+	/** Latest selectable date, defaults to today. Pass `null` for no limit. */
+	maxDate?: string | null;
 };
 
 /**
@@ -27,7 +30,8 @@ type DatePickerFieldProps = {
  * @param props.label - Visible field label.
  * @param props.value - The selected plain date, or an empty string.
  * @param props.onChange - Called with the new plain date.
- * @param props.maxDate - Latest selectable date, defaults to today.
+ * @param props.minDate - Earliest selectable date.
+ * @param props.maxDate - Latest selectable date, defaults to today. `null` allows any future date.
  * @returns The date picker field.
  */
 export function DatePickerField({
@@ -35,9 +39,18 @@ export function DatePickerField({
 	label,
 	value,
 	onChange,
+	minDate,
 	maxDate,
 }: DatePickerFieldProps) {
 	const [open, setOpen] = useState(false);
+
+	const disabled: Matcher[] = [];
+	if (minDate) {
+		disabled.push({ before: parseIsoDate(minDate) });
+	}
+	if (maxDate !== null) {
+		disabled.push({ after: parseIsoDate(maxDate ?? todayIso()) });
+	}
 
 	return (
 		<div className="space-y-2">
@@ -64,7 +77,7 @@ export function DatePickerField({
 								setOpen(false);
 							}
 						}}
-						disabled={{ after: parseIsoDate(maxDate ?? todayIso()) }}
+						disabled={disabled}
 						autoFocus
 					/>
 				</PopoverContent>
