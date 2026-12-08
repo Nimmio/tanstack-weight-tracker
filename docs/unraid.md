@@ -30,6 +30,8 @@ Edit `.env` and set:
 
 - `APP_URL` — the address you will type in the browser. Example:
   `http://192.168.1.50:3000`. Find the host IP with `ip -4 addr`.
+- `APP_PORT` — the host port to publish. If 3000 is already taken on the host,
+  pick another (for example `3100`) and use the same port in `APP_URL`.
 - `S3_PUBLIC_URL` — the address the browser uses to reach MinIO, same host with
   port `9000`: `http://192.168.1.50:9000`.
 - `BETTER_AUTH_SECRET` — `openssl rand -base64 32`

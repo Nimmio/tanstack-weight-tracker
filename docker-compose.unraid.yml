@@ -114,4 +114,6 @@ services:
       EMAIL_DEBUG_LOG: ${EMAIL_DEBUG_LOG:-false}
       RUN_MIGRATIONS: "true"
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:3000:3000"
+      # The app always listens on 3000 inside the container; APP_PORT is the
+      # host port you open in the browser.
+      - "${BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-3000}:3000"
