@@ -137,6 +137,8 @@ The database always stores kilograms. Conversion happens only in
 
 Production S3 CORS setup is documented in [docs/s3-cors.md](docs/s3-cors.md).
 The deployment checklist is in [docs/deployment.md](docs/deployment.md).
+For a home NAS such as Unraid (LAN / Tailscale, Docker Compose), see
+[docs/unraid.md](docs/unraid.md).
 
 ## Deployment notes
 

@@ -41,6 +41,31 @@ export function createAppEnv(
 				.enum(["true", "false"])
 				.default("true")
 				.transform((value) => value === "true"),
+			/**
+			 * Self-hosting escape hatch. Allows a production build to run behind
+			 * plain HTTP (for example on a home LAN or a Tailscale IP). Only set
+			 * this when the app is not reachable from the public internet.
+			 */
+			ALLOW_INSECURE_HTTP: z
+				.enum(["true", "false"])
+				.default("false")
+				.transform((value) => value === "true"),
+			/**
+			 * Email verification is required by default. A single-user, self-hosted
+			 * install without a mail provider can turn it off.
+			 */
+			REQUIRE_EMAIL_VERIFICATION: z
+				.enum(["true", "false"])
+				.default("true")
+				.transform((value) => value === "true"),
+			/**
+			 * Print verification and password-reset links to the server log even
+			 * when NODE_ENV is production. Only use on a private, self-hosted box.
+			 */
+			EMAIL_DEBUG_LOG: z
+				.enum(["true", "false"])
+				.default("false")
+				.transform((value) => value === "true"),
 		},
 
 		/**
@@ -76,6 +101,7 @@ export function assertProductionEnv(
 		DATABASE_URL: string;
 		BETTER_AUTH_URL: string;
 		S3_ENDPOINT: string;
+		ALLOW_INSECURE_HTTP?: boolean;
 	},
 	nodeEnv: string | undefined,
 ): void {
@@ -92,11 +118,12 @@ export function assertProductionEnv(
 		);
 	}
 	if (
-		!values.BETTER_AUTH_URL.startsWith("https://") ||
-		!values.S3_ENDPOINT.startsWith("https://")
+		!values.ALLOW_INSECURE_HTTP &&
+		(!values.BETTER_AUTH_URL.startsWith("https://") ||
+			!values.S3_ENDPOINT.startsWith("https://"))
 	) {
 		throw new Error(
-			"Refusing to start: BETTER_AUTH_URL and S3_ENDPOINT must use https in production",
+			"Refusing to start: BETTER_AUTH_URL and S3_ENDPOINT must use https in production (set ALLOW_INSECURE_HTTP=true for a private LAN install)",
 		);
 	}
 }

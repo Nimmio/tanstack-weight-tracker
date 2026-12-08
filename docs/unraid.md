@@ -1,0 +1,134 @@
+# Running on Unraid (Docker Compose)
+
+This is a self-hosted, single-user setup for a home LAN, optionally reachable
+over Tailscale. It runs three containers: PostgreSQL, MinIO (private photo
+storage), and the app itself. Everything persists under
+`/mnt/user/appdata/weight-tracker`.
+
+> This is not the hardened public-internet setup from
+> [deployment.md](deployment.md). `ALLOW_INSECURE_HTTP=true`,
+> `REQUIRE_EMAIL_VERIFICATION=false`, and `EMAIL_DEBUG_LOG=true` are for a
+> private network only.
+
+## 1. Get the code onto Unraid
+
+SSH into the Unraid box and clone the repository somewhere persistent:
+
+```bash
+mkdir -p /mnt/user/appdata/weight-tracker
+git clone <your-repo-url> /mnt/user/appdata/weight-tracker/src
+cd /mnt/user/appdata/weight-tracker/src
+```
+
+## 2. Create the environment file
+
+```bash
+cp .env.unraid.example .env
+```
+
+Edit `.env` and set:
+
+- `APP_URL` — the address you will type in the browser. Example:
+  `http://192.168.1.50:3000`. Find the host IP with `ip -4 addr`.
+- `S3_PUBLIC_URL` — the address the browser uses to reach MinIO, same host with
+  port `9000`: `http://192.168.1.50:9000`.
+- `BETTER_AUTH_SECRET` — `openssl rand -base64 32`
+- `POSTGRES_PASSWORD` — `openssl rand -hex 24` (hex avoids URL-encoding issues)
+- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — `openssl rand -hex 24` each
+
+Leave `APP_BUILD_CONTEXT` commented out when running from the repository root.
+
+`S3_PUBLIC_URL` is compiled into the app's Content-Security-Policy, so if you
+change it later you must rebuild the image (step 3), not just restart.
+
+## 3. Build and start
+
+```bash
+docker compose -f docker-compose.unraid.yml up -d --build
+```
+
+The app container applies Prisma migrations on startup, then serves on port
+`3000`. Watch the first boot:
+
+```bash
+docker logs -f weight-tracker-app
+```
+
+Open `http://<APP_URL host>:3000` and sign up. Because
+`REQUIRE_EMAIL_VERIFICATION=false`, no email is needed to sign in.
+
+### Using the Unraid "Docker Compose" plugin
+
+The plugin runs compose files from
+`/boot/config/plugins/compose.manager/projects/<stack>/`.
+
+1. Add a new stack named `weight-tracker`.
+2. Open its compose file and paste the contents of
+   `docker-compose.unraid.yml`.
+3. Put the same values from `.env` into the stack's environment variable editor,
+   and set `APP_BUILD_CONTEXT=/mnt/user/appdata/weight-tracker/src` so the plugin
+   can find the Dockerfile (build context `.` would point at the plugin folder,
+   not the repo).
+4. Start the stack with "Compose Up". The first start builds the image and can
+   take several minutes.
+
+If the plugin's environment editor is awkward, it also reads a `.env` file in
+the stack directory; copy `.env.unraid.example` there as `.env`.
+
+## 4. Tailscale (optional)
+
+The simplest option is Unraid's host-level Tailscale integration, not a compose
+sidecar:
+
+1. Enable Tailscale in Unraid (`Settings → Tailscale`), log in, and note the
+   address from `tailscale ip -4` (for example `100.101.102.103`).
+2. Set both URLs in `.env` to that address:
+
+   ```env
+   APP_URL=http://100.101.102.103:3000
+   S3_PUBLIC_URL=http://100.101.102.103:9000
+   ```
+
+3. Rebuild and restart so the new S3 URL lands in the CSP:
+
+   ```bash
+   docker compose -f docker-compose.unraid.yml up -d --build
+   ```
+
+4. Keep `BIND_ADDRESS=0.0.0.0` to reach the app over both LAN and Tailscale, or
+   set `BIND_ADDRESS=100.101.102.103` to expose it **only** on the tailnet.
+
+**Use one canonical address.** Better Auth validates the request origin against
+`APP_URL`. If `APP_URL` is the Tailscale IP but you browse via the LAN IP (or
+the other way round), sign-in and cookies will fail. To switch addresses, update
+`.env`, rebuild, and use the new address consistently. Tailscale MagicDNS names
+work too, but the plain tailnet IP is the least surprising.
+
+## Updating
+
+```bash
+cd /mnt/user/appdata/weight-tracker/src
+git pull
+docker compose -f docker-compose.unraid.yml up -d --build
+```
+
+Migrations run automatically in the entrypoint. Postgres and MinIO data are in
+`/mnt/user/appdata/weight-tracker/{postgres,minio}` — back those up.
+
+## Troubleshooting
+
+- **`Refusing to start: ... must use https`** — `ALLOW_INSECURE_HTTP` is not
+  `true` in the app container's environment.
+- **`set ... in .env` error from compose** — a required value in `.env` is
+  empty; check `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`,
+  `S3_SECRET_KEY`, `APP_URL`, `S3_PUBLIC_URL`.
+- **Sign-in fails / origin errors** — you are browsing a different host/port
+  than `APP_URL`. Use the exact configured URL.
+- **Photos fail to upload or show** — `S3_PUBLIC_URL` must be reachable from the
+  browser and match the value used at build time (rebuild after changing it).
+  The bucket CORS rule is refreshed by `minio-init` on every stack start using
+  `APP_URL` as the allowed origin.
+- **Forgot password** — reset links are printed in the app log
+  (`docker logs weight-tracker-app`) because `EMAIL_DEBUG_LOG=true`.
+- **`docker compose` says `services.app.build.context` missing** — set
+  `APP_BUILD_CONTEXT` to the absolute repository path.

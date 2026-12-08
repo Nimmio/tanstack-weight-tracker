@@ -1,0 +1,117 @@
+# Unraid / self-hosted stack for the Weight Tracker.
+# See docs/unraid.md for the full walkthrough.
+#
+# Run from the repository root:
+#   cp .env.unraid.example .env
+#   $EDITOR .env
+#   docker compose -f docker-compose.unraid.yml up -d --build
+
+name: weight-tracker
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: weight-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-weight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-weight_tracker}
+    volumes:
+      - ${APPDATA:-/mnt/user/appdata/weight-tracker}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    container_name: weight-tracker-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:9000:9000"
+      - "${BIND_ADDRESS:-0.0.0.0}:9001:9001"
+    volumes:
+      - ${APPDATA:-/mnt/user/appdata/weight-tracker}/minio:/data
+
+  # One-shot: wait for MinIO, create the private bucket and apply CORS so the
+  # browser can upload/download with presigned URLs.
+  minio-init:
+    image: docker.io/pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
+    container_name: weight-tracker-minio-init
+    depends_on:
+      - minio
+    restart: "no"
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      S3_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
+      APP_URL: ${APP_URL:?set APP_URL in .env}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        for i in $(seq 1 30); do
+          if mc alias set local http://minio:9000 "$${S3_ACCESS_KEY}" "$${S3_SECRET_KEY}"; then
+            break
+          fi
+          sleep 2
+        done
+        mc mb --ignore-existing "local/$${S3_BUCKET}"
+        mc anonymous set none "local/$${S3_BUCKET}"
+        cat > /tmp/cors.xml <<EOF
+        <CORSConfiguration>
+          <CORSRule>
+            <AllowedOrigin>$${APP_URL}</AllowedOrigin>
+            <AllowedMethod>GET</AllowedMethod>
+            <AllowedMethod>PUT</AllowedMethod>
+            <AllowedMethod>HEAD</AllowedMethod>
+            <AllowedHeader>*</AllowedHeader>
+            <ExposeHeader>ETag</ExposeHeader>
+            <MaxAgeSeconds>3000</MaxAgeSeconds>
+          </CORSRule>
+        </CORSConfiguration>
+        EOF
+        mc cors set "local/$${S3_BUCKET}" /tmp/cors.xml
+        echo "[minio-init] bucket ready"
+
+  app:
+    build:
+      context: ${APP_BUILD_CONTEXT:-.}
+      dockerfile: Dockerfile
+      args:
+        # Baked into the Content-Security-Policy; must be the browser-facing URL.
+        S3_ENDPOINT: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL in .env}
+    image: weight-tracker-app:local
+    container_name: weight-tracker-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-weight}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:-weight_tracker}
+      BETTER_AUTH_URL: ${APP_URL:?set APP_URL in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      S3_ENDPOINT: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL in .env}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      S3_FORCE_PATH_STYLE: "true"
+      ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
+      EMAIL_DEBUG_LOG: ${EMAIL_DEBUG_LOG:-false}
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:3000:3000"
