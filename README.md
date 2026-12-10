@@ -76,6 +76,16 @@ npm run photos:cleanup  # delete unconfirmed S3 objects older than 24 hours
 Integration tests push the Prisma schema to `TEST_DATABASE_URL` before running
 and reset tables between tests.
 
+The S3 unit tests mock the SDK. To run the opt-in integration test against a real
+S3-compatible endpoint (for example the development Garage stack):
+
+```bash
+S3_INTEGRATION=true npm test -- src/lib/s3.integration.test.ts
+```
+
+It creates objects under a throwaway `users/s3-integration-*` prefix and deletes
+them afterwards.
+
 `npm run photos:cleanup` removes objects under `users/` that are older than 24
 hours and have no `photo` row, covering uploads that were started but never
 confirmed. In production, run it from cron (for example nightly):

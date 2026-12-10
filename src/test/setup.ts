@@ -2,57 +2,61 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
-afterEach(() => {
-	cleanup();
-});
+// The default environment is jsdom. Integration tests that opt into the Node
+// environment (`// @vitest-environment node`) skip the browser-only setup.
+if (typeof window !== "undefined") {
+	afterEach(() => {
+		cleanup();
+	});
 
-// jsdom does not implement the browser APIs used by Radix and Recharts.
-Object.defineProperty(window, "matchMedia", {
-	writable: true,
-	value: vi.fn().mockImplementation((query: string) => ({
-		matches: false,
-		media: query,
-		onchange: null,
-		addListener: vi.fn(),
-		removeListener: vi.fn(),
-		addEventListener: vi.fn(),
-		removeEventListener: vi.fn(),
-		dispatchEvent: vi.fn(),
-	})),
-});
+	// jsdom does not implement the browser APIs used by Radix and Recharts.
+	Object.defineProperty(window, "matchMedia", {
+		writable: true,
+		value: vi.fn().mockImplementation((query: string) => ({
+			matches: false,
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		})),
+	});
 
-class ResizeObserverMock {
-	observe = vi.fn();
-	unobserve = vi.fn();
-	disconnect = vi.fn();
-}
+	class ResizeObserverMock {
+		observe = vi.fn();
+		unobserve = vi.fn();
+		disconnect = vi.fn();
+	}
 
-class IntersectionObserverMock {
-	observe = vi.fn();
-	unobserve = vi.fn();
-	disconnect = vi.fn();
-	takeRecords = vi.fn(() => []);
-}
+	class IntersectionObserverMock {
+		observe = vi.fn();
+		unobserve = vi.fn();
+		disconnect = vi.fn();
+		takeRecords = vi.fn(() => []);
+	}
 
-vi.stubGlobal("ResizeObserver", ResizeObserverMock);
-vi.stubGlobal("IntersectionObserver", IntersectionObserverMock);
+	vi.stubGlobal("ResizeObserver", ResizeObserverMock);
+	vi.stubGlobal("IntersectionObserver", IntersectionObserverMock);
 
-if (!URL.createObjectURL) {
-	URL.createObjectURL = vi.fn(() => "blob:preview");
-}
+	if (!URL.createObjectURL) {
+		URL.createObjectURL = vi.fn(() => "blob:preview");
+	}
 
-if (!URL.revokeObjectURL) {
-	URL.revokeObjectURL = vi.fn();
-}
+	if (!URL.revokeObjectURL) {
+		URL.revokeObjectURL = vi.fn();
+	}
 
-if (!Element.prototype.scrollIntoView) {
-	Element.prototype.scrollIntoView = vi.fn();
-}
+	if (!Element.prototype.scrollIntoView) {
+		Element.prototype.scrollIntoView = vi.fn();
+	}
 
-if (!Element.prototype.hasPointerCapture) {
-	Element.prototype.hasPointerCapture = vi.fn(() => false);
-}
+	if (!Element.prototype.hasPointerCapture) {
+		Element.prototype.hasPointerCapture = vi.fn(() => false);
+	}
 
-if (!Element.prototype.releasePointerCapture) {
-	Element.prototype.releasePointerCapture = vi.fn();
+	if (!Element.prototype.releasePointerCapture) {
+		Element.prototype.releasePointerCapture = vi.fn();
+	}
 }
