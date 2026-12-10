@@ -25,61 +25,66 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
-    container_name: weight-tracker-minio
+  garage:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    container_name: weight-tracker-garage
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET in .env}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN in .env}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
     ports:
-      - "${BIND_ADDRESS:-0.0.0.0}:9000:9000"
-      - "${BIND_ADDRESS:-0.0.0.0}:9001:9001"
+      # S3 API only. The admin API/UI is loopback-only; the RPC and website
+      # ports stay unpublished.
+      - "${BIND_ADDRESS:-0.0.0.0}:3900:3900"
+      - "127.0.0.1:3903:3903"
     volumes:
-      - ${APPDATA:-/mnt/user/appdata/weight-tracker}/minio:/data
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      - ${APPDATA:-/mnt/user/appdata/weight-tracker}/garage/meta:/var/lib/garage/meta
+      - ${APPDATA:-/mnt/user/appdata/weight-tracker}/garage/data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  # One-shot: wait for MinIO, create the private bucket and apply CORS so the
-  # browser can upload/download with presigned URLs.
-  minio-init:
-    image: docker.io/pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
-    container_name: weight-tracker-minio-init
+  # One-shot: wait for Garage, then apply CORS so the browser can upload and
+  # download with presigned URLs. The bucket and key already exist because the
+  # server runs with --single-node --default-bucket.
+  garage-init:
+    image: amazon/aws-cli:2.31.3@sha256:16c5b063e953c28a00ff2e4360de17fb8e0abba3c0c9088dd7e3bbe38ec60507
+    container_name: weight-tracker-garage-init
     depends_on:
-      - minio
+      garage:
+        condition: service_healthy
     restart: "no"
     environment:
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
-      S3_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      AWS_DEFAULT_REGION: garage
       APP_URL: ${APP_URL:?set APP_URL in .env}
+      S3_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
     entrypoint:
       - /bin/sh
       - -c
       - |
         set -eu
+        cat > /tmp/cors.json <<EOF
+        {"CORSRules":[{"AllowedOrigins":["$${APP_URL}"],"AllowedMethods":["GET","PUT","HEAD"],"AllowedHeaders":["Content-Type"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}
+        EOF
         for i in $(seq 1 30); do
-          if mc alias set local http://minio:9000 "$${S3_ACCESS_KEY}" "$${S3_SECRET_KEY}"; then
-            break
+          if aws --endpoint-url http://garage:3900 s3api put-bucket-cors \
+              --bucket "$${S3_BUCKET}" --cors-configuration file:///tmp/cors.json; then
+            echo "[garage-init] bucket CORS ready"
+            exit 0
           fi
           sleep 2
         done
-        mc mb --ignore-existing "local/$${S3_BUCKET}"
-        mc anonymous set none "local/$${S3_BUCKET}"
-        cat > /tmp/cors.xml <<EOF
-        <CORSConfiguration>
-          <CORSRule>
-            <AllowedOrigin>$${APP_URL}</AllowedOrigin>
-            <AllowedMethod>GET</AllowedMethod>
-            <AllowedMethod>PUT</AllowedMethod>
-            <AllowedMethod>HEAD</AllowedMethod>
-            <AllowedHeader>*</AllowedHeader>
-            <ExposeHeader>ETag</ExposeHeader>
-            <MaxAgeSeconds>3000</MaxAgeSeconds>
-          </CORSRule>
-        </CORSConfiguration>
-        EOF
-        mc cors set "local/$${S3_BUCKET}" /tmp/cors.xml
-        echo "[minio-init] bucket ready"
+        echo "[garage-init] failed to apply CORS" >&2
+        exit 1
 
   app:
     build:
@@ -94,7 +99,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      minio-init:
+      garage-init:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
@@ -104,7 +109,7 @@ services:
       BETTER_AUTH_URL: ${APP_URL:?set APP_URL in .env}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       S3_ENDPOINT: ${S3_PUBLIC_URL:?set S3_PUBLIC_URL in .env}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_REGION: ${S3_REGION:-garage}
       S3_BUCKET: ${S3_BUCKET:-weight-tracker-photos}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
