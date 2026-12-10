@@ -26,7 +26,8 @@
     "infra:down": "docker compose down",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "photos:cleanup": "dotenv -e .env.local -- tsx scripts/cleanup-orphan-photos.ts"
+    "photos:cleanup": "dotenv -e .env.local -- tsx scripts/cleanup-orphan-photos.ts",
+    "user:reset-link": "dotenv -e .env.local -- tsx scripts/user-reset-link.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",
@@ -46,7 +47,7 @@
     "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.170.0",
     "@tanstack/react-table": "9.3.1",
-    "better-auth": "^1.5.3",
+    "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
