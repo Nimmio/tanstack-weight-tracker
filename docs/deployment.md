@@ -13,11 +13,17 @@ work or a decision outside this repository.
   `S3_FORCE_PATH_STYLE=false` for AWS S3.
 - [ ] Store secrets in a secrets manager or the host's protected environment,
   never in the image, the repository, or `.env.local`.
-- [ ] Configure a real email provider. The current sender only logs to the
-  server console and refuses to send in production, so **email verification and
-  password reset are blocked** until this is done.
+- [ ] Configure a real email provider. The current sender only logs a redacted
+  delivery hint and refuses to send in production, so **email verification and
+  password reset through the app are unavailable** until this is done. Reset
+  tokens are never written to the log; use
+  `npm run user:reset-link -- <email>` on the host for a one-time link.
+- [ ] Set `ALLOW_SIGNUP=false` after creating the accounts you need.
+- [ ] Leave `TRUSTED_PROXY_HEADER` unset unless nginx overwrites that header.
+  Set `TRUSTED_ORIGINS` if the app is reached through more than one origin.
 - [ ] Keep `NODE_ENV=production` so HSTS is emitted and insecure defaults are
-  rejected.
+  rejected. Production also rejects low-entropy `BETTER_AUTH_SECRET`, short S3
+  secrets, and empty database passwords.
 
 ## PostgreSQL
 
@@ -50,8 +56,9 @@ work or a decision outside this repository.
 ## nginx / TLS
 
 - [ ] Terminate TLS at nginx and redirect HTTP to HTTPS.
-- [ ] Overwrite the client IP header. Better Auth only trusts a single-value
-  `X-Forwarded-For`; do not pass an attacker-controlled chain:
+- [ ] Overwrite the client IP header and set `TRUSTED_PROXY_HEADER` to that
+  exact header name (`x-forwarded-for` here). Do not pass an
+  attacker-controlled chain:
 
   ```nginx
   proxy_set_header X-Forwarded-For $remote_addr;
@@ -67,9 +74,12 @@ work or a decision outside this repository.
 
 ## Container and process
 
-- [ ] Build a production image and run it as a non-root user. There is no
-  `Dockerfile` in the repository yet.
-- [ ] Add a health-check endpoint and point the container/nginx check at it.
+- [ ] Build a production image and run it as a non-root user. The repository
+  `Dockerfile` runs as `node` and starts through `docker/entrypoint.sh`.
+- [ ] Point the container/nginx health check at `/api/healthz`. The image and
+  the Unraid compose file already define a health check.
+- [ ] Add `read_only: true`, `tmpfs: /tmp`, `cap_drop: [ALL]`, and
+  `security_opt: [no-new-privileges:true]` (the Unraid compose file does).
 - [ ] Restrict outbound network access where possible (Postgres, S3, and the
   configured email provider only).
 - [ ] Set a restart policy and log rotation.
@@ -108,4 +118,5 @@ Then on the production host:
 - [ ] Delete a test account and confirm both the database rows and the S3
   prefix are gone.
 - [ ] Trigger six failed sign-ins in a minute and confirm the last response is
-  HTTP 429.
+  HTTP 429. The per-account bucket also limits attempts keyed on the target
+  email, so a spoofed `X-Forwarded-For` does not reset the limit.

@@ -18,8 +18,9 @@ Date: 2026-12-01
   and path traversal. Presigned PUTs are created only after content-type/size
   validation. Presigned GETs and deletes are only issued after a scoped database
   lookup by `{ id, userId }`.
-- **Bucket:** `mc anonymous get` reports the bucket is `private`. The MinIO init
-  container sets `mc anonymous set none` and applies CORS.
+- **Bucket:** the bucket is private. Garage has no anonymous-access switch, so
+  the equivalent check is that an unsigned request is refused (see the
+  addendum below). `garage-init` applies the CORS rule.
 - **Cache isolation:** TanStack Query keys include the user ID. Login and logout
   clear the query client.
 - **Tests:** integration tests create users A and B and verify isolation for
@@ -63,6 +64,32 @@ Prisma publishes an `effect` update.
 - `npm audit` also reports dev/build-only advisories (for example
   `postcss-selector-parser` through `@tailwindcss/typography`). CI checks
   production dependencies only so these do not block releases.
+
+## Audit remediation (2026-12-10)
+
+The findings in [security-audit.md](security-audit.md) are addressed in code:
+
+- Rate limiting trusts `X-Forwarded-For` only when `TRUSTED_PROXY_HEADER` is
+  set, and sign-in also has a per-email bucket.
+- Reset and verification token URLs are never logged. Use
+  `npm run user:reset-link -- <email>` locally.
+- Registration can be closed with `ALLOW_SIGNUP=false`; unknown origins are
+  rejected, and extra origins go through `TRUSTED_ORIGINS`.
+- Photo uploads are tracked as pending rows, count toward the quota, are capped
+  at five open uploads, and are copied to a new key after validation so the
+  upload URL can no longer overwrite them. Upload URLs live for 60 seconds.
+- `deleteAccount` has a per-user password-attempt limit.
+- Production rejects low-entropy secrets, short S3 secrets, and empty database
+  passwords. `.env.example` no longer ships usable S3 credentials.
+- The container has a health check, a read-only root filesystem in the Unraid
+  compose file, dropped capabilities, and `no-new-privileges`.
+- `garage-init` validates `APP_URL` and writes JSON with `printf`.
+- Devtools are dev-only, and browser images are always re-encoded to strip EXIF.
+- `better-auth` is pinned to an exact version.
+
+Still recommended for a public deployment: terminate TLS, use a separate
+Garage app key (not the bucket owner), pin base images by digest, and run
+migrations with a separate database role.
 
 ## Optional future hardening
 

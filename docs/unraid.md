@@ -6,9 +6,16 @@ storage), and the app itself. Everything persists under
 `/mnt/user/appdata/weight-tracker`.
 
 > This is not the hardened public-internet setup from
-> [deployment.md](deployment.md). `ALLOW_INSECURE_HTTP=true`,
-> `REQUIRE_EMAIL_VERIFICATION=false`, and `EMAIL_DEBUG_LOG=true` are for a
-> private network only.
+> [deployment.md](deployment.md). `ALLOW_INSECURE_HTTP=true` and
+> `REQUIRE_EMAIL_VERIFICATION=false` are for a trusted, private network only.
+> Prefer HTTPS even there: Tailscale `serve`, or a Caddy/Traefik sidecar, keeps
+> session cookies and presigned photo URLs out of clear text. Plain HTTP on a
+> shared Wi-Fi or LAN exposes both.
+>
+> There is no reverse proxy in this compose file. Leave
+> `TRUSTED_PROXY_HEADER` unset so a client cannot spoof `X-Forwarded-For` to
+> escape the rate limiter. If you add a proxy, configure it to overwrite the
+> header and set `TRUSTED_PROXY_HEADER=x-forwarded-for`.
 
 Upgrading an existing install that still uses MinIO? Follow
 [garage-migration.md](garage-migration.md) before changing the compose file.
@@ -44,6 +51,12 @@ Edit `.env` and set:
   secret is 64 hex characters: `openssl rand -hex 32`.
 - `GARAGE_RPC_SECRET` — `openssl rand -hex 32`
 - `GARAGE_ADMIN_TOKEN` — `openssl rand -base64 32`
+- `ALLOW_SIGNUP` — `true` for the first start, then `false` once your accounts
+  exist. This closes the registration endpoint.
+
+Leave `EMAIL_DEBUG_LOG=false`. Reset tokens are bearer credentials and are no
+longer written to the container log. Generate a one-time reset link on the host
+instead (see Troubleshooting).
 
 Leave `APP_BUILD_CONTEXT` commented out when running from the repository root.
 
@@ -147,7 +160,14 @@ directories in your backups.
 - **Garage web UI** — published on `127.0.0.1:3903` only. Open it from the
   Unraid host (for example over SSH port forwarding) and log in with
   `GARAGE_ADMIN_TOKEN`.
-- **Forgot password** — reset links are printed in the app log
-  (`docker logs weight-tracker-app`) because `EMAIL_DEBUG_LOG=true`.
+- **Forgot password** — reset tokens are never logged. With a real mail
+  provider, use the normal flow. Without one, generate a one-time link on the
+  host and give it to the account owner:
+
+  ```bash
+  docker exec -it weight-tracker-app npm run user:reset-link -- user@example.com
+  ```
+
+  The link is valid for one hour and is printed only to that terminal.
 - **`docker compose` says `services.app.build.context` missing** — set
   `APP_BUILD_CONTEXT` to the absolute repository path.

@@ -56,8 +56,22 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `S3_BUCKET` | Private photo bucket. |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Upload credentials. |
 | `S3_FORCE_PATH_STYLE` | `true` for Garage and MinIO, `false` for AWS S3. |
+| `ALLOW_SIGNUP` | Set `false` to close registration after creating accounts. |
+| `TRUSTED_PROXY_HEADER` | Header a trusted reverse proxy overwrites; unset otherwise. |
+| `TRUSTED_ORIGINS` | Extra allowed browser origins, comma separated. |
+| `DISABLE_PWNED_CHECK` | Skip the outbound HaveIBeenPwned check. |
+| `EMAIL_DEBUG_LOG` | Log redacted delivery hints; token URLs are never logged. |
 
 Validation lives in `src/env.ts`, so missing or malformed values fail fast.
+Production also rejects low-entropy secrets, short S3 secrets, and empty
+database passwords.
+
+Password-reset links are bearer credentials and are never written to the log.
+Without a configured mail provider, generate a one-time link on the host:
+
+```bash
+npm run user:reset-link -- user@example.com
+```
 
 ## Scripts
 
