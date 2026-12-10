@@ -16,11 +16,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("#/env", () => ({
 	env: {
-		S3_ENDPOINT: "http://localhost:9000",
-		S3_REGION: "us-east-1",
+		S3_ENDPOINT: "http://localhost:3900",
+		S3_REGION: "garage",
 		S3_BUCKET: "weight-tracker-photos",
-		S3_ACCESS_KEY: "minioadmin",
-		S3_SECRET_KEY: "minioadmin",
+		S3_ACCESS_KEY: "test-access-key",
+		S3_SECRET_KEY: "test-secret-key",
 		S3_FORCE_PATH_STYLE: true,
 	},
 }));

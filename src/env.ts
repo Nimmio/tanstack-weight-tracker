@@ -85,7 +85,16 @@ export function createAppEnv(
 
 export const env = createAppEnv();
 
-const FORBIDDEN_PROD_VALUES = ["minioadmin", "postgres", "changeme", "secret"];
+const FORBIDDEN_PROD_VALUES = [
+	// Kept because old installs may still carry these credentials.
+	"minioadmin",
+	// Default credentials from the development Garage container.
+	"GKa81523fa261a7a96ebd036ea",
+	"a413b640ece84bfadcebc69aae9e81a2ef21de68d5b20e87a70241f782528782",
+	"postgres",
+	"changeme",
+	"secret",
+];
 
 /**
  * Throws when production is configured with default or insecure values.

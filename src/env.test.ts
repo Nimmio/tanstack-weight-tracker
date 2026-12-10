@@ -5,11 +5,11 @@ const validEnv = {
 	DATABASE_URL: "postgresql://postgres:postgres@localhost:5433/weight_tracker",
 	BETTER_AUTH_URL: "http://localhost:3000",
 	BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-chars",
-	S3_ENDPOINT: "http://localhost:9000",
-	S3_REGION: "us-east-1",
+	S3_ENDPOINT: "http://localhost:3900",
+	S3_REGION: "garage",
 	S3_BUCKET: "weight-tracker-photos",
-	S3_ACCESS_KEY: "minioadmin",
-	S3_SECRET_KEY: "minioadmin",
+	S3_ACCESS_KEY: "test-access-key",
+	S3_SECRET_KEY: "test-secret-key",
 	S3_FORCE_PATH_STYLE: "true",
 };
 
@@ -47,10 +47,31 @@ describe("env", () => {
 });
 
 describe("assertProductionEnv", () => {
-	it("rejects default S3 credentials in production", () => {
-		expect(() => assertProductionEnv(validEnv, "production")).toThrow(
-			"default S3 credentials",
-		);
+	it("rejects default Garage credentials in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...validEnv,
+					S3_ACCESS_KEY: "GKa81523fa261a7a96ebd036ea",
+					S3_SECRET_KEY:
+						"a413b640ece84bfadcebc69aae9e81a2ef21de68d5b20e87a70241f782528782",
+				},
+				"production",
+			),
+		).toThrow("default S3 credentials");
+	});
+
+	it("still rejects legacy MinIO credentials in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...validEnv,
+					S3_ACCESS_KEY: "minioadmin",
+					S3_SECRET_KEY: "minioadmin",
+				},
+				"production",
+			),
+		).toThrow("default S3 credentials");
 	});
 
 	it("rejects non-https URLs in production", () => {
