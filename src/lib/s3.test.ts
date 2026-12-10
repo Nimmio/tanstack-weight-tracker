@@ -7,6 +7,7 @@ import {
 	isUserPhotoKey,
 	presignGet,
 	presignPut,
+	promotePhotoObject,
 } from "./s3";
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +35,12 @@ vi.mock("@aws-sdk/client-s3", () => ({
 		send = mocks.send;
 	},
 	PutObjectCommand: class {
+		input: unknown;
+		constructor(input: unknown) {
+			this.input = input;
+		}
+	},
+	CopyObjectCommand: class {
 		input: unknown;
 		constructor(input: unknown) {
 			this.input = input;
@@ -187,6 +194,38 @@ describe("presigning", () => {
 
 		const command = mocks.getSignedUrl.mock.calls[0][1];
 		expect(command.input.ResponseContentType).toBe("application/octet-stream");
+	});
+
+	it("copies a validated upload to a new key and deletes the original", async () => {
+		mocks.send.mockResolvedValue({});
+
+		const source =
+			"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
+		const destination = await promotePhotoObject(
+			"user-a",
+			source,
+			"image/jpeg",
+		);
+
+		expect(destination).toMatch(/^users\/user-a\/photos\/[a-f0-9-]+\.jpg$/);
+		expect(destination).not.toBe(source);
+		expect(mocks.send.mock.calls[0][0].input).toMatchObject({
+			CopySource: `weight-tracker-photos/${source}`,
+			Key: destination,
+			ContentType: "image/jpeg",
+		});
+		expect(mocks.send.mock.calls[1][0].input).toMatchObject({ Key: source });
+	});
+
+	it("refuses to promote another user's key", async () => {
+		await expect(
+			promotePhotoObject(
+				"user-b",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+				"image/jpeg",
+			),
+		).rejects.toThrow("Not found");
+		expect(mocks.send).not.toHaveBeenCalled();
 	});
 
 	it("refuses to delete another user's key", async () => {

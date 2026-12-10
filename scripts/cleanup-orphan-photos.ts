@@ -10,6 +10,13 @@ const maxAgeHours = Number(process.env.ORPHAN_PHOTO_MAX_AGE_HOURS ?? "24");
  * @returns A promise that resolves after the cleanup finishes.
  */
 async function main() {
+	const expired = await prisma.pendingUpload.deleteMany({
+		where: { expiresAt: { lt: new Date() } },
+	});
+	if (expired.count > 0) {
+		console.info(`[cleanup] Removed ${expired.count} expired pending uploads`);
+	}
+
 	const cutoff = Date.now() - maxAgeHours * 60 * 60 * 1000;
 	const objects = await listObjects("users/");
 	const oldKeys = objects

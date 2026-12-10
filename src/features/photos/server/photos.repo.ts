@@ -74,6 +74,94 @@ export async function getPhotoUsage(userId: string): Promise<{
 }
 
 /**
+ * Removes expired pending-upload rows for a user. The objects themselves are
+ * removed by the orphan-photo cleanup script.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param now - Current time, injectable for tests.
+ * @returns Number of rows removed.
+ */
+export async function deleteExpiredPendingUploads(
+	userId: string,
+	now: Date = new Date(),
+): Promise<number> {
+	const result = await prisma.pendingUpload.deleteMany({
+		where: { userId, expiresAt: { lt: now } },
+	});
+	return result.count;
+}
+
+/**
+ * Counts pending uploads and their declared bytes for quota accounting.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param now - Current time, injectable for tests.
+ * @returns Pending upload count and total bytes.
+ */
+export async function getPendingUsage(
+	userId: string,
+	now: Date = new Date(),
+): Promise<{ count: number; bytes: number }> {
+	const result = await prisma.pendingUpload.aggregate({
+		where: { userId, expiresAt: { gte: now } },
+		_count: { _all: true },
+		_sum: { sizeBytes: true },
+	});
+	return {
+		count: result._count._all,
+		bytes: result._sum.sizeBytes ?? 0,
+	};
+}
+
+/**
+ * Records an issued presigned upload so it counts toward the quota.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Object key, type, size, and expiry.
+ */
+export async function createPendingUpload(
+	userId: string,
+	input: {
+		s3Key: string;
+		contentType: string;
+		sizeBytes: number;
+		expiresAt: Date;
+	},
+): Promise<void> {
+	await prisma.pendingUpload.create({ data: { userId, ...input } });
+}
+
+/**
+ * Finds a pending upload owned by the user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key issued at request time.
+ * @returns The pending row, or null.
+ */
+export async function findPendingUpload(
+	userId: string,
+	key: string,
+): Promise<{ id: string; contentType: string; sizeBytes: number } | null> {
+	return prisma.pendingUpload.findFirst({
+		where: { userId, s3Key: key, expiresAt: { gte: new Date() } },
+		select: { id: true, contentType: true, sizeBytes: true },
+	});
+}
+
+/**
+ * Deletes a pending row after confirmation or rejection.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key.
+ */
+export async function deletePendingUpload(
+	userId: string,
+	key: string,
+): Promise<void> {
+	await prisma.pendingUpload.deleteMany({ where: { userId, s3Key: key } });
+}
+
+/**
  * Finds one photo owned by the user.
  *
  * @param userId - The authenticated user's ID.

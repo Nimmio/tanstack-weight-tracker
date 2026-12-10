@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { AppError } from "#/lib/errors";
+import { consumeRateLimit } from "#/lib/rate-limit";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import {
@@ -21,6 +23,17 @@ export const requestPhotoUpload = createServerFn({ method: "POST" })
 	.validator(requestUploadSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
+		const allowed = await consumeRateLimit(
+			`photo-upload:${user.id}`,
+			3600,
+			process.env.NODE_ENV === "production" ? 60 : 10_000,
+		);
+		if (!allowed) {
+			throw new AppError(
+				"Too many uploads. Try again later.",
+				"TOO_MANY_REQUESTS",
+			);
+		}
 		return requestUploadForUser(user.id, data);
 	});
 

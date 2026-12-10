@@ -16,6 +16,7 @@ const s3 = vi.hoisted(() => ({
 	delete: vi.fn(),
 	presignGet: vi.fn(),
 	presignPut: vi.fn(),
+	promote: vi.fn(),
 	readHeader: vi.fn(),
 }));
 
@@ -52,11 +53,13 @@ vi.mock("#/lib/s3", () => ({
 		}
 		return contentType;
 	},
+	PENDING_UPLOAD_TTL_SECONDS: 15 * 60,
 	headPhotoObject: s3.head,
 	readPhotoHeader: s3.readHeader,
 	deleteObject: s3.delete,
 	presignGet: s3.presignGet,
 	presignPut: s3.presignPut,
+	promotePhotoObject: s3.promote,
 }));
 
 const JPEG_HEADER = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
@@ -68,6 +71,29 @@ const uploadInput = {
 	contentType: "image/jpeg" as const,
 	sizeBytes: 1000,
 };
+
+/**
+ * Inserts the pending-upload row that confirmation now requires.
+ *
+ * @param userId - Owner of the upload.
+ * @param key - Object key issued by the presign step.
+ * @param overrides - Optional type and size values.
+ */
+async function seedPending(
+	userId: string,
+	key: string = PHOTO_KEY,
+	overrides: { contentType?: string; sizeBytes?: number } = {},
+) {
+	await prisma.pendingUpload.create({
+		data: {
+			userId,
+			s3Key: key,
+			contentType: overrides.contentType ?? "image/jpeg",
+			sizeBytes: overrides.sizeBytes ?? 1000,
+			expiresAt: new Date(Date.now() + 60_000),
+		},
+	});
+}
 
 /**
  * Returns the message a promise rejects with.
@@ -101,10 +127,12 @@ describe("photo server logic", () => {
 			key: "users/user-a/photos/new.jpg",
 			url: "https://signed.example/put",
 		});
+		s3.promote.mockImplementation(async (_userId: string, key: string) => key);
 	});
 
 	it("confirms an upload under the user's own key", async () => {
 		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
 
 		const photo = await confirmUploadForUser(user.id, uploadInput);
 
@@ -173,6 +201,7 @@ describe("photo server logic", () => {
 
 	it("rejects and removes an HTML file labelled as JPEG", async () => {
 		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
 		s3.readHeader.mockResolvedValue(HTML_HEADER);
 
 		await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
@@ -186,6 +215,7 @@ describe("photo server logic", () => {
 		const user = await createTestUser({ id: "user-a" });
 		const pngKey =
 			"users/user-a/photos/22222222-2222-4222-8222-222222222222.png";
+		await seedPending(user.id, pngKey);
 
 		await expect(
 			confirmUploadForUser(user.id, { ...uploadInput, key: pngKey }),
@@ -195,6 +225,7 @@ describe("photo server logic", () => {
 
 	it("rejects an object without a content length", async () => {
 		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
 		s3.head.mockResolvedValue({
 			ContentType: "image/jpeg",
 			ContentLength: undefined,
@@ -209,6 +240,7 @@ describe("photo server logic", () => {
 	it("keeps photo lists isolated", async () => {
 		const userA = await createTestUser({ id: "user-a" });
 		const userB = await createTestUser({ id: "user-b" });
+		await seedPending(userA.id);
 		await confirmUploadForUser(userA.id, uploadInput);
 
 		expect(await listPhotosForUser(userA.id)).toHaveLength(1);
@@ -218,6 +250,7 @@ describe("photo server logic", () => {
 	it("does not let user B delete or update user A's photo", async () => {
 		const userA = await createTestUser({ id: "user-a" });
 		const userB = await createTestUser({ id: "user-b" });
+		await seedPending(userA.id);
 		const photo = await confirmUploadForUser(userA.id, uploadInput);
 
 		await expect(removePhotoForUser(userB.id, photo.id)).rejects.toThrow(
@@ -236,6 +269,7 @@ describe("photo server logic", () => {
 	it("gives the same error for a foreign photo and a missing photo", async () => {
 		const userA = await createTestUser({ id: "user-a" });
 		const userB = await createTestUser({ id: "user-b" });
+		await seedPending(userA.id);
 		const photo = await confirmUploadForUser(userA.id, uploadInput);
 
 		const foreign = await rejectionMessage(
@@ -251,6 +285,7 @@ describe("photo server logic", () => {
 
 	it("deletes the object and row for the owner", async () => {
 		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
 		const photo = await confirmUploadForUser(user.id, uploadInput);
 
 		await removePhotoForUser(user.id, photo.id);
@@ -266,13 +301,55 @@ describe("photo server logic", () => {
 			date: "2026-01-01",
 			weightKg: 70,
 		});
+		const key = "users/user-b/photos/33333333-3333-4333-8333-333333333333.jpg";
+		await seedPending(userB.id, key);
 
 		await expect(
 			confirmUploadForUser(userB.id, {
 				...uploadInput,
-				key: "users/user-b/photos/33333333-3333-4333-8333-333333333333.jpg",
+				key,
 				weightEntryId: entry.id,
 			}),
 		).rejects.toThrow("Not found");
+	});
+
+	it("rejects confirmation without a pending upload", async () => {
+		const user = await createTestUser({ id: "user-a" });
+
+		await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+			"Not found",
+		);
+	});
+
+	it("promotes the validated object away from the upload key", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+
+		await confirmUploadForUser(user.id, uploadInput);
+
+		expect(s3.promote).toHaveBeenCalledWith(
+			user.id,
+			uploadInput.key,
+			"image/jpeg",
+		);
+		expect(await prisma.pendingUpload.count()).toBe(0);
+	});
+
+	it("counts open pending uploads against the quota", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		for (let index = 0; index < 5; index += 1) {
+			await seedPending(
+				user.id,
+				`users/user-a/photos/5555555${index}-5555-4555-8555-555555555555.jpg`,
+			);
+		}
+
+		await expect(
+			requestUploadForUser(user.id, {
+				contentType: "image/jpeg",
+				sizeBytes: 1000,
+			}),
+		).rejects.toThrow("Too many uploads in progress");
+		expect(s3.presignPut).not.toHaveBeenCalled();
 	});
 });

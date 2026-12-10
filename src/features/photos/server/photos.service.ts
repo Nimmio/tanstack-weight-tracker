@@ -8,8 +8,10 @@ import {
 	isUserPhotoKey,
 	MAX_BYTES_PER_USER,
 	MAX_PHOTOS_PER_USER,
+	PENDING_UPLOAD_TTL_SECONDS,
 	presignGet,
 	presignPut,
+	promotePhotoObject,
 	readPhotoHeader,
 } from "#/lib/s3";
 import type {
@@ -18,13 +20,21 @@ import type {
 	UpdatePhotoDateInput,
 } from "../schemas";
 import {
+	createPendingUpload,
 	createPhoto,
+	deleteExpiredPendingUploads,
+	deletePendingUpload,
 	deletePhotoRow,
+	findPendingUpload,
 	findPhoto,
+	getPendingUsage,
 	getPhotoUsage,
 	listPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
+
+/** Maximum number of unconfirmed uploads a user may have open at once. */
+export const MAX_PENDING_UPLOADS = 5;
 
 export type PhotoWithUrl = Awaited<ReturnType<typeof listPhotos>>[number] & {
 	url: string;
@@ -41,14 +51,33 @@ export async function requestUploadForUser(
 	userId: string,
 	input: RequestUploadInput,
 ) {
-	const usage = await getPhotoUsage(userId);
+	await deleteExpiredPendingUploads(userId);
+
+	const [usage, pending] = await Promise.all([
+		getPhotoUsage(userId),
+		getPendingUsage(userId),
+	]);
 	if (
-		usage.count >= MAX_PHOTOS_PER_USER ||
-		usage.bytes + input.sizeBytes > MAX_BYTES_PER_USER
+		usage.count + pending.count >= MAX_PHOTOS_PER_USER ||
+		usage.bytes + pending.bytes + input.sizeBytes > MAX_BYTES_PER_USER
 	) {
 		throw new AppError("Storage limit reached", "CONFLICT");
 	}
-	return presignPut(userId, input);
+	if (pending.count >= MAX_PENDING_UPLOADS) {
+		throw new AppError(
+			"Too many uploads in progress. Finish or cancel the others first.",
+			"CONFLICT",
+		);
+	}
+
+	const upload = await presignPut(userId, input);
+	await createPendingUpload(userId, {
+		s3Key: upload.key,
+		contentType: input.contentType,
+		sizeBytes: input.sizeBytes,
+		expiresAt: new Date(Date.now() + PENDING_UPLOAD_TTL_SECONDS * 1000),
+	});
+	return upload;
 }
 
 /**
@@ -67,13 +96,20 @@ export async function confirmUploadForUser(
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 
+	const pending = await findPendingUpload(userId, input.key);
+	if (!pending) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+
 	let head: Awaited<ReturnType<typeof headPhotoObject>>;
 	try {
 		head = await headPhotoObject(userId, input.key);
 	} catch {
+		await deletePendingUpload(userId, input.key);
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 	if (head.ContentType === undefined || head.ContentLength === undefined) {
+		await deletePendingUpload(userId, input.key);
 		await deleteObject(userId, input.key);
 		throw new AppError("Invalid upload", "INVALID");
 	}
@@ -82,6 +118,7 @@ export async function confirmUploadForUser(
 	try {
 		declared = assertUploadablePhoto(head.ContentType, head.ContentLength);
 	} catch {
+		await deletePendingUpload(userId, input.key);
 		await deleteObject(userId, input.key);
 		throw new AppError("Invalid upload", "INVALID");
 	}
@@ -90,6 +127,7 @@ export async function confirmUploadForUser(
 	try {
 		header = await readPhotoHeader(userId, input.key);
 	} catch {
+		await deletePendingUpload(userId, input.key);
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 	const sniffed = sniffImageType(header);
@@ -97,17 +135,32 @@ export async function confirmUploadForUser(
 	const extensionMatches =
 		ALLOWED_PHOTO_TYPES[declared] === extension ||
 		(declared === "image/jpeg" && extension === "jpeg");
-	if (sniffed !== declared || !extensionMatches) {
+	if (
+		sniffed !== declared ||
+		!extensionMatches ||
+		pending.contentType !== declared ||
+		pending.sizeBytes !== head.ContentLength
+	) {
+		await deletePendingUpload(userId, input.key);
 		await deleteObject(userId, input.key);
 		throw new AppError("Invalid upload", "INVALID");
 	}
 
-	return createPhoto(userId, {
-		...input,
-		s3Key: input.key,
-		contentType: declared,
-		sizeBytes: head.ContentLength,
-	});
+	// Move the object so the still-valid upload URL cannot overwrite it later.
+	const confirmedKey = await promotePhotoObject(userId, input.key, declared);
+	await deletePendingUpload(userId, input.key);
+
+	try {
+		return await createPhoto(userId, {
+			...input,
+			s3Key: confirmedKey,
+			contentType: declared,
+			sizeBytes: head.ContentLength,
+		});
+	} catch (error) {
+		await deleteObject(userId, confirmedKey);
+		throw error;
+	}
 }
 
 /**

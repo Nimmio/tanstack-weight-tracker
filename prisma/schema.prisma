@@ -21,6 +21,7 @@ model User {
   weightEntries WeightEntry[]
   goal          Goal?
   photos        Photo[]
+  pendingUploads PendingUpload[]
 
   @@map("user")
 }
@@ -141,4 +142,18 @@ model Photo {
 
   @@index([userId, takenOn])
   @@map("photo")
+}
+
+model PendingUpload {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  s3Key       String   @unique
+  contentType String
+  sizeBytes   Int
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([userId, expiresAt])
+  @@map("pending_upload")
 }

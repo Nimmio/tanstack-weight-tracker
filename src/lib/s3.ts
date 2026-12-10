@@ -1,4 +1,5 @@
 import {
+	CopyObjectCommand,
 	DeleteObjectCommand,
 	DeleteObjectsCommand,
 	GetObjectCommand,
@@ -19,6 +20,12 @@ export const MAX_PHOTOS_PER_USER = 200;
 
 /** Maximum total photo storage per user, in bytes. */
 export const MAX_BYTES_PER_USER = 500 * 1024 * 1024;
+
+/** Lifetime of a presigned upload URL, in seconds. */
+export const UPLOAD_URL_TTL_SECONDS = 60;
+
+/** Grace period before an unconfirmed upload row is considered expired. */
+export const PENDING_UPLOAD_TTL_SECONDS = 15 * 60;
 
 /** Content types the app accepts for progress photos. */
 export const ALLOWED_PHOTO_TYPES = {
@@ -202,8 +209,46 @@ export async function presignPut(
 		ContentType: contentType,
 		ContentLength: input.sizeBytes,
 	});
-	const url = await getSignedUrl(s3, command, { expiresIn: 300 });
+	const url = await getSignedUrl(s3, command, {
+		expiresIn: UPLOAD_URL_TTL_SECONDS,
+	});
 	return { key, url };
+}
+
+/**
+ * Copies a validated upload to a fresh key and deletes the original. The
+ * presigned PUT URL can therefore no longer overwrite the object that the
+ * database row points at.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param sourceKey - The validated upload key.
+ * @param contentType - The accepted content type.
+ * @returns The new, server-only object key.
+ * @throws Error when either key is outside the user's prefix.
+ */
+export async function promotePhotoObject(
+	userId: string,
+	sourceKey: string,
+	contentType: AllowedPhotoType,
+): Promise<string> {
+	if (!isUserPhotoKey(userId, sourceKey)) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+
+	const destinationKey = buildPhotoKey(userId, contentType);
+	await s3.send(
+		new CopyObjectCommand({
+			Bucket: env.S3_BUCKET,
+			CopySource: `${env.S3_BUCKET}/${sourceKey}`,
+			Key: destinationKey,
+			ContentType: contentType,
+			MetadataDirective: "REPLACE",
+		}),
+	);
+	await s3.send(
+		new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: sourceKey }),
+	);
+	return destinationKey;
 }
 
 /**
