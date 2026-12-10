@@ -257,7 +257,7 @@ done
    - a missing `ContentLength` → rejected.
 6. **Optional follow-up (own PR):** strip EXIF/GPS by re-encoding photos on the server with `sharp`. Note that `sharp` can't decode HEIC in its default prebuilt binaries, so ask the tech lead how to handle HEIC (for example, reject HEIC or convert it in the browser). Also note that the current browser-side resize in `src/lib/image.ts` is **not** a security control; anyone can skip it.
 
-**Done when:** the new unit tests pass, and uploading a `.txt` file renamed `x.jpg` through the UI shows an error and leaves no object in the bucket (check in the MinIO console at http://localhost:9001).
+**Done when:** the new unit tests pass, and uploading a `.txt` file renamed `x.jpg` through the UI shows an error and leaves no object in the bucket (check in the Garage web UI at http://localhost:3903, logging in with `GARAGE_ADMIN_TOKEN`).
 
 ---
 
@@ -414,7 +414,7 @@ done
      script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
      frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
      ```
-     Replace `<S3 ORIGIN>` with the origin of `S3_ENDPOINT` (for example `http://localhost:9000` in dev).
+     Replace `<S3 ORIGIN>` with the origin of `S3_ENDPOINT` (for example `http://localhost:3900` in dev).
    - Browse the whole app with DevTools open. Fix every "would have been blocked" message that isn't intended.
    - Stage B: switch to the enforcing `Content-Security-Policy` header. `'unsafe-inline'` is needed at first because of the inline theme script in `__root.tsx` and inline styles from the chart component. **ASK FIRST** before replacing it with nonces. This needs TanStack Start's nonce support and is a bigger task.
 5. Do not add `'unsafe-eval'`.
@@ -546,22 +546,31 @@ done
 4. Unconfirmed uploads: add a bucket lifecycle rule. Simplest approach: change `requestPhotoUpload` to write to `users/{id}/pending/...` and move on confirm. That is a larger change, so **ASK FIRST**. A cheaper alternative is a scheduled cleanup script that lists objects with no matching `photo.s3Key` row and older than 24 hours.
 5. Test: create a user with two photos (mock S3), delete the account, assert all objects and rows are gone and another user's data is untouched.
 
-**Done when:** the test above passes and, manually, the MinIO console shows an empty `users/{id}/` prefix after deletion.
+**Done when:** the test above passes and, manually, the Garage web UI at http://localhost:3903 shows an empty `users/{id}/` prefix after deletion.
 
 ---
 
 ## Task 12 — Production CORS and HTTPS enforcement (Medium)
 
-**Why:** `docker/minio-cors.xml` only allows `http://localhost:3000`, and allows every request header. Production needs the real origin, and nobody should be tempted to put `*` there.
+**Why:** `docker/garage-cors.json` only allows `http://localhost:3000`, and allows every request header. Production needs the real origin, and nobody should be tempted to put `*` there.
 
-**Files:** `docker/minio-cors.xml`, `docs/s3-cors.md`, `src/lib/auth.ts`
+**Files:** `docker/garage-cors.json`, `docs/s3-cors.md`, `src/lib/auth.ts`
 
 **Steps**
 
 1. Production CORS (document it in `docs/s3-cors.md`; do not edit the dev file for it): only the exact app origin, only `GET`, `PUT`, `HEAD`, only the `Content-Type` header:
-   ```xml
-   <AllowedOrigin>https://YOUR-APP-DOMAIN</AllowedOrigin>
-   <AllowedHeader>Content-Type</AllowedHeader>
+   ```json
+   {
+   	"CORSRules": [
+   		{
+   			"AllowedOrigins": ["https://YOUR-APP-DOMAIN"],
+   			"AllowedMethods": ["GET", "PUT", "HEAD"],
+   			"AllowedHeaders": ["Content-Type"],
+   			"ExposeHeaders": ["ETag"],
+   			"MaxAgeSeconds": 3000
+   		}
+   	]
+   }
    ```
 2. In `auth.ts`, add `trustedOrigins: [env.BETTER_AUTH_URL]`.
 3. HTTPS enforcement is already covered by `assertProductionEnv` in Task 1.
@@ -573,7 +582,7 @@ done
 
 ## Task 13 — Docker compose hardening (Low)
 
-**Why:** ports bind to every network interface, so on shared Wi-Fi someone could reach Postgres and the MinIO console with the default passwords. This compose file is for **development only**.
+**Why:** ports bind to every network interface, so on shared Wi-Fi someone could reach Postgres and the object-storage admin UI with the default passwords. This compose file is for **development only**.
 
 **Files:** `docker-compose.yml`, `README.md`
 
@@ -585,11 +594,11 @@ done
      - "127.0.0.1:5433:5432"
    ...
    ports:
-     - "127.0.0.1:9000:9000"
-     - "127.0.0.1:9001:9001"
+     - "127.0.0.1:3900:3900"
+     - "127.0.0.1:3903:3903"  # Garage admin UI
    ```
 2. Add a comment at the top: `# DEVELOPMENT ONLY — default credentials. Never use in production.`
-3. The two `pgsty/*` images are third-party MinIO builds. **ASK FIRST** to confirm they are intended, then pin them by digest (`image: repo@sha256:...`; get it with `docker buildx imagetools inspect <image>`).
+3. **Resolved by the MinIO → Garage migration.** The third-party `pgsty/*` MinIO images were replaced with the official `dxflrs/garage` image and the official `amazon/aws-cli` image, both pinned by digest. See `garage-migration-plan.md`.
 
 **Done when:** `docker compose config` shows the loopback bindings, and `npm run infra:up` and the e2e tests still work.
 

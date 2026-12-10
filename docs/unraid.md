@@ -1,7 +1,7 @@
 # Running on Unraid (Docker Compose)
 
 This is a self-hosted, single-user setup for a home LAN, optionally reachable
-over Tailscale. It runs three containers: PostgreSQL, MinIO (private photo
+over Tailscale. It runs three containers: PostgreSQL, Garage (private photo
 storage), and the app itself. Everything persists under
 `/mnt/user/appdata/weight-tracker`.
 
@@ -9,6 +9,9 @@ storage), and the app itself. Everything persists under
 > [deployment.md](deployment.md). `ALLOW_INSECURE_HTTP=true`,
 > `REQUIRE_EMAIL_VERIFICATION=false`, and `EMAIL_DEBUG_LOG=true` are for a
 > private network only.
+
+Upgrading an existing install that still uses MinIO? Follow
+[garage-migration.md](garage-migration.md) before changing the compose file.
 
 ## 1. Get the code onto Unraid
 
@@ -32,11 +35,15 @@ Edit `.env` and set:
   `http://192.168.1.50:3000`. Find the host IP with `ip -4 addr`.
 - `APP_PORT` — the host port to publish. If 3000 is already taken on the host,
   pick another (for example `3100`) and use the same port in `APP_URL`.
-- `S3_PUBLIC_URL` — the address the browser uses to reach MinIO, same host with
-  port `9000`: `http://192.168.1.50:9000`.
+- `S3_PUBLIC_URL` — the address the browser uses to reach Garage (S3 API), same
+  host with port `3900`: `http://192.168.1.50:3900`.
 - `BETTER_AUTH_SECRET` — `openssl rand -base64 32`
 - `POSTGRES_PASSWORD` — `openssl rand -hex 24` (hex avoids URL-encoding issues)
-- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — `openssl rand -hex 24` each
+- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — Garage credentials. The access key must
+  look like `GK` + 24 hex characters: `echo "GK$(openssl rand -hex 12)"`. The
+  secret is 64 hex characters: `openssl rand -hex 32`.
+- `GARAGE_RPC_SECRET` — `openssl rand -hex 32`
+- `GARAGE_ADMIN_TOKEN` — `openssl rand -base64 32`
 
 Leave `APP_BUILD_CONTEXT` commented out when running from the repository root.
 
@@ -88,7 +95,7 @@ sidecar:
 
    ```env
    APP_URL=http://100.101.102.103:3000
-   S3_PUBLIC_URL=http://100.101.102.103:9000
+   S3_PUBLIC_URL=http://100.101.102.103:3900
    ```
 
 3. Rebuild and restart so the new S3 URL lands in the CSP:
@@ -114,8 +121,10 @@ git pull
 docker compose -f docker-compose.unraid.yml up -d --build
 ```
 
-Migrations run automatically in the entrypoint. Postgres and MinIO data are in
-`/mnt/user/appdata/weight-tracker/{postgres,minio}` — back those up.
+Migrations run automatically in the entrypoint. Postgres and Garage data are in
+`/mnt/user/appdata/weight-tracker/{postgres,garage}` — back those up. Garage has
+no versioning, so deleted photos are gone; include the metadata and data
+directories in your backups.
 
 ## Troubleshooting
 
@@ -123,13 +132,21 @@ Migrations run automatically in the entrypoint. Postgres and MinIO data are in
   `true` in the app container's environment.
 - **`set ... in .env` error from compose** — a required value in `.env` is
   empty; check `BETTER_AUTH_SECRET`, `POSTGRES_PASSWORD`, `S3_ACCESS_KEY`,
-  `S3_SECRET_KEY`, `APP_URL`, `S3_PUBLIC_URL`.
+  `S3_SECRET_KEY`, `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`, `APP_URL`,
+  `S3_PUBLIC_URL`.
 - **Sign-in fails / origin errors** — you are browsing a different host/port
   than `APP_URL`. Use the exact configured URL.
 - **Photos fail to upload or show** — `S3_PUBLIC_URL` must be reachable from the
   browser and match the value used at build time (rebuild after changing it).
-  The bucket CORS rule is refreshed by `minio-init` on every stack start using
+  The bucket CORS rule is refreshed by `garage-init` on every stack start using
   `APP_URL` as the allowed origin.
+- **Garage refuses the access key** — Garage keys look like `GK` + 24 hex
+  characters. Regenerate with `echo "GK$(openssl rand -hex 12)"` and
+  `openssl rand -hex 32`. To move existing photos from MinIO, follow
+  [garage-migration.md](garage-migration.md).
+- **Garage web UI** — published on `127.0.0.1:3903` only. Open it from the
+  Unraid host (for example over SSH port forwarding) and log in with
+  `GARAGE_ADMIN_TOKEN`.
 - **Forgot password** — reset links are printed in the app log
   (`docker logs weight-tracker-app`) because `EMAIL_DEBUG_LOG=true`.
 - **`docker compose` says `services.app.build.context` missing** — set

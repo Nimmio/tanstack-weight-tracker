@@ -14,7 +14,7 @@ const loadedEnv = loadEnv(
 	"",
 );
 const s3Origin = new URL(
-	process.env.S3_ENDPOINT ?? loadedEnv.S3_ENDPOINT ?? "http://localhost:9000",
+	process.env.S3_ENDPOINT ?? loadedEnv.S3_ENDPOINT ?? "http://localhost:3900",
 ).origin;
 const connectSources = isProduction
 	? `'self' ${s3Origin}`

@@ -10,7 +10,7 @@ trend chart, and keep progress photos next to your entries.
 - React 19, Tailwind CSS 4, shadcn/ui, Recharts
 - Prisma 7 with PostgreSQL
 - Better Auth (email + password)
-- S3 / MinIO with presigned uploads and downloads
+- S3-compatible storage (Garage) with presigned uploads and downloads
 - Vitest + React Testing Library, Playwright
 - Paraglide i18n (English and German)
 - Biome
@@ -33,9 +33,12 @@ npm run dev
 ```
 
 The app runs at http://localhost:3000. `infra:up` starts PostgreSQL on port
-`5433`, MinIO (S3-compatible storage) on ports `9000`/`9001`, creates the private
-`weight-tracker-photos` bucket, applies its CORS rules, and creates the test
-database. Stop everything with `npm run infra:down`.
+`5433`, Garage (S3-compatible storage) on port `3900` (admin API and web UI on
+`3903`), creates the private `weight-tracker-photos` bucket, applies its CORS
+rules, and creates the test database. Stop everything with `npm run infra:down`.
+
+The Garage web UI is at http://localhost:3903. Log in with the
+`GARAGE_ADMIN_TOKEN` from `docker-compose.yml` (`dev-admin-token` by default).
 
 The Compose file is for development only. It uses default credentials and binds
 every port to `127.0.0.1`, so the services are not reachable from other machines.
@@ -48,11 +51,11 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `TEST_DATABASE_URL` | Separate database used by integration tests. |
 | `BETTER_AUTH_URL` | Public app URL, for example `http://localhost:3000`. |
 | `BETTER_AUTH_SECRET` | Session signing secret. |
-| `S3_ENDPOINT` | S3 endpoint (`http://localhost:9000` for MinIO). |
-| `S3_REGION` | Bucket region. |
+| `S3_ENDPOINT` | S3 endpoint (`http://localhost:3900` for Garage). |
+| `S3_REGION` | Bucket region (`garage` for the bundled Garage config). |
 | `S3_BUCKET` | Private photo bucket. |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Upload credentials. |
-| `S3_FORCE_PATH_STYLE` | `true` for MinIO, `false` for AWS S3. |
+| `S3_FORCE_PATH_STYLE` | `true` for Garage and MinIO, `false` for AWS S3. |
 
 Validation lives in `src/env.ts`, so missing or malformed values fail fast.
 
@@ -156,5 +159,7 @@ For a home NAS such as Unraid (LAN / Tailscale, Docker Compose), see
 - Use a private S3 bucket, `S3_FORCE_PATH_STYLE=false`, and the CORS origin of
   the deployed app.
 - Run `npm run db:migrate` (or `prisma migrate deploy`) before starting the app.
-- MinIO is only for local development. The S3 code uses the standard AWS SDK,
-  so the same code works with real S3.
+- Garage is used for local development and the self-hosted stack. Any
+  S3-compatible service works; the S3 code uses the standard AWS SDK.
+- Migrating an existing MinIO install: see
+  [docs/garage-migration.md](docs/garage-migration.md).

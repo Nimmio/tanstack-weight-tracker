@@ -26,6 +26,22 @@ Date: 2026-12-01
   settings, weights, goals, and photos, including a forged S3 key. Playwright
   repeats the isolation check with two browser contexts.
 
+## Addendum: MinIO to Garage (2026-12-10)
+
+The checks above were written when the app used MinIO. The stack now uses
+Garage, which has no anonymous-access switch: buckets are private unless website
+mode is explicitly enabled. The equivalent check is that an unsigned request to
+an object is refused:
+
+```bash
+curl -i http://localhost:3900/weight-tracker-photos/some-key
+# HTTP/1.1 403 Forbidden
+```
+
+`garage-init` still applies bucket CORS, as `minio-init` did. The ownership and
+key-scoping checks in the app are unchanged; `src/lib/s3.ts` uses the same
+presigned URL flow.
+
 ## npm audit
 
 `npm audit` reports high-severity advisories in Prisma CLI's `effect`

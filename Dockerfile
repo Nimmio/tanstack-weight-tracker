@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
 # Production image for the Weight Tracker. Build it from the repository root:
-#   docker build --build-arg S3_ENDPOINT=http://192.168.1.10:9000 -t weight-tracker .
+#   docker build --build-arg S3_ENDPOINT=http://192.168.1.10:3900 -t weight-tracker .
 #
 # S3_ENDPOINT is a build argument because it is baked into the Content-Security
-# Policy. It must be the URL a browser uses to reach MinIO/S3.
+# Policy. It must be the URL a browser uses to reach Garage/S3.
 
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app
@@ -17,7 +17,7 @@ COPY . .
 # Prisma's config file requires DATABASE_URL even for `prisma generate`, which
 # does not connect to a database. This dummy value is build-time only.
 ARG DATABASE_URL=postgresql://build:build@localhost:5432/build
-ARG S3_ENDPOINT=http://localhost:9000
+ARG S3_ENDPOINT=http://localhost:3900
 ENV DATABASE_URL=$DATABASE_URL \
     S3_ENDPOINT=$S3_ENDPOINT
 RUN npx prisma generate && npm run build

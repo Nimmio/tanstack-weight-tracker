@@ -43,6 +43,9 @@ work or a decision outside this repository.
   is required.
 - [ ] Prefer a bucket origin on a different domain from the app so uploaded
   files can never run with the app's cookies.
+- [ ] For a self-hosted Garage install, use `S3_FORCE_PATH_STYLE=true` and
+  `S3_REGION=garage` instead. See [s3-cors.md](s3-cors.md) and, when moving
+  existing photos, [garage-migration.md](garage-migration.md).
 
 ## nginx / TLS
 

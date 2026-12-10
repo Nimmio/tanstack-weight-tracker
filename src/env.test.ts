@@ -80,7 +80,7 @@ describe("assertProductionEnv", () => {
 				{
 					...validEnv,
 					BETTER_AUTH_URL: "https://weight-tracker.example.com",
-					S3_ENDPOINT: "http://localhost:9000",
+					S3_ENDPOINT: "http://localhost:3900",
 					S3_ACCESS_KEY: "production-access-key",
 					S3_SECRET_KEY: "production-secret-key",
 					DATABASE_URL:
