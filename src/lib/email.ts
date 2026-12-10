@@ -8,9 +8,9 @@ type EmailMessage = {
 
 /**
  * Sends an email. There is no provider configured yet, so development and test
- * runs print the message (including links) to the server console. Production
- * refuses to pretend an email was sent and logs that a provider is missing,
- * unless EMAIL_DEBUG_LOG is enabled for a private self-hosted install.
+ * runs print a delivery hint to the server console. Token links are bearer
+ * credentials and are never written to the log; use `npm run user:reset-link`
+ * on the host to generate a password-reset link.
  *
  * @param message - The recipient, subject, and plain-text body.
  */
@@ -23,6 +23,6 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
 	}
 
 	console.info(
-		`[email] To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`,
+		`[email] To: ${message.to} — ${message.subject} (body redacted; no token URLs are logged)`,
 	);
 }

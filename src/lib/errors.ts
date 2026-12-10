@@ -2,7 +2,12 @@
 export class AppError extends Error {
 	constructor(
 		message: string,
-		readonly code: "NOT_FOUND" | "CONFLICT" | "UNAUTHORIZED" | "INVALID",
+		readonly code:
+			| "NOT_FOUND"
+			| "CONFLICT"
+			| "UNAUTHORIZED"
+			| "INVALID"
+			| "TOO_MANY_REQUESTS",
 	) {
 		super(message);
 		this.name = "AppError";

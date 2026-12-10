@@ -7,11 +7,13 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#/components/ui/card";
+import { env } from "#/env";
 import { LoginForm } from "#/features/auth/components/LoginForm";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/login")({
 	head: () => ({ meta: [{ title: "Sign in · Weight Tracker" }] }),
+	loader: () => ({ allowSignup: env.ALLOW_SIGNUP }),
 	component: LoginPage,
 });
 
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/login")({
  * @returns The login page.
  */
 function LoginPage() {
+	const { allowSignup } = Route.useLoaderData();
+
 	return (
 		<main
 			id="main"
@@ -41,7 +45,7 @@ function LoginPage() {
 					<CardDescription>{m.signin_description()}</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<LoginForm />
+					<LoginForm allowSignup={allowSignup} />
 				</CardContent>
 			</Card>
 			<div className="mt-4">

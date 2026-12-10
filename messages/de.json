@@ -152,6 +152,7 @@
   "signup_description": "Gewicht, Fotos und Ziele an einem privaten Ort.",
   "no_account": "Noch kein Konto?",
   "create_one": "Jetzt erstellen",
+  "signup_disabled_description": "Die Registrierung ist auf diesem Server deaktiviert. Bitte den Administrator um ein Konto.",
   "have_account": "Schon ein Konto?",
   "create_account": "Konto erstellen",
   "creating_account": "Konto wird erstellt...",

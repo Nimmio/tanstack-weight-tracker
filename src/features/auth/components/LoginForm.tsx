@@ -14,13 +14,19 @@ import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { loginSchema } from "../schemas";
 
+type LoginFormProps = {
+	/** Show the create-account link when registration is enabled. */
+	allowSignup?: boolean;
+};
+
 /**
  * Email/password sign-in form. Clears cached user data before navigating to the
  * dashboard so a previous user's data can never be shown.
  *
+ * @param props.allowSignup - Whether the sign-up route is enabled.
  * @returns The login form.
  */
-export function LoginForm() {
+export function LoginForm({ allowSignup = true }: LoginFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [ready, setReady] = useState(false);
 	const router = useRouter();
@@ -177,12 +183,14 @@ export function LoginForm() {
 				</Link>
 			</p>
 
-			<p className="text-center text-sm text-muted-foreground">
-				{m.no_account()}{" "}
-				<Link to="/signup" className="font-medium underline">
-					{m.create_one()}
-				</Link>
-			</p>
+			{allowSignup ? (
+				<p className="text-center text-sm text-muted-foreground">
+					{m.no_account()}{" "}
+					<Link to="/signup" className="font-medium underline">
+						{m.create_one()}
+					</Link>
+				</p>
+			) : null}
 		</form>
 	);
 }

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { assertProductionEnv, createAppEnv } from "#/env";
+import { assertProductionEnv, createAppEnv, isPrivateHostname } from "#/env";
 
 const validEnv = {
 	DATABASE_URL: "postgresql://postgres:postgres@localhost:5433/weight_tracker",
 	BETTER_AUTH_URL: "http://localhost:3000",
-	BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-chars",
+	BETTER_AUTH_SECRET: "lK3vQ9mT7pR2xN8sW4yB6cD1fH5jA0zE",
 	S3_ENDPOINT: "http://localhost:3900",
 	S3_REGION: "garage",
 	S3_BUCKET: "weight-tracker-photos",
 	S3_ACCESS_KEY: "test-access-key",
-	S3_SECRET_KEY: "test-secret-key",
+	S3_SECRET_KEY: "test-secret-key-that-is-long-enough",
 	S3_FORCE_PATH_STYLE: "true",
 };
 
@@ -44,6 +44,44 @@ describe("env", () => {
 			createAppEnv({ ...validEnv, BETTER_AUTH_SECRET: "x".repeat(31) }, true),
 		).toThrow("Invalid environment variables");
 	});
+
+	it("parses a trusted origin list", () => {
+		const env = createAppEnv(
+			{
+				...validEnv,
+				TRUSTED_ORIGINS: "https://a.example.com,https://b.example.com",
+			},
+			true,
+		);
+
+		expect(env.TRUSTED_ORIGINS).toBe(
+			"https://a.example.com,https://b.example.com",
+		);
+	});
+
+	it("rejects wildcard trusted origins", () => {
+		expect(() =>
+			createAppEnv({ ...validEnv, TRUSTED_ORIGINS: "*" }, true),
+		).toThrow("Invalid environment variables");
+	});
+});
+
+describe("isPrivateHostname", () => {
+	it("accepts loopback, LAN, and CGNAT addresses", () => {
+		expect(isPrivateHostname("localhost")).toBe(true);
+		expect(isPrivateHostname("127.0.0.1")).toBe(true);
+		expect(isPrivateHostname("192.168.1.50")).toBe(true);
+		expect(isPrivateHostname("172.20.0.2")).toBe(true);
+		expect(isPrivateHostname("100.101.102.103")).toBe(true);
+		expect(isPrivateHostname("fd7a:115c:a1e0::1")).toBe(true);
+	});
+
+	it("rejects public addresses", () => {
+		expect(isPrivateHostname("weight-tracker.example.com")).toBe(false);
+		expect(isPrivateHostname("8.8.8.8")).toBe(false);
+		expect(isPrivateHostname("172.32.0.1")).toBe(false);
+		expect(isPrivateHostname("100.128.0.1")).toBe(false);
+	});
 });
 
 describe("assertProductionEnv", () => {
@@ -74,18 +112,20 @@ describe("assertProductionEnv", () => {
 		).toThrow("default S3 credentials");
 	});
 
+	const productionValues = {
+		...validEnv,
+		BETTER_AUTH_URL: "https://weight-tracker.example.com",
+		S3_ENDPOINT: "https://s3.example.com",
+		S3_ACCESS_KEY: "production-access-key",
+		S3_SECRET_KEY: "production-secret-key-that-is-long-enough",
+		DATABASE_URL:
+			"postgresql://weight_app:strong-password@db.example.com/weight_tracker",
+	};
+
 	it("rejects non-https URLs in production", () => {
 		expect(() =>
 			assertProductionEnv(
-				{
-					...validEnv,
-					BETTER_AUTH_URL: "https://weight-tracker.example.com",
-					S3_ENDPOINT: "http://localhost:3900",
-					S3_ACCESS_KEY: "production-access-key",
-					S3_SECRET_KEY: "production-secret-key",
-					DATABASE_URL:
-						"postgresql://weight_app:strong-password@db.example.com/weight_tracker",
-				},
+				{ ...productionValues, S3_ENDPOINT: "http://localhost:3900" },
 				"production",
 			),
 		).toThrow("must use https");
@@ -95,15 +135,56 @@ describe("assertProductionEnv", () => {
 		expect(() =>
 			assertProductionEnv(
 				{
-					...validEnv,
-					BETTER_AUTH_URL: "https://weight-tracker.example.com",
-					S3_ENDPOINT: "https://s3.example.com",
-					S3_ACCESS_KEY: "production-access-key",
-					S3_SECRET_KEY: "production-secret-key",
+					...productionValues,
+					DATABASE_URL:
+						"postgresql://postgres:postgres@db.example.com/weight_tracker",
 				},
 				"production",
 			),
-		).toThrow("default database credentials");
+		).toThrow("default or empty database credentials");
+	});
+
+	it("rejects an empty database password in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...productionValues,
+					DATABASE_URL:
+						"postgresql://weight_app:@db.example.com/weight_tracker",
+				},
+				"production",
+			),
+		).toThrow("default or empty database credentials");
+	});
+
+	it("rejects a low-entropy auth secret in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{ ...productionValues, BETTER_AUTH_SECRET: "a".repeat(40) },
+				"production",
+			),
+		).toThrow("BETTER_AUTH_SECRET looks weak");
+	});
+
+	it("rejects a known placeholder auth secret in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...productionValues,
+					BETTER_AUTH_SECRET: "ci-test-secret-ci-test-secret-ci-test-secret",
+				},
+				"production",
+			),
+		).toThrow("BETTER_AUTH_SECRET looks weak");
+	});
+
+	it("rejects a short S3 secret in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{ ...productionValues, S3_SECRET_KEY: "short-secret" },
+				"production",
+			),
+		).toThrow("at least 24 characters");
 	});
 
 	it("allows development defaults", () => {

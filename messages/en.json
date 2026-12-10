@@ -152,6 +152,7 @@
   "signup_description": "Track weight, photos, and goals in one private place.",
   "no_account": "No account yet?",
   "create_one": "Create one",
+  "signup_disabled_description": "Registration is disabled on this server. Ask the administrator for an account.",
   "have_account": "Already have an account?",
   "create_account": "Create account",
   "creating_account": "Creating account...",

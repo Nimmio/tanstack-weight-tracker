@@ -7,11 +7,13 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#/components/ui/card";
+import { env } from "#/env";
 import { SignupForm } from "#/features/auth/components/SignupForm";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/signup")({
 	head: () => ({ meta: [{ title: "Create account · Weight Tracker" }] }),
+	loader: () => ({ allowSignup: env.ALLOW_SIGNUP }),
 	component: SignupPage,
 });
 
@@ -21,6 +23,23 @@ export const Route = createFileRoute("/signup")({
  * @returns The signup page.
  */
 function SignupPage() {
+	const { allowSignup } = Route.useLoaderData();
+	if (!allowSignup) {
+		return (
+			<main
+				id="main"
+				className="page-wrap flex min-h-[70vh] items-center justify-center px-4 py-12"
+			>
+				<Card className="w-full max-w-md">
+					<CardHeader>
+						<CardTitle>{m.signup_title()}</CardTitle>
+						<CardDescription>{m.signup_disabled_description()}</CardDescription>
+					</CardHeader>
+				</Card>
+			</main>
+		);
+	}
+
 	return (
 		<main
 			id="main"

@@ -6,8 +6,11 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { prisma } from "../db";
 import { env } from "../env";
 import { sendEmail } from "./email";
+import { consumeRateLimit } from "./rate-limit";
 
 const isProduction = process.env.NODE_ENV === "production";
+const SIGN_IN_WINDOW_SECONDS = 60;
+const SIGN_IN_MAX_ATTEMPTS = isProduction ? 5 : 1000;
 
 const PASSWORD_CHECK_PATHS = new Set([
 	"/sign-up/email",
@@ -16,10 +19,48 @@ const PASSWORD_CHECK_PATHS = new Set([
 ]);
 
 /**
- * Rejects known-breached passwords without making sign-up unavailable when
- * HaveIBeenPwned is unreachable. Only a 5-character hash prefix is sent.
+ * Reads the optional comma separated trusted-origin list.
+ *
+ * @param value - Raw `TRUSTED_ORIGINS` value.
+ * @returns The configured origins, without duplicates.
  */
-const checkCompromisedPassword = createAuthMiddleware(async (ctx) => {
+function parseTrustedOrigins(value: string | undefined): string[] {
+	if (!value) return [];
+	const origins = value
+		.split(",")
+		.map((origin) => origin.trim())
+		.filter(Boolean);
+	return [...new Set(origins)];
+}
+
+/**
+ * Per-account sign-in throttle and the HaveIBeenPwned password check.
+ *
+ * The password check fails open so sign-up still works on an offline LAN. Only
+ * a 5-character hash prefix is sent to the external service.
+ */
+const guardAuthRequests = createAuthMiddleware(async (ctx) => {
+	const signInBody = ctx.body as { email?: unknown } | undefined;
+	const email = signInBody?.email;
+	if (
+		ctx.path === "/sign-in/email" &&
+		typeof email === "string" &&
+		email.trim().length > 0
+	) {
+		const allowed = await consumeRateLimit(
+			`sign-in-email:${email.trim().toLowerCase()}`,
+			SIGN_IN_WINDOW_SECONDS,
+			SIGN_IN_MAX_ATTEMPTS,
+		);
+		if (!allowed) {
+			throw new APIError("TOO_MANY_REQUESTS", {
+				message: "Too many sign-in attempts for this account. Try again later.",
+				code: "TOO_MANY_REQUESTS",
+			});
+		}
+	}
+
+	if (env.DISABLE_PWNED_CHECK) return;
 	if (!ctx.path || !PASSWORD_CHECK_PATHS.has(ctx.path)) return;
 
 	const body = ctx.body as { password?: unknown } | undefined;
@@ -58,9 +99,13 @@ export const auth = betterAuth({
 	database: prismaAdapter(prisma, { provider: "postgresql" }),
 	baseURL: env.BETTER_AUTH_URL,
 	secret: env.BETTER_AUTH_SECRET,
-	trustedOrigins: [env.BETTER_AUTH_URL],
+	trustedOrigins: [
+		env.BETTER_AUTH_URL,
+		...parseTrustedOrigins(env.TRUSTED_ORIGINS),
+	],
 	emailAndPassword: {
 		enabled: true,
+		disableSignUp: !env.ALLOW_SIGNUP,
 		minPasswordLength: 12,
 		maxPasswordLength: 128,
 		requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
@@ -99,14 +144,17 @@ export const auth = betterAuth({
 		},
 	},
 	hooks: {
-		before: checkCompromisedPassword,
+		before: guardAuthRequests,
 	},
 	advanced: {
 		ipAddress: {
-			// The reverse proxy must overwrite this header with the real client
-			// IP. A multi-value header is rejected by Better Auth unless
-			// trusted proxies are configured.
-			ipAddressHeaders: ["x-forwarded-for"],
+			// Trust a forwarded header only when the operator names the proxy
+			// header explicitly. With no proxy the header list is empty, so
+			// Better Auth falls back to one coarse shared bucket per path and a
+			// client cannot mint a fresh bucket with a random header value.
+			ipAddressHeaders: env.TRUSTED_PROXY_HEADER
+				? [env.TRUSTED_PROXY_HEADER]
+				: [],
 		},
 	},
 	plugins: [tanstackStartCookies()],
