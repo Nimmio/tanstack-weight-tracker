@@ -98,6 +98,14 @@ export function PhotoGallery() {
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
+			// Let form controls and editable fields handle their own arrow keys.
+			const target = event.target;
+			const editingField =
+				target instanceof HTMLElement &&
+				Boolean(target.closest("input, textarea, select, [contenteditable]"));
+			if (editingDate || editingField) {
+				return;
+			}
 			if (event.key === "ArrowLeft") {
 				event.preventDefault();
 				step(-1);
@@ -109,7 +117,7 @@ export function PhotoGallery() {
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [selectedIndex, step]);
+	}, [selectedIndex, step, editingDate]);
 
 	if (isLoading) {
 		return (
