@@ -91,11 +91,16 @@ export async function signUp(
 		await page.getByRole("radio", { name: "Pounds" }).click();
 	}
 	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Check your email" }),
-	).toBeVisible();
+	await page.waitForFunction(
+		() =>
+			window.location.pathname === "/" ||
+			document.body.innerText.includes("Check your email"),
+	);
 
 	await markEmailVerified(email);
+	if (new URL(page.url()).pathname === "/") {
+		return email;
+	}
 
 	await page.goto("/login");
 	await page.waitForFunction(

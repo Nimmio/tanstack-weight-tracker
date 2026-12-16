@@ -5,6 +5,9 @@ import { SignupForm } from "./SignupForm";
 
 const mocks = vi.hoisted(() => ({
 	signUp: vi.fn(),
+	updateSettings: vi.fn(),
+	navigate: vi.fn(),
+	invalidate: vi.fn(),
 }));
 
 vi.mock("#/lib/auth-client", () => ({
@@ -13,22 +16,31 @@ vi.mock("#/lib/auth-client", () => ({
 	},
 }));
 
+vi.mock("#/features/settings/server/settings", () => ({
+	updateSettings: mocks.updateSettings,
+}));
+
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
 		<a href={to}>{children}</a>
 	),
+	useRouter: () => ({
+		navigate: mocks.navigate,
+		invalidate: mocks.invalidate,
+	}),
 }));
 
 /**
  * Renders the signup form with a fresh query client.
  *
+ * @param emailVerificationRequired - Whether verification is required.
  * @returns The render result.
  */
-function renderSignupForm() {
+function renderSignupForm(emailVerificationRequired = true) {
 	const queryClient = new QueryClient();
 	return render(
 		<QueryClientProvider client={queryClient}>
-			<SignupForm />
+			<SignupForm emailVerificationRequired={emailVerificationRequired} />
 		</QueryClientProvider>,
 	);
 }
@@ -36,7 +48,12 @@ function renderSignupForm() {
 describe("SignupForm", () => {
 	beforeEach(() => {
 		window.localStorage.clear();
+		mocks.signUp.mockReset();
 		mocks.signUp.mockResolvedValue({ error: null });
+		mocks.updateSettings.mockReset();
+		mocks.updateSettings.mockResolvedValue({});
+		mocks.navigate.mockReset();
+		mocks.invalidate.mockReset();
 	});
 
 	it("validates required fields on submit", async () => {
@@ -138,5 +155,36 @@ describe("SignupForm", () => {
 		expect(window.localStorage.getItem("weight-tracker.pending-unit")).toBe(
 			"LB",
 		);
+	});
+
+	it("signs in immediately when email verification is not required", async () => {
+		renderSignupForm(false);
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Ada" },
+		});
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "secret1" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "secret1" },
+		});
+		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
+		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+		await waitFor(() => {
+			expect(mocks.updateSettings).toHaveBeenCalledWith({
+				data: { weightUnit: "LB" },
+			});
+		});
+		await waitFor(() => {
+			expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
+		});
+		expect(
+			screen.queryByRole("heading", { name: "Check your email" }),
+		).not.toBeInTheDocument();
 	});
 });

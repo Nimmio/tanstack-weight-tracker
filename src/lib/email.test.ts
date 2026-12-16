@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	sendMail: vi.fn(),
 	env: {
 		EMAIL_DEBUG_LOG: false,
+		EMAIL_ENABLED: true as boolean,
 		SMTP_URL: undefined as string | undefined,
 		EMAIL_FROM: undefined as string | undefined,
 	},
@@ -28,6 +29,7 @@ describe("email delivery", () => {
 		mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
 		mocks.sendMail.mockResolvedValue({ messageId: "test-id" });
 		mocks.env.EMAIL_DEBUG_LOG = false;
+		mocks.env.EMAIL_ENABLED = true;
 		mocks.env.SMTP_URL = undefined;
 		mocks.env.EMAIL_FROM = undefined;
 	});
@@ -41,11 +43,19 @@ describe("email delivery", () => {
 		expect(isEmailConfigured()).toBe(false);
 	});
 
-	it("reports that a provider is configured when SMTP settings exist", () => {
+	it("reports that a provider is configured when enabled and SMTP settings exist", () => {
 		mocks.env.SMTP_URL = "smtp://localhost:1025";
 		mocks.env.EMAIL_FROM = "noreply@example.com";
 
 		expect(isEmailConfigured()).toBe(true);
+	});
+
+	it("stays disabled when EMAIL_ENABLED is false even with SMTP settings", () => {
+		mocks.env.EMAIL_ENABLED = false;
+		mocks.env.SMTP_URL = "smtp://localhost:1025";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+
+		expect(isEmailConfigured()).toBe(false);
 	});
 
 	it("sends through the configured SMTP transport", async () => {

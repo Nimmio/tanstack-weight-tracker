@@ -10,5 +10,7 @@ export const getAuthConfig = createServerFn({ method: "GET" }).handler(
 	async () => ({
 		allowSignup: env.ALLOW_SIGNUP,
 		emailConfigured: isEmailConfigured(),
+		emailVerificationRequired:
+			env.EMAIL_ENABLED && env.REQUIRE_EMAIL_VERIFICATION,
 	}),
 );

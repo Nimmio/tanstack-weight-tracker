@@ -65,6 +65,10 @@ describe("env", () => {
 		).toThrow("Invalid environment variables");
 	});
 
+	it("defaults email delivery to disabled", () => {
+		expect(createAppEnv(validEnv, true).EMAIL_ENABLED).toBe(false);
+	});
+
 	it("accepts SMTP settings when EMAIL_FROM is present", () => {
 		const env = createAppEnv(
 			{
@@ -77,6 +81,35 @@ describe("env", () => {
 
 		expect(env.SMTP_URL).toBe("smtps://user:pass@smtp.example.com:465");
 		expect(env.EMAIL_FROM).toBe("Weight Tracker <noreply@example.com>");
+	});
+
+	it("accepts enabled email with SMTP settings", () => {
+		const env = createAppEnv(
+			{
+				...validEnv,
+				EMAIL_ENABLED: "true",
+				SMTP_URL: "smtp://localhost:1025",
+				EMAIL_FROM: "noreply@example.com",
+			},
+			true,
+		);
+		expect(env.EMAIL_ENABLED).toBe(true);
+	});
+
+	it("requires SMTP_URL and EMAIL_FROM when EMAIL_ENABLED is true", () => {
+		expect(() =>
+			createAppEnv({ ...validEnv, EMAIL_ENABLED: "true" }, true),
+		).toThrow("Invalid environment variables");
+		expect(() =>
+			createAppEnv(
+				{
+					...validEnv,
+					EMAIL_ENABLED: "true",
+					SMTP_URL: "smtp://localhost:1025",
+				},
+				true,
+			),
+		).toThrow("Invalid environment variables");
 	});
 
 	it("requires EMAIL_FROM when SMTP_URL is set", () => {

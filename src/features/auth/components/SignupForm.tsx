@@ -1,6 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -9,24 +9,35 @@ import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { updateSettings } from "#/features/settings/server/settings";
 import { authClient } from "#/lib/auth-client";
 import { setPendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { signupFormSchema, signupSchema } from "../schemas";
 
+type SignupFormProps = {
+	/** Whether the server requires clicking an email verification link. */
+	emailVerificationRequired?: boolean;
+};
+
 /**
  * Email/password sign-up form. New accounts get default settings lazily on the
- * first settings read.
+ * first settings read. When email verification is not required, the new account
+ * is signed in immediately and taken to the dashboard.
  *
+ * @param props.emailVerificationRequired - Whether email verification is needed.
  * @returns The signup form.
  */
-export function SignupForm() {
+export function SignupForm({
+	emailVerificationRequired = true,
+}: SignupFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [weightUnit, setWeightUnit] = useState<WeightUnit>("KG");
 	const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 	const [ready, setReady] = useState(false);
 	const queryClient = useQueryClient();
+	const router = useRouter();
 
 	useEffect(() => {
 		setReady(true);
@@ -52,6 +63,18 @@ export function SignupForm() {
 
 			if (error) {
 				setServerError(error.message ?? m.unable_create_account());
+				return;
+			}
+
+			if (!emailVerificationRequired) {
+				try {
+					await updateSettings({ data: { weightUnit } });
+				} catch {
+					// Keep the default unit if saving the preference fails.
+				}
+				queryClient.clear();
+				await router.invalidate();
+				await router.navigate({ to: "/" });
 				return;
 			}
 

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 		DISABLE_PWNED_CHECK: true,
 		TRUSTED_PROXY_HEADER: undefined as string | undefined,
 		TRUSTED_ORIGINS: undefined as string | undefined,
+		EMAIL_ENABLED: true,
 		EMAIL_DEBUG_LOG: false,
 		SMTP_URL: "smtp://localhost:1030" as string | undefined,
 		EMAIL_FROM: "Weight Tracker <noreply@example.com>" as string | undefined,

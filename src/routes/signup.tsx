@@ -23,7 +23,7 @@ export const Route = createFileRoute("/signup")({
  * @returns The signup page.
  */
 function SignupPage() {
-	const { allowSignup } = Route.useLoaderData();
+	const { allowSignup, emailVerificationRequired } = Route.useLoaderData();
 	if (!allowSignup) {
 		return (
 			<main
@@ -60,7 +60,7 @@ function SignupPage() {
 					<CardDescription>{m.signup_description()}</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<SignupForm />
+					<SignupForm emailVerificationRequired={emailVerificationRequired} />
 				</CardContent>
 			</Card>
 			<div className="mt-4">
