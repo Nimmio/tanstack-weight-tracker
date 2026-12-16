@@ -11,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
 import { MobileTabBar } from "#/components/MobileTabBar";
 import { Toaster } from "#/components/ui/sonner";
+import { useServiceWorker } from "#/hooks/use-service-worker";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 import { ErrorFallback, NotFound } from "../components/ErrorFallback";
@@ -65,6 +66,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				rel: "apple-touch-icon",
 				href: "/apple-touch-icon.png",
 			},
+			{
+				rel: "manifest",
+				href: "/manifest.webmanifest",
+			},
 		],
 	}),
 	shellComponent: RootDocument,
@@ -78,6 +83,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 	useEffect(() => {
 		document.documentElement.dataset.hydrated = "true";
 	}, []);
+	useServiceWorker();
 
 	return (
 		<html lang={getLocale()} suppressHydrationWarning>
