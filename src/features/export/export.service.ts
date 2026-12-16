@@ -1,5 +1,9 @@
 import { prisma } from "#/db";
 import { type GoalDto, getGoalForUser } from "#/features/goal/server/goal.repo";
+import {
+	listMeasurementsForUser,
+	type MeasurementDto,
+} from "#/features/measurements/server/measurements.repo";
 import { listPhotos } from "#/features/photos/server/photos.repo";
 import { findReminderSetting } from "#/features/reminders/server/reminders.repo";
 import { findSettings } from "#/features/settings/server/settings.repo";
@@ -47,6 +51,7 @@ export type ExportJson = {
 	} | null;
 	goal: GoalDto | null;
 	weights: WeightEntryDto[];
+	measurements: MeasurementDto[];
 	photos: Array<{
 		id: string;
 		takenOn: string;
@@ -121,23 +126,25 @@ function photoFilePath(photo: {
  * @throws AppError when the user no longer exists.
  */
 export async function collectExportData(userId: string): Promise<ExportData> {
-	const [user, settings, weights, goal, photos, reminder] = await Promise.all([
-		prisma.user.findUnique({
-			where: { id: userId },
-			select: {
-				id: true,
-				name: true,
-				email: true,
-				emailVerified: true,
-				createdAt: true,
-			},
-		}),
-		findSettings(userId),
-		listWeightEntries(userId),
-		getGoalForUser(userId),
-		listPhotos(userId),
-		findReminderSetting(userId),
-	]);
+	const [user, settings, weights, goal, measurements, photos, reminder] =
+		await Promise.all([
+			prisma.user.findUnique({
+				where: { id: userId },
+				select: {
+					id: true,
+					name: true,
+					email: true,
+					emailVerified: true,
+					createdAt: true,
+				},
+			}),
+			findSettings(userId),
+			listWeightEntries(userId),
+			getGoalForUser(userId),
+			listMeasurementsForUser(userId),
+			listPhotos(userId),
+			findReminderSetting(userId),
+		]);
 	if (!user) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
@@ -177,6 +184,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 			: null,
 		goal,
 		weights: sortedWeights,
+		measurements,
 		photos: photoFiles.map(({ s3Key: _s3Key, ...metadata }) => metadata),
 		reminders: reminder
 			? {

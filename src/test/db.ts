@@ -13,6 +13,7 @@ export async function resetDatabase() {
 		prisma.photo.deleteMany(),
 		prisma.goal.deleteMany(),
 		prisma.weightEntry.deleteMany(),
+		prisma.measurement.deleteMany(),
 		prisma.reminderSetting.deleteMany(),
 		prisma.userSettings.deleteMany(),
 		prisma.session.deleteMany(),

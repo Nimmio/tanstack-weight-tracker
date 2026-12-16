@@ -27,6 +27,41 @@ export function inToCm(inches: number): number {
 }
 
 /**
+ * Converts a stored length in centimeters to the display unit.
+ *
+ * @param cm - Length in centimeters.
+ * @param unit - The user's unit preference (KG = metric, LB = imperial).
+ * @returns Rounded display value in cm or inches.
+ */
+export function lengthToDisplay(cm: number, unit: WeightUnit): number {
+	return roundTo(unit === "KG" ? cm : cmToIn(cm), 1);
+}
+
+/**
+ * Converts a length typed in the display unit into centimeters.
+ *
+ * @param value - Value in cm or inches.
+ * @param unit - The user's unit preference.
+ * @returns Length in centimeters.
+ */
+export function lengthFromDisplay(value: number, unit: WeightUnit): number {
+	if (!Number.isFinite(value)) {
+		throw new RangeError("Length must be a finite number");
+	}
+	return unit === "KG" ? value : inToCm(value);
+}
+
+/**
+ * Returns the short length symbol for a display unit.
+ *
+ * @param unit - The user's unit preference.
+ * @returns "cm" or "in".
+ */
+export function lengthUnitSymbol(unit: WeightUnit): string {
+	return unit === "KG" ? "cm" : "in";
+}
+
+/**
  * Converts a weight in kilograms to pounds.
  *
  * @param kg - Weight in kilograms. Must be finite and non-negative.

@@ -9,6 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
+import { MeasurementsCard } from "#/features/measurements/components/MeasurementsCard";
 import { useWeightUnit } from "#/features/settings/queries";
 import { ImportWeightsButton } from "#/features/weights/components/ImportWeightsButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
@@ -123,6 +124,7 @@ function HistoryPage() {
 			) : (
 				<WeightTable entries={visible as WeightEntryDto[]} unit={unit} />
 			)}
+			<MeasurementsCard />
 		</main>
 	);
 }

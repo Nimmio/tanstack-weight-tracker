@@ -61,6 +61,10 @@ export function localizeValidationMessage(message: string): string {
 			return m.change_email_not_configured();
 		case "Unable to send confirmation email":
 			return m.change_email_error();
+		case "Enter a length between 20 and 300 cm":
+			return m.measurement_value_length();
+		case "Enter a body fat percentage between 1 and 75":
+			return m.measurement_value_body_fat();
 		default:
 			break;
 	}
