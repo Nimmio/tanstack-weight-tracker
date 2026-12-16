@@ -42,6 +42,13 @@ export default function Header() {
 							{m.dashboard()}
 						</Link>
 						<Link
+							to="/history"
+							className="nav-link"
+							activeProps={{ className: "nav-link is-active" }}
+						>
+							{m.history()}
+						</Link>
+						<Link
 							to="/photos"
 							className="nav-link"
 							activeProps={{ className: "nav-link is-active" }}

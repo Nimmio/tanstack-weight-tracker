@@ -19,12 +19,21 @@ vi.mock("@tanstack/react-router", () => ({
 		children,
 		to,
 		className,
+		activeProps,
 	}: {
 		children: React.ReactNode;
 		to: string;
 		className?: string;
+		activeProps?: { className?: string };
 	}) => (
-		<a href={to} className={className}>
+		<a
+			href={to}
+			className={
+				mocks.pathname === to && activeProps?.className
+					? activeProps.className
+					: className
+			}
+		>
 			{children}
 		</a>
 	),
@@ -64,6 +73,9 @@ describe("Header", () => {
 			screen.queryByRole("link", { name: "Dashboard" }),
 		).not.toBeInTheDocument();
 		expect(
+			screen.queryByRole("link", { name: "History" }),
+		).not.toBeInTheDocument();
+		expect(
 			screen.queryByRole("link", { name: "Photos" }),
 		).not.toBeInTheDocument();
 		expect(
@@ -79,9 +91,26 @@ describe("Header", () => {
 			"href",
 			"/",
 		);
+		expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+			"href",
+			"/history",
+		);
 		expect(screen.getByRole("link", { name: "Photos" })).toHaveAttribute(
 			"href",
 			"/photos",
+		);
+	});
+
+	it("highlights the active History link", () => {
+		mocks.pathname = "/history";
+
+		render(<Header />);
+
+		expect(screen.getByRole("link", { name: "History" })).toHaveClass(
+			"is-active",
+		);
+		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
+			"is-active",
 		);
 	});
 });
