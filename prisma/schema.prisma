@@ -19,7 +19,7 @@ model User {
   accounts      Account[]
   settings      UserSettings?
   weightEntries WeightEntry[]
-  goal          Goal?
+  goals         Goal[]
   photos        Photo[]
   pendingUploads PendingUpload[]
   reminderSetting ReminderSetting?
@@ -119,16 +119,32 @@ model WeightEntry {
   @@map("weight_entry")
 }
 
-model Goal {
-  id             String    @id @default(cuid())
-  userId         String    @unique
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  targetWeightKg Decimal   @db.Decimal(5, 2)
-  startWeightKg  Decimal?  @db.Decimal(5, 2)
-  targetDate     DateTime? @db.Date
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+enum GoalType {
+  CUT
+  BULK
+  MAINTAIN
+}
 
+enum GoalStatus {
+  ACTIVE
+  DONE
+}
+
+model Goal {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetWeightKg Decimal    @db.Decimal(5, 2)
+  startWeightKg  Decimal?   @db.Decimal(5, 2)
+  targetDate     DateTime?  @db.Date
+  type           GoalType   @default(CUT)
+  status         GoalStatus @default(ACTIVE)
+  bandKg         Decimal?   @db.Decimal(5, 2)
+  endedAt        DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([userId, status])
   @@map("goal")
 }
 
