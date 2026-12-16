@@ -1,6 +1,6 @@
 import { prisma } from "#/db";
 import { AppError } from "#/lib/errors";
-import type { ConfirmUploadInput } from "../schemas";
+import type { ConfirmUploadInput, RelinkPhotosInput } from "../schemas";
 
 export type PhotoDto = {
 	id: string;
@@ -234,6 +234,46 @@ export async function updatePhotoDate(
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 	return toDto(row);
+}
+
+/**
+ * Re-links photos owned by the user to one of the user's weight entries.
+ * Both the photos and the target entry are scoped by `userId`.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Photo IDs and the restored weight entry ID.
+ * @returns The number of photos re-linked.
+ * @throws Error when the entry or any photo does not belong to the user.
+ */
+export async function relinkPhotos(
+	userId: string,
+	input: RelinkPhotosInput,
+): Promise<{ linked: number }> {
+	const entry = await prisma.weightEntry.findFirst({
+		where: { id: input.weightEntryId, userId },
+		select: { id: true },
+	});
+	if (!entry) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+
+	const photoIds = [...new Set(input.photoIds)];
+	if (photoIds.length === 0) {
+		return { linked: 0 };
+	}
+	const owned = await prisma.photo.findMany({
+		where: { id: { in: photoIds }, userId },
+		select: { id: true },
+	});
+	if (owned.length !== photoIds.length) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+
+	const result = await prisma.photo.updateMany({
+		where: { id: { in: photoIds }, userId },
+		data: { weightEntryId: input.weightEntryId },
+	});
+	return { linked: result.count };
 }
 
 /**

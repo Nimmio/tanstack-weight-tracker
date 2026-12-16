@@ -6,12 +6,14 @@ import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import {
 	confirmUploadSchema,
+	relinkPhotosSchema,
 	requestUploadSchema,
 	updatePhotoDateSchema,
 } from "../schemas";
 import {
 	confirmUploadForUser,
 	listPhotosForUser,
+	relinkPhotosForUser,
 	removePhotoForUser,
 	requestUploadForUser,
 	updatePhotoDateForUser,
@@ -61,6 +63,15 @@ export const updatePhotoDate = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		return updatePhotoDateForUser(user.id, data);
+	});
+
+/** Re-links photos to a restored weight entry. */
+export const relinkPhotos = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
+	.validator(relinkPhotosSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return relinkPhotosForUser(user.id, data);
 	});
 
 /** Deletes a photo object and row. */

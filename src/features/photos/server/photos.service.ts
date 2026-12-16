@@ -16,6 +16,7 @@ import {
 } from "#/lib/s3";
 import type {
 	ConfirmUploadInput,
+	RelinkPhotosInput,
 	RequestUploadInput,
 	UpdatePhotoDateInput,
 } from "../schemas";
@@ -30,6 +31,7 @@ import {
 	getPendingUsage,
 	getPhotoUsage,
 	listPhotos,
+	relinkPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
 
@@ -182,6 +184,17 @@ export async function listPhotosForUser(
 }
 
 /**
+ * Finds one photo owned by the user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param id - The photo ID.
+ * @returns The photo, or null.
+ */
+export function findPhotoForUser(userId: string, id: string) {
+	return findPhoto(userId, id);
+}
+
+/**
  * Changes a photo's date after checking ownership.
  *
  * @param userId - The authenticated user's ID.
@@ -193,6 +206,17 @@ export function updatePhotoDateForUser(
 	input: UpdatePhotoDateInput,
 ) {
 	return updatePhotoDate(userId, input.id, input.takenOn);
+}
+
+/**
+ * Re-links photos to a restored weight entry for the authenticated user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Photo IDs and the restored weight entry ID.
+ * @returns The number of photos re-linked.
+ */
+export function relinkPhotosForUser(userId: string, input: RelinkPhotosInput) {
+	return relinkPhotos(userId, input);
 }
 
 /**

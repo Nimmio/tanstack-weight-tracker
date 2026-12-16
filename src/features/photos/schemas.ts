@@ -37,6 +37,13 @@ export const updatePhotoDateSchema = z.object({
 	takenOn: entryDateSchema,
 });
 
+/** Input for re-linking restored photos to a weight entry. */
+export const relinkPhotosSchema = z.object({
+	photoIds: z.array(z.string().min(1)).min(1).max(200),
+	weightEntryId: z.string().min(1),
+});
+
 export type RequestUploadInput = z.infer<typeof requestUploadSchema>;
 export type ConfirmUploadInput = z.infer<typeof confirmUploadSchema>;
 export type UpdatePhotoDateInput = z.infer<typeof updatePhotoDateSchema>;
+export type RelinkPhotosInput = z.infer<typeof relinkPhotosSchema>;
