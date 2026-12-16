@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authed/photos")({
 			photosQueryOptions(context.user.id),
 		);
 	},
-	head: () => ({ meta: [{ title: "Photos · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_photos() }] }),
 	component: PhotosPage,
 });
 

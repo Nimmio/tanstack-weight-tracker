@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { signUp } from "./helpers";
 
 test.use({ colorScheme: "light" });
 
@@ -38,6 +39,7 @@ test("switching to German keeps the URL working and the system theme applies", a
 	await expect(
 		page.getByText("Willkommen zurück", { exact: true }),
 	).toBeVisible();
+	await expect(page).toHaveTitle("Anmelden · Gewichtstracker");
 	await expect(page.locator("html")).toHaveAttribute("lang", "de");
 
 	await page.getByRole("button", { name: "Dunkel" }).click();
@@ -50,4 +52,17 @@ test("switching to German keeps the URL working and the system theme applies", a
 	await expect(
 		page.getByText("Diese Seite konnte nicht geladen werden"),
 	).toHaveCount(0);
+});
+
+test("uses localized document titles on German app routes", async ({
+	page,
+}) => {
+	await signUp(page);
+
+	await page.goto("/de/history");
+	await expect(page).toHaveTitle("Verlauf · Gewichtstracker");
+	await page.goto("/de/settings");
+	await expect(page).toHaveTitle("Einstellungen · Gewichtstracker");
+	await page.goto("/de/photos");
+	await expect(page).toHaveTitle("Fotos · Gewichtstracker");
 });

@@ -50,7 +50,7 @@ export function SignupForm() {
 			});
 
 			if (error) {
-				setServerError(error.message ?? "Unable to create account");
+				setServerError(error.message ?? m.unable_create_account());
 				return;
 			}
 

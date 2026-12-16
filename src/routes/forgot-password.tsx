@@ -11,7 +11,7 @@ import { isEmailConfigured } from "#/lib/email";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/forgot-password")({
-	head: () => ({ meta: [{ title: "Reset password · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_forgot_password() }] }),
 	loader: () => ({ emailEnabled: isEmailConfigured() }),
 	component: ForgotPasswordPage,
 });

@@ -12,7 +12,7 @@ import { LoginForm } from "#/features/auth/components/LoginForm";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/login")({
-	head: () => ({ meta: [{ title: "Sign in · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_sign_in() }] }),
 	loader: () => ({ allowSignup: env.ALLOW_SIGNUP }),
 	component: LoginPage,
 });

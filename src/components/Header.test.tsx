@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import Header from "./Header";
 
 const mocks = vi.hoisted(() => ({
@@ -59,6 +60,10 @@ describe("Header", () => {
 		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
 	});
 
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
+	});
+
 	it.each([
 		"/login",
 		"/signup",
@@ -111,6 +116,20 @@ describe("Header", () => {
 		);
 		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
 			"is-active",
+		);
+	});
+
+	it("translates the navigation landmark in German", () => {
+		overwriteGetLocale(() => "de");
+
+		render(<Header />);
+
+		expect(
+			screen.getByRole("navigation", { name: "Hauptnavigation" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Verlauf" })).toHaveAttribute(
+			"href",
+			"/history",
 		);
 	});
 });

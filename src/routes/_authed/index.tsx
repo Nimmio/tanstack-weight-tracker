@@ -3,6 +3,7 @@ import { Dashboard } from "#/features/dashboard/components/Dashboard";
 import { goalQueryOptions } from "#/features/goal/queries";
 import { photosQueryOptions } from "#/features/photos/queries";
 import { weightsQueryOptions } from "#/features/weights/queries";
+import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authed/")({
 	loader: async ({ context }) => {
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/_authed/")({
 			context.queryClient.ensureQueryData(photosQueryOptions(context.user.id)),
 		]);
 	},
-	head: () => ({ meta: [{ title: "Dashboard · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_dashboard() }] }),
 	component: DashboardPage,
 });
 

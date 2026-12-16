@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { m } from "#/paraglide/messages";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { WeightTable } from "./WeightTable";
 
 const mocks = vi.hoisted(() => ({
@@ -58,6 +60,10 @@ const entries = [
 ];
 
 describe("WeightTable", () => {
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
+	});
+
 	it("renders entries in the user's unit", () => {
 		render(<WeightTable entries={entries} unit="LB" />);
 
@@ -77,7 +83,7 @@ describe("WeightTable", () => {
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
 			target: { value: "70.5" },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "Update entry" }));
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
 
 		await waitFor(() => {
 			expect(mocks.update).toHaveBeenCalledWith({
@@ -87,6 +93,21 @@ describe("WeightTable", () => {
 				note: "Morning",
 			});
 		});
+	});
+
+	it("translates the edit submit label in German", async () => {
+		overwriteGetLocale(() => "de");
+		render(<WeightTable entries={entries} unit="KG" />);
+
+		fireEvent.click(
+			screen.getAllByRole("button", {
+				name: /Eintrag vom/,
+			})[0],
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Eintrag aktualisieren" }),
+		).toBeInTheDocument();
 	});
 
 	it("deletes immediately and offers an undo", async () => {

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { LoginForm } from "./LoginForm";
 
 const mocks = vi.hoisted(() => ({
@@ -50,6 +51,10 @@ describe("LoginForm", () => {
 		window.localStorage.clear();
 		mocks.signIn.mockResolvedValue({ error: null });
 		mocks.updateSettings.mockResolvedValue({});
+	});
+
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
 	});
 
 	it("shows validation errors for an empty submit", async () => {
@@ -105,5 +110,23 @@ describe("LoginForm", () => {
 			"Bad credentials",
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	it("uses a translated fallback error when the server gives no message", async () => {
+		overwriteGetLocale(() => "de");
+		mocks.signIn.mockResolvedValue({ error: {} });
+		renderLoginForm();
+
+		fireEvent.change(screen.getByLabelText("E-Mail"), {
+			target: { value: "a@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Passwort"), {
+			target: { value: "password123" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Anmeldung nicht möglich",
+		);
 	});
 });

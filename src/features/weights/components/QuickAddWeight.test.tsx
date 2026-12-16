@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
+import { m } from "#/paraglide/messages";
 import { QuickAddWeight } from "./QuickAddWeight";
 
 const renderOpen = () =>
@@ -99,7 +100,7 @@ describe("QuickAddWeight", () => {
 		expect(await screen.findByText("Update instead?")).toBeInTheDocument();
 		expect(mocks.create).not.toHaveBeenCalled();
 
-		fireEvent.click(screen.getByRole("button", { name: "Update entry" }));
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
 
 		await waitFor(() => {
 			expect(mocks.update).toHaveBeenCalledWith({
