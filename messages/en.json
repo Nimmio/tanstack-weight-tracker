@@ -25,6 +25,8 @@
   "set_goal": "Set goal",
   "edit_goal": "Edit goal",
   "your_progress": "Your progress",
+  "set_goal_prompt": "Set a goal to track progress",
+  "set_goal_action": "Set goal",
   "weight_trend": "Weight trend",
   "recent_entries": "Recent entries",
   "recent_photos": "Recent photos",

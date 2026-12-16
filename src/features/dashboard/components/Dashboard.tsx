@@ -108,7 +108,12 @@ export function Dashboard() {
 			{entries.length === 0 ? (
 				<WelcomeCard />
 			) : (
-				<StatsCards entries={entries} goal={goalData} unit={unit} />
+				<StatsCards
+					entries={entries}
+					goal={goalData}
+					unit={unit}
+					onOpenGoal={() => setGoalOpen(true)}
+				/>
 			)}
 
 			{!goalData ? (
