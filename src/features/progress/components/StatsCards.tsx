@@ -1,4 +1,5 @@
 import {
+	Flame,
 	type LucideIcon,
 	Scale,
 	Target,
@@ -23,6 +24,7 @@ import {
 	remainingKg,
 	weeklyTrend,
 } from "../calc";
+import { currentStreak, weeklyConsistency } from "../streak";
 import { StatCard } from "./StatCard";
 
 type StatsCardsProps = {
@@ -80,6 +82,10 @@ export function StatsCards({
 			? remainingKg(current, effectiveGoal)
 			: null;
 	const trend = weeklyTrend(points);
+	const today = todayIso();
+	const dates = entries.map((entry) => entry.date);
+	const streak = entries.length >= 2 ? currentStreak(dates, today) : null;
+	const consistency = entries.length >= 2 ? weeklyConsistency(dates, today) : 0;
 
 	const change =
 		current !== null && previous ? current - previous.weightKg : null;
@@ -198,6 +204,23 @@ export function StatsCards({
 				value={trendText}
 				hint={trendHint}
 			/>
+
+			{streak !== null ? (
+				<StatCard
+					className="col-span-2"
+					label={m.streak()}
+					icon={Flame}
+					muted={streak === 0}
+					value={
+						streak === 0
+							? m.streak_fresh_start()
+							: streak === 1
+								? m.streak_day()
+								: m.streak_days({ count: streak })
+					}
+					hint={m.weekly_consistency({ count: consistency })}
+				/>
+			) : null}
 
 			{goal && percent !== null ? (
 				<StatCard
