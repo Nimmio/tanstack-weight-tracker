@@ -67,9 +67,10 @@ export function DatePickerField({
 						{value ? formatDate(value, "long") : m.pick_date()}
 					</Button>
 				</PopoverTrigger>
-				<PopoverContent className="w-auto p-0" align="start">
+				<PopoverContent className="z-[60] w-auto p-0" align="start">
 					<Calendar
 						mode="single"
+						defaultMonth={value ? parseIsoDate(value) : undefined}
 						selected={value ? parseIsoDate(value) : undefined}
 						onSelect={(next) => {
 							if (next) {

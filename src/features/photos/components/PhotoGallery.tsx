@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DatePickerField } from "#/components/DatePickerField";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -25,7 +26,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
-import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
 import {
 	Tooltip,
@@ -98,6 +98,18 @@ export function PhotoGallery() {
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
+			// Let form controls and editable fields handle their own arrow keys.
+			const target = event.target;
+			const editingField =
+				target instanceof HTMLElement &&
+				Boolean(
+					target.closest(
+						'input, textarea, select, [contenteditable], [data-slot="popover-content"]',
+					),
+				);
+			if (editingDate || editingField) {
+				return;
+			}
 			if (event.key === "ArrowLeft") {
 				event.preventDefault();
 				step(-1);
@@ -109,7 +121,7 @@ export function PhotoGallery() {
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [selectedIndex, step]);
+	}, [selectedIndex, step, editingDate]);
 
 	if (isLoading) {
 		return (
@@ -243,18 +255,13 @@ export function PhotoGallery() {
 
 							{editingDate ? (
 								<div className="flex flex-wrap items-end gap-2">
-									<div className="space-y-1">
-										<label htmlFor="photo-date" className="text-sm font-medium">
-											{m.new_date()}
-										</label>
-										<Input
-											id="photo-date"
-											type="date"
-											max={todayIso()}
-											value={dateValue}
-											onChange={(event) => setDateValue(event.target.value)}
-										/>
-									</div>
+									<DatePickerField
+										id="photo-date"
+										label={m.new_date()}
+										value={dateValue}
+										onChange={setDateValue}
+										maxDate={todayIso()}
+									/>
 									<Button
 										type="button"
 										size="sm"

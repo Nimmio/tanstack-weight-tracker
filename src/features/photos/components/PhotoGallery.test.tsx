@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoGallery } from "./PhotoGallery";
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +23,16 @@ const photos = [
 		sizeBytes: 1000,
 		createdAt: "2026-01-01T00:00:00.000Z",
 		url: "https://signed.example/photo-1",
+	},
+	{
+		id: "photo-2",
+		s3Key: "users/user-a/photos/photo-2.jpg",
+		takenOn: "2026-01-02",
+		weightEntryId: null,
+		contentType: "image/jpeg",
+		sizeBytes: 1000,
+		createdAt: "2026-01-02T00:00:00.000Z",
+		url: "https://signed.example/photo-2",
 	},
 ];
 
@@ -38,6 +54,11 @@ vi.mock("sonner", () => ({
 }));
 
 describe("PhotoGallery", () => {
+	beforeEach(() => {
+		mocks.update.mockReset();
+		mocks.remove.mockReset();
+	});
+
 	it("renders lazy-loaded photos", () => {
 		render(<PhotoGallery />);
 
@@ -56,9 +77,13 @@ describe("PhotoGallery", () => {
 			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Change date" }));
-		fireEvent.change(screen.getByLabelText("New date"), {
-			target: { value: "2026-01-03" },
-		});
+		fireEvent.click(screen.getByLabelText("New date"));
+		fireEvent.click(
+			await screen.findByRole("button", { name: /January 3rd, 2026/ }),
+		);
+		expect(screen.getByLabelText("New date")).toHaveTextContent(
+			"January 3, 2026",
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Save date" }));
 
 		await waitFor(() => {
@@ -66,6 +91,44 @@ describe("PhotoGallery", () => {
 				id: "photo-1",
 				takenOn: "2026-01-03",
 			});
+		});
+	});
+
+	it("does not navigate photos while editing the date", async () => {
+		render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByText("1 / 2")).toBeInTheDocument();
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Change date" }),
+		);
+		fireEvent.click(within(dialog).getByLabelText("New date"));
+		const dayButton = await screen.findByRole("button", {
+			name: /January 1st, 2026/,
+		});
+		fireEvent.keyDown(dayButton, { key: "ArrowRight" });
+		expect(within(dialog).getByText("1 / 2")).toBeInTheDocument();
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		fireEvent.keyDown(dialog, { key: "ArrowRight" });
+		expect(within(dialog).getByText("2 / 2")).toBeInTheDocument();
+	});
+
+	it("closes the lightbox with Escape", async () => {
+		render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		fireEvent.keyDown(dialog, { key: "Escape" });
+
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 		});
 	});
 

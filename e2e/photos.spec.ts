@@ -37,7 +37,11 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 		.first()
 		.click();
 	await page.getByRole("button", { name: "Change date" }).click();
-	await page.getByLabel("New date").fill("2026-01-02");
+	await page.locator("#photo-date").click();
+	const now = new Date();
+	const targetDay = now.getDate() === 1 ? 2 : 1;
+	const targetDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
+	await page.locator(`td[data-day="${targetDate}"] button`).click();
 	await page.getByRole("button", { name: "Save date" }).click();
 	await expect(page.getByText("Photo date updated")).toBeVisible();
 
