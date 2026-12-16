@@ -25,7 +25,7 @@ describe("ForgotPasswordForm", () => {
 	});
 
 	it("validates the email address", async () => {
-		render(<ForgotPasswordForm />);
+		render(<ForgotPasswordForm emailEnabled />);
 
 		fireEvent.change(screen.getByLabelText("Email"), {
 			target: { value: "not-an-email" },
@@ -37,7 +37,7 @@ describe("ForgotPasswordForm", () => {
 	});
 
 	it("shows the same confirmation after sending", async () => {
-		render(<ForgotPasswordForm />);
+		render(<ForgotPasswordForm emailEnabled />);
 
 		fireEvent.change(screen.getByLabelText("Email"), {
 			target: { value: "ada@example.com" },
@@ -57,7 +57,7 @@ describe("ForgotPasswordForm", () => {
 
 	it("shows the same confirmation when the request fails", async () => {
 		mocks.requestPasswordReset.mockRejectedValue(new Error("network"));
-		render(<ForgotPasswordForm />);
+		render(<ForgotPasswordForm emailEnabled />);
 
 		fireEvent.change(screen.getByLabelText("Email"), {
 			target: { value: "ada@example.com" },
@@ -67,5 +67,25 @@ describe("ForgotPasswordForm", () => {
 		expect(
 			await screen.findByText("If that email exists, we sent a reset link."),
 		).toBeInTheDocument();
+	});
+
+	it("explains admin recovery when email is not configured", () => {
+		render(<ForgotPasswordForm emailEnabled={false} />);
+
+		expect(
+			screen.getByText(
+				"Email is not set up on this server. Ask the administrator to run npm run user:reset-link.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Send reset link" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("If that email exists, we sent a reset link."),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Back to sign in" }),
+		).toHaveAttribute("href", "/login");
 	});
 });

@@ -7,6 +7,17 @@ type EmailMessage = {
 };
 
 /**
+ * Returns true when an outbound email provider is configured. No provider is
+ * implemented yet; this stays false until one is added, so the UI can tell
+ * users to ask an administrator for a reset link.
+ *
+ * @returns False until an email provider is wired up.
+ */
+export function isEmailConfigured(): boolean {
+	return false;
+}
+
+/**
  * Sends an email. There is no provider configured yet, so development and test
  * runs print a delivery hint to the server console. Token links are bearer
  * credentials and are never written to the log; use `npm run user:reset-link`

@@ -8,13 +8,22 @@ import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { loginSchema } from "../schemas";
 
+type ForgotPasswordFormProps = {
+	/** Whether the server has an outbound email provider configured. */
+	emailEnabled?: boolean;
+};
+
 /**
  * Requests a password-reset link. The confirmation is always the same so the
- * form does not reveal whether an account exists.
+ * form does not reveal whether an account exists. When email delivery is not
+ * configured, it instead explains how an administrator can generate a link.
  *
+ * @param props.emailEnabled - Whether reset emails can be delivered.
  * @returns The forgot-password form.
  */
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({
+	emailEnabled = true,
+}: ForgotPasswordFormProps) {
 	const [email, setEmail] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [sent, setSent] = useState(false);
@@ -45,6 +54,19 @@ export function ForgotPasswordForm() {
 			setSent(true);
 		}
 	};
+
+	if (!emailEnabled) {
+		return (
+			<div className="space-y-4">
+				<output className="block rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+					{m.email_not_configured()}
+				</output>
+				<Button asChild variant="outline" className="w-full">
+					<Link to="/login">{m.back_to_sign_in()}</Link>
+				</Button>
+			</div>
+		);
+	}
 
 	if (sent) {
 		return (

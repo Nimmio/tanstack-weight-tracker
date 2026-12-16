@@ -1,19 +1,42 @@
 import { expect, test } from "@playwright/test";
 import { E2E_PASSWORD, getResetToken, signUp } from "./helpers";
 
-test("resets the password from the emailed token", async ({ page }) => {
-	const email = await signUp(page);
-	const newPassword = "new-correct-horse-battery";
-
+test("forgot-password explains admin recovery when email is not configured", async ({
+	page,
+}) => {
 	await page.goto("/forgot-password");
 	await page.waitForFunction(
 		() => document.documentElement.dataset.hydrated === "true",
 	);
-	await page.getByLabel("Email").fill(email);
-	await page.getByRole("button", { name: "Send reset link" }).click();
+
 	await expect(
-		page.getByText("If that email exists, we sent a reset link."),
+		page.getByText(/Email is not set up on this server/),
 	).toBeVisible();
+	await expect(page.getByText(/npm run user:reset-link/)).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Send reset link" }),
+	).toHaveCount(0);
+	await expect(page.getByText(/we sent a reset link/i)).toHaveCount(0);
+});
+
+test("resets the password from a reset token", async ({ page }) => {
+	const email = await signUp(page);
+	const newPassword = "new-correct-horse-battery";
+
+	const resetRequest = await page.evaluate(async (accountEmail) => {
+		const response = await fetch("/api/auth/request-password-reset", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				email: accountEmail,
+				redirectTo: `${window.location.origin}/reset-password`,
+			}),
+		});
+		return { ok: response.ok, status: response.status };
+	}, email);
+	expect(resetRequest, JSON.stringify(resetRequest)).toMatchObject({
+		ok: true,
+	});
 
 	const token = await getResetToken(email);
 	await page.goto(`/reset-password?token=${token}`);

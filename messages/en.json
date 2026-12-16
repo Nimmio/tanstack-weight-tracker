@@ -231,6 +231,8 @@
   "forgot_password": "Forgot password?",
   "forgot_password_title": "Reset your password",
   "forgot_password_description": "Enter your email and we will send a reset link if an account exists.",
+  "forgot_password_unavailable_description": "Email-based password reset is not available on this server.",
+  "email_not_configured": "Email is not set up on this server. Ask the administrator to run npm run user:reset-link.",
   "send_reset_link": "Send reset link",
   "sending": "Sending...",
   "reset_link_sent": "If that email exists, we sent a reset link.",
