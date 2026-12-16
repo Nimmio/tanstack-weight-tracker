@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cloneElement, type ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
@@ -7,6 +8,18 @@ import {
 	getYAxisDomain,
 	WeightChart,
 } from "./WeightChart";
+
+vi.mock("recharts", async () => {
+	const actual = await vi.importActual<typeof import("recharts")>("recharts");
+	return {
+		...actual,
+		ResponsiveContainer: ({ children }: { children: ReactElement }) =>
+			cloneElement(children as ReactElement<Record<string, unknown>>, {
+				width: 400,
+				height: 220,
+			}),
+	};
+});
 
 const series = buildSeries(
 	[
@@ -124,6 +137,41 @@ describe("WeightChart", () => {
 				"Weight went from 80.0 kg to 75.0 kg over the selected range.",
 			),
 		).toBeInTheDocument();
+	});
+
+	it("draws a moving average line when there are enough recent points", () => {
+		const { container } = render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-02", 78),
+					chartEntry("e3", "2026-01-03", 76),
+				]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
+	});
+
+	it("omits the average line until there are enough recent points", () => {
+		const { container } = render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-02", 78),
+				]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
 	});
 
 	it("renders an accessible chart with range controls", () => {

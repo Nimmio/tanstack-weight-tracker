@@ -141,6 +141,7 @@ export function WeightChart({
 	const data = series.map((point) => ({
 		...point,
 		weight: point.weightKg === null ? null : toDisplay(point.weightKg, unit),
+		avg: point.avgKg === null ? null : toDisplay(point.avgKg, unit),
 	}));
 	const displayWeights = data
 		.map((point) => point.weight)
@@ -153,6 +154,9 @@ export function WeightChart({
 		weight: {
 			label: m.weight_series_label({ unit: symbol }),
 			color: "var(--chart-1)",
+		},
+		average: {
+			color: "var(--chart-2)",
 		},
 	} satisfies ChartConfig;
 
@@ -260,35 +264,53 @@ export function WeightChart({
 							strokeWidth={2}
 							dot={(props) => {
 								const point = props.payload as ChartPoint;
-								if (!point?.photos?.length || !onPhotoDayClick) {
-									return <g />;
+								if (point?.photos?.length && onPhotoDayClick) {
+									return (
+										// biome-ignore lint/a11y/useSemanticElements: SVG chart markers cannot be button elements
+										<circle
+											cx={props.cx}
+											cy={props.cy}
+											r={7}
+											fill="var(--chart-2)"
+											stroke="var(--background)"
+											strokeWidth={2}
+											role="button"
+											tabIndex={0}
+											aria-label={m.photo_marker({
+												date: formatDate(point.date, "long"),
+											})}
+											className="cursor-pointer"
+											onClick={() => openPhotoDay(point)}
+											onKeyDown={(event) => {
+												if (event.key === "Enter" || event.key === " ") {
+													event.preventDefault();
+													openPhotoDay(point);
+												}
+											}}
+										/>
+									);
 								}
 								return (
-									// biome-ignore lint/a11y/useSemanticElements: SVG chart markers cannot be button elements
 									<circle
 										cx={props.cx}
 										cy={props.cy}
-										r={7}
-										fill="var(--chart-2)"
-										stroke="var(--background)"
-										strokeWidth={2}
-										role="button"
-										tabIndex={0}
-										aria-label={m.photo_marker({
-											date: formatDate(point.date, "long"),
-										})}
-										className="cursor-pointer"
-										onClick={() => openPhotoDay(point)}
-										onKeyDown={(event) => {
-											if (event.key === "Enter" || event.key === " ") {
-												event.preventDefault();
-												openPhotoDay(point);
-											}
-										}}
+										r={2}
+										fill="var(--color-weight)"
+										fillOpacity={0.35}
 									/>
 								);
 							}}
 						/>
+						{data.some((point) => point.avg !== null) ? (
+							<Line
+								dataKey="avg"
+								type="monotone"
+								stroke="var(--color-average)"
+								strokeWidth={3}
+								dot={false}
+								activeDot={false}
+							/>
+						) : null}
 					</LineChart>
 				</ChartContainer>
 			</figure>
