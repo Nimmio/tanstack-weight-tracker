@@ -7,6 +7,9 @@ import {
 	KG_TO_LB,
 	kgToLb,
 	lbToKg,
+	lengthFromDisplay,
+	lengthToDisplay,
+	lengthUnitSymbol,
 	toDisplay,
 	unitSymbol,
 } from "./units";
@@ -16,6 +19,15 @@ describe("cmToIn / inToCm", () => {
 		expect(cmToIn(2.54)).toBeCloseTo(1, 10);
 		expect(inToCm(12)).toBeCloseTo(30.48, 10);
 		expect(inToCm(cmToIn(175))).toBeCloseTo(175, 10);
+	});
+
+	it("converts body lengths at the display edge", () => {
+		expect(lengthToDisplay(80, "KG")).toBe(80);
+		expect(lengthToDisplay(80, "LB")).toBe(31.5);
+		expect(lengthFromDisplay(31.5, "LB")).toBeCloseTo(80.01, 2);
+		expect(lengthFromDisplay(80, "KG")).toBe(80);
+		expect(lengthUnitSymbol("KG")).toBe("cm");
+		expect(lengthUnitSymbol("LB")).toBe("in");
 	});
 });
 
