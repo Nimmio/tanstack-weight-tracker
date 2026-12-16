@@ -7,13 +7,13 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#/components/ui/card";
-import { env } from "#/env";
 import { LoginForm } from "#/features/auth/components/LoginForm";
+import { getAuthConfig } from "#/features/auth/server/config";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/login")({
 	head: () => ({ meta: [{ title: m.title_sign_in() }] }),
-	loader: () => ({ allowSignup: env.ALLOW_SIGNUP }),
+	loader: () => getAuthConfig(),
 	component: LoginPage,
 });
 

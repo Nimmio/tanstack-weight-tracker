@@ -1,0 +1,10 @@
+import { createServerFn } from "@tanstack/react-start";
+import { env } from "#/env";
+
+/**
+ * Returns public auth feature flags for the current deployment. Server
+ * functions keep server-only environment values out of the client bundle.
+ */
+export const getAuthConfig = createServerFn({ method: "GET" }).handler(
+	async () => ({ allowSignup: env.ALLOW_SIGNUP }),
+);
