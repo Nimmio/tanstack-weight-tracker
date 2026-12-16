@@ -1,10 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Images, LayoutDashboard } from "lucide-react";
+import { History, Images, LayoutDashboard } from "lucide-react";
 import { AddMenu } from "#/components/AddMenu";
+import { isPublicPath } from "#/lib/routes";
 import { m } from "#/paraglide/messages";
 
 const itemClass =
-	"flex min-w-16 flex-col items-center gap-0.5 rounded-md px-3 py-1 text-xs font-medium text-muted-foreground transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+	"flex min-w-16 flex-col items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /**
  * Bottom navigation for phones. Hidden from the small breakpoint up; the
@@ -16,7 +17,7 @@ export function MobileTabBar() {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	if (pathname === "/login" || pathname === "/signup") {
+	if (isPublicPath(pathname)) {
 		return null;
 	}
 
@@ -33,6 +34,15 @@ export function MobileTabBar() {
 				>
 					<LayoutDashboard className="size-5" aria-hidden="true" />
 					<span>{m.dashboard()}</span>
+				</Link>
+
+				<Link
+					to="/history"
+					className={itemClass}
+					activeProps={{ className: `${itemClass} text-foreground` }}
+				>
+					<History className="size-5" aria-hidden="true" />
+					<span>{m.history()}</span>
 				</Link>
 
 				<AddMenu variant="tab" enableShortcuts={false} />

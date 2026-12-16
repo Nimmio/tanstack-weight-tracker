@@ -6,8 +6,27 @@ const mocks = vi.hoisted(() => ({ pathname: "/" }));
 
 vi.mock("@tanstack/react-router", () => ({
 	useRouterState: () => mocks.pathname,
-	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
-		<a href={to}>{children}</a>
+	Link: ({
+		children,
+		to,
+		className,
+		activeProps,
+	}: {
+		children: React.ReactNode;
+		to: string;
+		className?: string;
+		activeProps?: { className?: string };
+	}) => (
+		<a
+			href={to}
+			className={
+				mocks.pathname === to && activeProps?.className
+					? activeProps.className
+					: className
+			}
+		>
+			{children}
+		</a>
 	),
 }));
 
@@ -20,12 +39,16 @@ describe("MobileTabBar", () => {
 		mocks.pathname = "/";
 	});
 
-	it("shows dashboard, add, and photos actions", () => {
+	it("shows dashboard, history, add, and photos actions", () => {
 		render(<MobileTabBar />);
 
 		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
 			"href",
 			"/",
+		);
+		expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+			"href",
+			"/history",
 		);
 		expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Photos" })).toHaveAttribute(
@@ -34,8 +57,26 @@ describe("MobileTabBar", () => {
 		);
 	});
 
-	it("stays hidden on auth screens", () => {
-		mocks.pathname = "/login";
+	it("highlights the active History tab", () => {
+		mocks.pathname = "/history";
+
+		render(<MobileTabBar />);
+
+		expect(screen.getByRole("link", { name: "History" })).toHaveClass(
+			"text-foreground",
+		);
+		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
+			"text-foreground",
+		);
+	});
+
+	it.each([
+		"/login",
+		"/signup",
+		"/forgot-password",
+		"/reset-password",
+	])("stays hidden on the public %s screen", (pathname) => {
+		mocks.pathname = pathname;
 
 		const { container } = render(<MobileTabBar />);
 
