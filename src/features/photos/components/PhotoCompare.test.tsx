@@ -93,6 +93,26 @@ describe("PhotoCompare", () => {
 		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
 	});
 
+	it("switches between side-by-side and slider views", async () => {
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+		await screen.findByRole("dialog");
+		expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("radio", { name: "Slider" }));
+		const slider = screen.getByRole("slider", { name: "Slider position" });
+		expect(slider).toHaveAttribute("type", "range");
+		expect(slider).toHaveValue("50");
+		expect(screen.getByText("-5.0 kg")).toBeInTheDocument();
+
+		fireEvent.change(slider, { target: { value: "75" } });
+		expect(slider).toHaveValue("75");
+
+		fireEvent.click(screen.getByRole("radio", { name: "Side by side" }));
+		expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+	});
+
 	it("is disabled with fewer than two photos", () => {
 		mocks.photos = [photos[0]];
 		render(<PhotoCompare />);

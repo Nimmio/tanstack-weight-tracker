@@ -15,6 +15,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
@@ -99,6 +100,8 @@ export function PhotoCompare() {
 	const [open, setOpen] = useState(false);
 	const [leftId, setLeftId] = useState("");
 	const [rightId, setRightId] = useState("");
+	const [view, setView] = useState<"side" | "slider">("side");
+	const [slider, setSlider] = useState(50);
 
 	useEffect(() => {
 		if (!open || photos.length < 2) {
@@ -185,47 +188,134 @@ export function PhotoCompare() {
 						</Select>
 					</div>
 
-					<div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-3">
-						<div className="space-y-2">
-							{left ? (
-								<>
-									<img
-										src={left.url}
-										alt={m.photo_alt({
-											date: formatDate(left.takenOn, "long"),
-										})}
-										className="aspect-[3/4] w-full rounded-lg border object-cover"
-									/>
-									<PhotoMeta
-										date={left.takenOn}
-										weightKg={leftWeightKg}
-										unit={unit}
-									/>
-								</>
-							) : null}
+					<ToggleGroup
+						type="single"
+						size="sm"
+						value={view}
+						onValueChange={(value) => {
+							if (value) {
+								setView(value as "side" | "slider");
+							}
+						}}
+						aria-label={m.compare_view()}
+					>
+						<ToggleGroupItem value="side">
+							{m.compare_side_by_side()}
+						</ToggleGroupItem>
+						<ToggleGroupItem value="slider">
+							{m.compare_slider()}
+						</ToggleGroupItem>
+					</ToggleGroup>
+
+					{view === "side" ? (
+						<div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-3">
+							<div className="space-y-2">
+								{left ? (
+									<>
+										<img
+											src={left.url}
+											alt={m.photo_alt({
+												date: formatDate(left.takenOn, "long"),
+											})}
+											className="aspect-[3/4] w-full rounded-lg border object-cover"
+										/>
+										<PhotoMeta
+											date={left.takenOn}
+											weightKg={leftWeightKg}
+											unit={unit}
+										/>
+									</>
+								) : null}
+							</div>
+
+							<CompareDelta deltaKg={deltaKg} dayCount={dayCount} unit={unit} />
+
+							<div className="space-y-2">
+								{right ? (
+									<>
+										<img
+											src={right.url}
+											alt={m.photo_alt({
+												date: formatDate(right.takenOn, "long"),
+											})}
+											className="aspect-[3/4] w-full rounded-lg border object-cover"
+										/>
+										<PhotoMeta
+											date={right.takenOn}
+											weightKg={rightWeightKg}
+											unit={unit}
+										/>
+									</>
+								) : null}
+							</div>
 						</div>
-
-						<CompareDelta deltaKg={deltaKg} dayCount={dayCount} unit={unit} />
-
-						<div className="space-y-2">
-							{right ? (
-								<>
+					) : (
+						<div className="space-y-3">
+							<div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg border bg-muted">
+								{right ? (
 									<img
 										src={right.url}
 										alt={m.photo_alt({
 											date: formatDate(right.takenOn, "long"),
 										})}
-										className="aspect-[3/4] w-full rounded-lg border object-cover"
+										className="aspect-[3/4] w-full object-cover"
 									/>
-									<PhotoMeta
-										date={right.takenOn}
-										weightKg={rightWeightKg}
-										unit={unit}
+								) : null}
+								{left ? (
+									<img
+										src={left.url}
+										alt={m.photo_alt({
+											date: formatDate(left.takenOn, "long"),
+										})}
+										className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+										style={{
+											clipPath: `inset(0 ${100 - slider}% 0 0)`,
+										}}
 									/>
-								</>
-							) : null}
+								) : null}
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute inset-y-0 w-0.5 bg-background shadow-[0_0_0_1px_rgba(0,0,0,0.3)]"
+									style={{ left: `${slider}%` }}
+								/>
+								<input
+									type="range"
+									min={0}
+									max={100}
+									step={1}
+									value={slider}
+									onChange={(event) => setSlider(Number(event.target.value))}
+									aria-label={m.compare_slider_label()}
+									className="absolute inset-x-3 bottom-3 z-10 w-[calc(100%-1.5rem)] cursor-ew-resize accent-primary"
+								/>
+							</div>
+							<div className="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-2">
+								<div>
+									{left ? (
+										<PhotoMeta
+											date={left.takenOn}
+											weightKg={leftWeightKg}
+											unit={unit}
+										/>
+									) : null}
+								</div>
+								<CompareDelta
+									deltaKg={deltaKg}
+									dayCount={dayCount}
+									unit={unit}
+								/>
+								<div>
+									{right ? (
+										<PhotoMeta
+											date={right.takenOn}
+											weightKg={rightWeightKg}
+											unit={unit}
+										/>
+									) : null}
+								</div>
+							</div>
 						</div>
-					</div>
+					)}
 				</DialogContent>
 			</Dialog>
 		</>
