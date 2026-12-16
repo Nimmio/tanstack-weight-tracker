@@ -8,9 +8,15 @@ import { authClient } from "#/lib/auth-client";
 import type {
 	UpdateHeightInput,
 	UpdateSettingsInput,
+	UpdateWeeklySummaryInput,
 	WeightUnit,
 } from "./schemas";
-import { getSettings, updateHeight, updateSettings } from "./server/settings";
+import {
+	getSettings,
+	updateHeight,
+	updateSettings,
+	updateWeeklySummary,
+} from "./server/settings";
 
 /** Cache keys include the user ID so data never crosses sessions. */
 export const settingsKeys = {
@@ -90,6 +96,28 @@ export function useUpdateHeight() {
 
 	return useMutation({
 		mutationFn: (input: UpdateHeightInput) => updateHeight({ data: input }),
+		onSuccess: async (data) => {
+			if (userId) {
+				queryClient.setQueryData(settingsKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+		},
+	});
+}
+
+/**
+ * Toggles the signed-in user's weekly summary email preference.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useUpdateWeeklySummary() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: UpdateWeeklySummaryInput) =>
+			updateWeeklySummary({ data: input }),
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(settingsKeys.detail(userId), data);

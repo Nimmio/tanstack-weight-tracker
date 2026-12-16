@@ -173,12 +173,22 @@ describe("cron endpoint handler", () => {
 		const first = await handleReminderCron(request(), now);
 
 		expect(first.status).toBe(200);
-		expect(await first.json()).toEqual({ sent: 1, skipped: 0, failed: 0 });
+		expect(await first.json()).toEqual({
+			sent: 1,
+			skipped: 0,
+			failed: 0,
+			weeklySummaries: { sent: 0, skipped: 0, failed: 0 },
+		});
 		expect(mocks.sendEmail).toHaveBeenCalledOnce();
 
 		const second = await handleReminderCron(request(), now);
 		expect(second.status).toBe(200);
-		expect(await second.json()).toEqual({ sent: 0, skipped: 1, failed: 0 });
+		expect(await second.json()).toEqual({
+			sent: 0,
+			skipped: 1,
+			failed: 0,
+			weeklySummaries: { sent: 0, skipped: 0, failed: 0 },
+		});
 		expect(mocks.sendEmail).toHaveBeenCalledOnce();
 	});
 });

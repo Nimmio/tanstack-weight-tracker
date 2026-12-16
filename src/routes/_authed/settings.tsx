@@ -32,6 +32,7 @@ import {
 	useWeightUnit,
 } from "#/features/settings/queries";
 import { deleteAccount } from "#/features/settings/server/account";
+import { WeeklySummarySetting } from "#/features/summary/components/WeeklySummarySetting";
 import { useWeights } from "#/features/weights/queries";
 import { authClient } from "#/lib/auth-client";
 import { downloadCsv } from "#/lib/csv";
@@ -156,6 +157,11 @@ function SettingsPage() {
 			</Card>
 
 			<ReminderSettingsCard emailConfigured={emailConfigured} />
+
+			<WeeklySummarySetting
+				initialEnabled={settings.data?.weeklySummary ?? false}
+				emailConfigured={emailConfigured}
+			/>
 
 			<Card>
 				<CardHeader>
