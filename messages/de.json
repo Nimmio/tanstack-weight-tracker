@@ -52,6 +52,7 @@
   "current_weight": "Aktuelles Gewicht",
   "goal": "Ziel",
   "remaining": "Verbleibend",
+  "estimated_goal_date": "Geschätztes Zieldatum: {date}",
   "weekly_trend": "Wochentrend",
   "progress": "Fortschritt",
   "not_set": "Nicht gesetzt",

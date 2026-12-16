@@ -52,6 +52,7 @@
   "current_weight": "Current weight",
   "goal": "Goal",
   "remaining": "Remaining",
+  "estimated_goal_date": "Estimated goal date: {date}",
   "weekly_trend": "Weekly trend",
   "progress": "Progress",
   "not_set": "Not set",

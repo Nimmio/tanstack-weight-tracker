@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { StatsCards } from "./StatsCards";
 
 const entries = [
@@ -30,7 +30,20 @@ const goal = {
 	updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
+const entry = (date: string, weightKg: number) => ({
+	id: `entry-${date}`,
+	date,
+	weightKg,
+	note: null,
+	createdAt: `${date}T00:00:00.000Z`,
+	updatedAt: `${date}T00:00:00.000Z`,
+});
+
 describe("StatsCards", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("shows current, goal, remaining, progress, and trend", () => {
 		render(
 			<StatsCards
@@ -84,5 +97,56 @@ describe("StatsCards", () => {
 		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Set goal" }));
 		expect(onOpenGoal).toHaveBeenCalledOnce();
+	});
+
+	it("shows an estimated goal date when trending toward the goal", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 15, 12));
+		const goalWithoutDate = { ...goal, targetDate: null };
+
+		render(
+			<StatsCards
+				entries={[
+					entry("2026-01-01", 80),
+					entry("2026-01-08", 79),
+					entry("2026-01-15", 78),
+				]}
+				goal={goalWithoutDate}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+			/>,
+		);
+
+		expect(
+			screen.getByText("Estimated goal date: March 12, 2026"),
+		).toBeInTheDocument();
+	});
+
+	it("hides the estimated goal date for flat or wrong-direction trends", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 15, 12));
+		const flat = [
+			entry("2026-01-01", 75),
+			entry("2026-01-08", 75),
+			entry("2026-01-15", 75),
+		];
+		const { rerender } = render(
+			<StatsCards entries={flat} goal={goal} unit="KG" onOpenGoal={vi.fn()} />,
+		);
+		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
+
+		rerender(
+			<StatsCards
+				entries={[
+					entry("2026-01-01", 75),
+					entry("2026-01-08", 76),
+					entry("2026-01-15", 77),
+				]}
+				goal={goal}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+			/>,
+		);
+		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
 	});
 });

@@ -17,6 +17,7 @@ import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import {
 	currentWeight,
+	estimatedGoalDate,
 	percentComplete,
 	remainingKg,
 	weeklyTrend,
@@ -84,7 +85,8 @@ export function StatsCards({
 			)
 		: null;
 
-	const goalHint = goal?.targetDate
+	const eta = effectiveGoal ? estimatedGoalDate(points, effectiveGoal) : null;
+	const targetDateHint = goal?.targetDate
 		? [
 				m.by_date({ date: formatDate(goal.targetDate, "long") }),
 				daysLeft !== null && daysLeft >= 0
@@ -94,6 +96,11 @@ export function StatsCards({
 				.filter(Boolean)
 				.join(" · ")
 		: null;
+	const etaHint = eta
+		? m.estimated_goal_date({ date: formatDate(eta, "long") })
+		: null;
+	const goalHint =
+		[targetDateHint, etaHint].filter(Boolean).join(" · ") || null;
 
 	const trendMagnitude =
 		trend === null ? null : toDisplay(Math.abs(trend), unit);
