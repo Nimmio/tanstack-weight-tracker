@@ -17,6 +17,8 @@ export function localizeValidationMessage(message: string): string {
 			return m.password_required();
 		case "Use at least 12 characters":
 			return m.password_min();
+		case "The password you entered has been compromised. Please choose a different password.":
+			return m.password_compromised();
 		case "Name is required":
 			return m.name_required();
 		case "Name is too long":
@@ -47,6 +49,18 @@ export function localizeValidationMessage(message: string): string {
 			return m.import_error_too_many_rows();
 		case "No valid rows to import":
 			return m.import_error_no_valid_rows();
+		case "Current password is required":
+			return m.current_password_required();
+		case "Invalid password":
+			return m.invalid_password();
+		case "Email is the same":
+			return m.email_same();
+		case "Email already in use":
+			return m.email_already_in_use();
+		case "Email is not configured":
+			return m.change_email_not_configured();
+		case "Unable to send confirmation email":
+			return m.change_email_error();
 		default:
 			break;
 	}

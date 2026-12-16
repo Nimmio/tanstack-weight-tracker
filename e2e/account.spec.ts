@@ -1,6 +1,41 @@
 import { expect, test } from "@playwright/test";
 import { E2E_PASSWORD, signUp } from "./helpers";
 
+test("changes the password and signs in with the new one", async ({ page }) => {
+	const email = await signUp(page);
+	const newPassword = "new-correct-horse-battery";
+
+	await page.goto("/settings");
+	await page.waitForFunction(
+		() => document.documentElement.dataset.hydrated === "true",
+	);
+	await expect(page.getByText("Chrome", { exact: false })).toBeVisible();
+	await expect(page.getByText("Current", { exact: true })).toBeVisible();
+
+	await page.getByLabel("Current password").fill(E2E_PASSWORD);
+	await page.getByLabel("New password").fill(newPassword);
+	await page.getByLabel("Confirm password").fill(newPassword);
+	await page
+		.getByRole("switch", { name: "Sign out all other sessions" })
+		.click();
+	await page.getByRole("button", { name: "Change password" }).click();
+	await expect(page.getByText("Password updated")).toBeVisible();
+
+	await page.context().clearCookies();
+	await page.goto("/login");
+	await page.waitForFunction(
+		() => document.documentElement.dataset.hydrated === "true",
+	);
+	await page.getByLabel("Email").fill(email);
+	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.getByRole("alert")).toBeVisible();
+
+	await page.getByLabel("Password", { exact: true }).fill(newPassword);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page).toHaveURL(/\/$/);
+});
+
 test("deletes the account and blocks the old credentials", async ({ page }) => {
 	const email = await signUp(page);
 

@@ -19,6 +19,7 @@ import { Route as AuthedHistoryRouteImport } from './routes/_authed/history'
 import { Route as AuthedPhotosRouteImport } from './routes/_authed/photos'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as ApiHealthzRouteImport } from './routes/api/healthz'
+import { Route as ApiAccountConfirmEmailRouteImport } from './routes/api/account/confirm-email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronRemindersRouteImport } from './routes/api/cron/reminders'
 import { Route as ApiRemindersUnsubscribeRouteImport } from './routes/api/reminders/unsubscribe'
@@ -72,6 +73,11 @@ const ApiHealthzRoute = ApiHealthzRouteImport.update({
   path: '/api/healthz',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAccountConfirmEmailRoute = ApiAccountConfirmEmailRouteImport.update({
+  id: '/api/account/confirm-email',
+  path: '/api/account/confirm-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/photos': typeof AuthedPhotosRoute
   '/settings': typeof AuthedSettingsRoute
   '/api/healthz': typeof ApiHealthzRoute
+  '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthedSettingsRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/': typeof AuthedIndexRoute
+  '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/_authed/settings': typeof AuthedSettingsRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
@@ -144,6 +153,7 @@ export interface FileRouteTypes {
     | '/photos'
     | '/settings'
     | '/api/healthz'
+    | '/api/account/confirm-email'
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/healthz'
     | '/'
+    | '/api/account/confirm-email'
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/_authed/settings'
     | '/api/healthz'
     | '/_authed/'
+    | '/api/account/confirm-email'
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   ApiHealthzRoute: typeof ApiHealthzRoute
+  ApiAccountConfirmEmailRoute: typeof ApiAccountConfirmEmailRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronRemindersRoute: typeof ApiCronRemindersRoute
   ApiRemindersUnsubscribeRoute: typeof ApiRemindersUnsubscribeRoute
@@ -262,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthzRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/account/confirm-email': {
+      id: '/api/account/confirm-email'
+      path: '/api/account/confirm-email'
+      fullPath: '/api/account/confirm-email'
+      preLoaderRoute: typeof ApiAccountConfirmEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -310,6 +330,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   ApiHealthzRoute: ApiHealthzRoute,
+  ApiAccountConfirmEmailRoute: ApiAccountConfirmEmailRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronRemindersRoute: ApiCronRemindersRoute,
   ApiRemindersUnsubscribeRoute: ApiRemindersUnsubscribeRoute,
