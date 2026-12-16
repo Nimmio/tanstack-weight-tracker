@@ -63,6 +63,7 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `EMAIL_DEBUG_LOG` | Log redacted delivery hints; token URLs are never logged. |
 | `SMTP_URL` | Optional SMTP connection URL for outbound mail. |
 | `EMAIL_FROM` | Sender address for outbound mail; required when `SMTP_URL` is set. |
+| `CRON_SECRET` | Shared secret for the reminder worker endpoint (`x-cron-secret`). |
 | `REQUIRE_EMAIL_VERIFICATION` | Require email verification before sign-in (default `true`). |
 
 Validation lives in `src/env.ts`, so missing or malformed values fail fast.
@@ -93,6 +94,35 @@ redacted delivery hint.
 Configure SPF and DKIM for the sending domain at your mail provider so reset
 messages do not land in spam. On the bundled Unraid compose stack, pass
 `SMTP_URL` and `EMAIL_FROM` through `.env` (see `.env.unraid.example`).
+
+## Reminders
+
+Users can opt into daily email reminders on the Settings page: choose a time
+and weekdays in their own timezone. Reminders are email-only today and are
+skipped when the user has already logged a weight for their local day or when a
+reminder was already sent that day. Every reminder includes a signed
+unsubscribe link. If email is not configured, the Settings card explains that
+nothing will be sent until SMTP is set up.
+
+The worker runs on demand from a protected endpoint. Set `CRON_SECRET` (for
+example `openssl rand -base64 32`) and call the endpoint every 5 minutes from
+cron, a systemd timer, or a scheduler. Leave `CRON_SECRET` unset to disable it.
+
+```bash
+curl -fsS -X POST \
+  -H "x-cron-secret: $CRON_SECRET" \
+  https://tracker.example.com/api/cron/reminders
+```
+
+Example crontab entry:
+
+```cron
+*/5 * * * * curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" https://tracker.example.com/api/cron/reminders >/dev/null
+```
+
+The endpoint returns JSON counts `{ "sent", "skipped", "failed" }`. Sends are
+claimed atomically before delivery so overlapping scheduler runs cannot send
+twice; a failed send releases the claim for the next run.
 
 ## Installable PWA and offline behavior
 

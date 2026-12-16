@@ -20,6 +20,8 @@ import { Route as AuthedPhotosRouteImport } from './routes/_authed/photos'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as ApiHealthzRouteImport } from './routes/api/healthz'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronRemindersRouteImport } from './routes/api/cron/reminders'
+import { Route as ApiRemindersUnsubscribeRouteImport } from './routes/api/reminders/unsubscribe'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -75,6 +77,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronRemindersRoute = ApiCronRemindersRouteImport.update({
+  id: '/api/cron/reminders',
+  path: '/api/cron/reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRemindersUnsubscribeRoute = ApiRemindersUnsubscribeRouteImport.update({
+  id: '/api/reminders/unsubscribe',
+  path: '/api/reminders/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthedSettingsRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
+  '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -99,6 +113,8 @@ export interface FileRoutesByTo {
   '/api/healthz': typeof ApiHealthzRoute
   '/': typeof AuthedIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
+  '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +129,8 @@ export interface FileRoutesById {
   '/api/healthz': typeof ApiHealthzRoute
   '/_authed/': typeof AuthedIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
+  '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +145,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/healthz'
     | '/api/auth/$'
+    | '/api/cron/reminders'
+    | '/api/reminders/unsubscribe'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -139,6 +159,8 @@ export interface FileRouteTypes {
     | '/api/healthz'
     | '/'
     | '/api/auth/$'
+    | '/api/cron/reminders'
+    | '/api/reminders/unsubscribe'
   id:
     | '__root__'
     | '/_authed'
@@ -152,6 +174,8 @@ export interface FileRouteTypes {
     | '/api/healthz'
     | '/_authed/'
     | '/api/auth/$'
+    | '/api/cron/reminders'
+    | '/api/reminders/unsubscribe'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -162,6 +186,8 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   ApiHealthzRoute: typeof ApiHealthzRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronRemindersRoute: typeof ApiCronRemindersRoute
+  ApiRemindersUnsubscribeRoute: typeof ApiRemindersUnsubscribeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -243,6 +269,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/reminders': {
+      id: '/api/cron/reminders'
+      path: '/api/cron/reminders'
+      fullPath: '/api/cron/reminders'
+      preLoaderRoute: typeof ApiCronRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reminders/unsubscribe': {
+      id: '/api/reminders/unsubscribe'
+      path: '/api/reminders/unsubscribe'
+      fullPath: '/api/reminders/unsubscribe'
+      preLoaderRoute: typeof ApiRemindersUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -271,6 +311,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   ApiHealthzRoute: ApiHealthzRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronRemindersRoute: ApiCronRemindersRoute,
+  ApiRemindersUnsubscribeRoute: ApiRemindersUnsubscribeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

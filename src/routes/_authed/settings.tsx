@@ -18,6 +18,8 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { getAuthConfig } from "#/features/auth/server/config";
+import { ReminderSettingsCard } from "#/features/reminders/components/ReminderSettingsCard";
 import { NameForm } from "#/features/settings/components/NameForm";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import {
@@ -35,6 +37,7 @@ import { getLocale, setLocale } from "#/paraglide/runtime";
 
 export const Route = createFileRoute("/_authed/settings")({
 	head: () => ({ meta: [{ title: m.title_settings() }] }),
+	loader: () => getAuthConfig(),
 	component: SettingsPage,
 });
 
@@ -50,6 +53,7 @@ const THEMES: Array<{ value: ThemeMode; label: () => string }> = [
  * @returns The settings page.
  */
 function SettingsPage() {
+	const { emailConfigured } = Route.useLoaderData();
 	const { data: session } = authClient.useSession();
 	const { data: entries = [] } = useWeights();
 	const unit = useWeightUnit();
@@ -122,6 +126,8 @@ function SettingsPage() {
 					/>
 				</CardContent>
 			</Card>
+
+			<ReminderSettingsCard emailConfigured={emailConfigured} />
 
 			<Card>
 				<CardHeader>

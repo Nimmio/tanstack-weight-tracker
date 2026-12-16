@@ -131,6 +131,14 @@ export function createAppEnv(
 					}
 				}, "SMTP_URL must be an smtp:// or smtps:// URL")
 				.optional(),
+			/**
+			 * Shared secret for the reminder cron endpoint, sent as the
+			 * `x-cron-secret` header. Unset disables the endpoint.
+			 */
+			CRON_SECRET: z
+				.string()
+				.min(32, "CRON_SECRET must be at least 32 characters")
+				.optional(),
 			/** Sender address for outbound mail, for example `noreply@example.com`. */
 			EMAIL_FROM: z
 				.string()
