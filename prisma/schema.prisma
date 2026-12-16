@@ -92,9 +92,11 @@ model UserSettings {
   id         String     @id @default(cuid())
   userId     String     @unique
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  weightUnit WeightUnit @default(KG)
-  heightCm   Float?
-  createdAt  DateTime   @default(now())
+  weightUnit        WeightUnit @default(KG)
+  heightCm          Float?
+  weeklySummary     Boolean    @default(false)
+  lastSummarySentOn DateTime?
+  createdAt         DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
   @@map("user_settings")
