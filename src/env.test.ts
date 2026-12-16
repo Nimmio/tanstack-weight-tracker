@@ -64,6 +64,52 @@ describe("env", () => {
 			createAppEnv({ ...validEnv, TRUSTED_ORIGINS: "*" }, true),
 		).toThrow("Invalid environment variables");
 	});
+
+	it("accepts SMTP settings when EMAIL_FROM is present", () => {
+		const env = createAppEnv(
+			{
+				...validEnv,
+				SMTP_URL: "smtps://user:pass@smtp.example.com:465",
+				EMAIL_FROM: "Weight Tracker <noreply@example.com>",
+			},
+			true,
+		);
+
+		expect(env.SMTP_URL).toBe("smtps://user:pass@smtp.example.com:465");
+		expect(env.EMAIL_FROM).toBe("Weight Tracker <noreply@example.com>");
+	});
+
+	it("requires EMAIL_FROM when SMTP_URL is set", () => {
+		expect(() =>
+			createAppEnv({ ...validEnv, SMTP_URL: "smtp://localhost:1025" }, true),
+		).toThrow("Invalid environment variables");
+	});
+
+	it("rejects an unsupported SMTP_URL scheme", () => {
+		expect(() =>
+			createAppEnv(
+				{
+					...validEnv,
+					SMTP_URL: "https://smtp.example.com",
+					EMAIL_FROM: "noreply@example.com",
+				},
+				true,
+			),
+		).toThrow("Invalid environment variables");
+	});
+
+	it("rejects a malformed EMAIL_FROM address", () => {
+		expect(() =>
+			createAppEnv(
+				{
+					...validEnv,
+					SMTP_URL: "smtp://localhost:1025",
+					EMAIL_FROM: "not an address",
+				},
+				true,
+			),
+		).toThrow("Invalid environment variables");
+	});
 });
 
 describe("isPrivateHostname", () => {

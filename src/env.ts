@@ -114,6 +114,34 @@ export function createAppEnv(
 				.enum(["true", "false"])
 				.default("false")
 				.transform((value) => value === "true"),
+			/**
+			 * Optional SMTP connection URL, for example
+			 * `smtp://user:pass@smtp.example.com:587` or
+			 * `smtps://user:pass@smtp.example.com:465`. Requires EMAIL_FROM.
+			 */
+			SMTP_URL: z
+				.string()
+				.min(1)
+				.refine((value) => {
+					try {
+						const protocol = new URL(value).protocol;
+						return protocol === "smtp:" || protocol === "smtps:";
+					} catch {
+						return false;
+					}
+				}, "SMTP_URL must be an smtp:// or smtps:// URL")
+				.optional(),
+			/** Sender address for outbound mail, for example `noreply@example.com`. */
+			EMAIL_FROM: z
+				.string()
+				.trim()
+				.min(1)
+				.refine((value) => {
+					const match = /^.+<([^<>]+)>$/.exec(value);
+					const address = (match ? match[1] : value).trim();
+					return z.email().safeParse(address).success;
+				}, "EMAIL_FROM must be an email address")
+				.optional(),
 		},
 
 		/**
@@ -128,6 +156,19 @@ export function createAppEnv(
 
 		runtimeEnv,
 		emptyStringAsUndefined: true,
+		createFinalSchema: (shape, isServer) => {
+			const schema = z.object(shape);
+			if (!isServer) return schema;
+			return schema.superRefine((values, ctx) => {
+				if (values.SMTP_URL && !values.EMAIL_FROM) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["EMAIL_FROM"],
+						message: "EMAIL_FROM is required when SMTP_URL is set",
+					});
+				}
+			});
+		},
 	});
 }
 
