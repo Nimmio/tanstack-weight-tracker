@@ -1,7 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildSeries } from "../buildSeries";
-import { fillNearestWeight, filterByRange, WeightChart } from "./WeightChart";
+import {
+	fillNearestWeight,
+	filterByRange,
+	getYAxisDomain,
+	WeightChart,
+} from "./WeightChart";
 
 const series = buildSeries(
 	[
@@ -32,7 +37,95 @@ describe("fillNearestWeight", () => {
 	});
 });
 
+const chartEntry = (
+	id: string,
+	date: string,
+	weightKg: number,
+	note: string | null = null,
+) => ({
+	id,
+	date,
+	weightKg,
+	note,
+	createdAt: `${date}T00:00:00.000Z`,
+	updatedAt: `${date}T00:00:00.000Z`,
+});
+
+describe("getYAxisDomain", () => {
+	it("uses proportional padding for a narrow range", () => {
+		const [low, high] = getYAxisDomain([70, 72], null) ?? [];
+
+		expect(low).toBe(69.5);
+		expect(high).toBe(72.5);
+	});
+
+	it("includes the goal value in the range", () => {
+		const [low, high] = getYAxisDomain([70, 72], 60) ?? [];
+
+		expect(low).toBeLessThanOrEqual(60);
+		expect(high).toBeGreaterThanOrEqual(72);
+	});
+});
+
 describe("WeightChart", () => {
+	it("shows a hint with fewer than three points in the range", () => {
+		render(
+			<WeightChart
+				entries={[chartEntry("e1", "2026-01-01", 75)]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.getByText("Not enough data in this range."),
+		).toBeInTheDocument();
+	});
+
+	it("hides the hint with at least three points in the range", () => {
+		render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 75),
+					chartEntry("e2", "2026-01-08", 74),
+					chartEntry("e3", "2026-01-15", 73),
+				]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.queryByText("Not enough data in this range."),
+		).not.toBeInTheDocument();
+	});
+
+	it("keeps the screen-reader summary for the selected range", () => {
+		render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-08", 78),
+					chartEntry("e3", "2026-01-15", 75),
+				]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.getByText(
+				"Weight went from 80.0 kg to 75.0 kg over the selected range.",
+			),
+		).toBeInTheDocument();
+	});
+
 	it("renders an accessible chart with range controls", () => {
 		render(
 			<WeightChart

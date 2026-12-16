@@ -1,6 +1,7 @@
 export type WeightLike = {
 	date: string;
 	weightKg: number;
+	note?: string | null;
 };
 
 export type PhotoLike = {
@@ -12,6 +13,7 @@ export type PhotoLike = {
 export type ChartPoint = {
 	date: string;
 	weightKg: number | null;
+	note: string | null;
 	photos: PhotoLike[];
 };
 
@@ -33,10 +35,12 @@ export function buildSeries(
 		const existing = byDate.get(weight.date);
 		if (existing) {
 			existing.weightKg = weight.weightKg;
+			existing.note = weight.note ?? null;
 		} else {
 			byDate.set(weight.date, {
 				date: weight.date,
 				weightKg: weight.weightKg,
+				note: weight.note ?? null,
 				photos: [],
 			});
 		}
@@ -50,6 +54,7 @@ export function buildSeries(
 			byDate.set(photo.takenOn, {
 				date: photo.takenOn,
 				weightKg: null,
+				note: null,
 				photos: [photo],
 			});
 		}

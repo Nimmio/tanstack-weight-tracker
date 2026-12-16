@@ -79,6 +79,7 @@
   "weight_series_label": "Gewicht ({unit})",
   "goal_line_label": "Ziel {value} {unit}",
   "chart_summary": "Das Gewicht ging im gewählten Zeitraum von {from} auf {to}.",
+  "chart_not_enough_data": "Nicht genug Daten in diesem Zeitraum.",
   "n_photo_days": "{count} Fototage",
   "greeting": "Hallo {name}, hier ist dein Fortschritt",
   "set_goal_banner_body": "Lege ein Zielgewicht fest, um verbleibendes Gewicht und Fortschritt zu sehen.",

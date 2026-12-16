@@ -14,7 +14,6 @@ import {
 	type ChartConfig,
 	ChartContainer,
 	ChartTooltip,
-	ChartTooltipContent,
 } from "#/components/ui/chart";
 import {
 	Popover,
@@ -31,6 +30,7 @@ import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { buildSeries, type ChartPoint } from "../buildSeries";
+import { WeightTooltipContent } from "./WeightTooltip";
 
 export type RangeKey = "30" | "90" | "365" | "all";
 
@@ -84,6 +84,29 @@ export function fillNearestWeight(series: ChartPoint[]): ChartPoint[] {
 	});
 }
 
+/**
+ * Builds a padded Y-axis domain proportional to the data range, keeping the
+ * goal value inside the chart when present.
+ *
+ * @param values - Weight values in display units.
+ * @param goalValue - The goal value in display units, or null.
+ * @returns Rounded lower and upper bounds, or undefined without values.
+ */
+export function getYAxisDomain(
+	values: number[],
+	goalValue: number | null,
+): [number, number] | undefined {
+	const points = goalValue !== null ? [...values, goalValue] : values;
+	if (points.length === 0) {
+		return undefined;
+	}
+	const min = Math.min(...points);
+	const max = Math.max(...points);
+	const padding = Math.max(0.5, (max - min) * 0.15);
+	const round = (value: number) => Math.round(value * 10) / 10;
+	return [round(min - padding), round(max + padding)];
+}
+
 type WeightChartProps = {
 	entries: WeightEntryDto[];
 	photos: PhotoWithUrl[];
@@ -115,19 +138,16 @@ export function WeightChart({
 	);
 	const symbol = unitSymbol(unit);
 	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
-	const yDomain: AxisDomain = goalValue
-		? [
-				(min: number) => Math.floor(Math.min(min, goalValue) - 1),
-				(max: number) => Math.ceil(max + 1),
-			]
-		: [
-				(min: number) => Math.floor(min - 1),
-				(max: number) => Math.ceil(max + 1),
-			];
 	const data = series.map((point) => ({
 		...point,
 		weight: point.weightKg === null ? null : toDisplay(point.weightKg, unit),
 	}));
+	const displayWeights = data
+		.map((point) => point.weight)
+		.filter((weight): weight is number => weight !== null);
+	const yDomain = getYAxisDomain(displayWeights, goalValue) as
+		| AxisDomain
+		| undefined;
 
 	const config = {
 		weight: {
@@ -214,7 +234,7 @@ export function WeightChart({
 						/>
 						<ChartTooltip
 							cursor={false}
-							content={<ChartTooltipContent indicator="line" />}
+							content={<WeightTooltipContent unit={symbol} />}
 						/>
 						{goal && goalValue !== null ? (
 							<ReferenceLine
@@ -272,6 +292,12 @@ export function WeightChart({
 					</LineChart>
 				</ChartContainer>
 			</figure>
+
+			{weightedPoints.length < 3 ? (
+				<p className="text-sm text-muted-foreground">
+					{m.chart_not_enough_data()}
+				</p>
+			) : null}
 
 			{onPhotoDayClick && photoPoints.length > 0 ? (
 				<div className="flex flex-wrap items-center gap-2 text-sm">
