@@ -66,12 +66,31 @@ Validation lives in `src/env.ts`, so missing or malformed values fail fast.
 Production also rejects low-entropy secrets, short S3 secrets, and empty
 database passwords.
 
-Password-reset links are bearer credentials and are never written to the log.
-Without a configured mail provider, generate a one-time link on the host:
+## Admin recovery
 
-```bash
-npm run user:reset-link -- user@example.com
-```
+Password-reset links are bearer credentials and are never written to the log.
+This build does not include an outbound email provider yet, so the forgot-password
+screen tells users that email is not configured instead of promising an email
+that will never arrive.
+
+To recover an account, an administrator can generate a one-time reset link on
+the host:
+
+1. Open a shell where the app's environment variables are available (for a
+   container deployment, use `docker compose exec app sh` or the equivalent for
+   your setup).
+2. Run:
+
+   ```bash
+   npm run user:reset-link -- user@example.com
+   ```
+
+3. Copy the printed `/reset-password?token=...` URL. It is valid for 60 minutes
+   and can be used once.
+4. Send the link to the account owner over a trusted channel. Ask them to open
+   it, choose a new password, and then sign in.
+5. Do not paste the link into logs, chat history, or issue trackers; anyone with
+   the link can reset that account's password until it expires.
 
 ## Scripts
 

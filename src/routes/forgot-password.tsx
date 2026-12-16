@@ -7,10 +7,12 @@ import {
 	CardTitle,
 } from "#/components/ui/card";
 import { ForgotPasswordForm } from "#/features/auth/components/ForgotPasswordForm";
+import { isEmailConfigured } from "#/lib/email";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/forgot-password")({
 	head: () => ({ meta: [{ title: "Reset password · Weight Tracker" }] }),
+	loader: () => ({ emailEnabled: isEmailConfigured() }),
 	component: ForgotPasswordPage,
 });
 
@@ -20,6 +22,8 @@ export const Route = createFileRoute("/forgot-password")({
  * @returns The forgot-password page.
  */
 function ForgotPasswordPage() {
+	const { emailEnabled } = Route.useLoaderData();
+
 	return (
 		<main
 			id="main"
@@ -28,10 +32,14 @@ function ForgotPasswordPage() {
 			<Card className="w-full max-w-md">
 				<CardHeader>
 					<CardTitle>{m.forgot_password_title()}</CardTitle>
-					<CardDescription>{m.forgot_password_description()}</CardDescription>
+					<CardDescription>
+						{emailEnabled
+							? m.forgot_password_description()
+							: m.forgot_password_unavailable_description()}
+					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<ForgotPasswordForm />
+					<ForgotPasswordForm emailEnabled={emailEnabled} />
 				</CardContent>
 			</Card>
 		</main>

@@ -231,6 +231,8 @@
   "forgot_password": "Passwort vergessen?",
   "forgot_password_title": "Passwort zurücksetzen",
   "forgot_password_description": "Gib deine E-Mail ein. Wenn ein Konto existiert, senden wir einen Link.",
+  "forgot_password_unavailable_description": "Das Zurücksetzen des Passworts per E-Mail ist auf diesem Server nicht verfügbar.",
+  "email_not_configured": "E-Mail ist auf diesem Server nicht eingerichtet. Bitte den Administrator, npm run user:reset-link auszuführen.",
   "send_reset_link": "Link senden",
   "sending": "Wird gesendet...",
   "reset_link_sent": "Wenn diese E-Mail existiert, haben wir einen Link gesendet.",
