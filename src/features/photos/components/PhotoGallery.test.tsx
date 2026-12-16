@@ -77,9 +77,13 @@ describe("PhotoGallery", () => {
 			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Change date" }));
-		fireEvent.change(screen.getByLabelText("New date"), {
-			target: { value: "2026-01-03" },
-		});
+		fireEvent.click(screen.getByLabelText("New date"));
+		fireEvent.click(
+			await screen.findByRole("button", { name: /January 3rd, 2026/ }),
+		);
+		expect(screen.getByLabelText("New date")).toHaveTextContent(
+			"January 3, 2026",
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Save date" }));
 
 		await waitFor(() => {
@@ -102,8 +106,11 @@ describe("PhotoGallery", () => {
 		fireEvent.click(
 			within(dialog).getByRole("button", { name: "Change date" }),
 		);
-		const dateInput = within(dialog).getByLabelText("New date");
-		fireEvent.keyDown(dateInput, { key: "ArrowRight" });
+		fireEvent.click(within(dialog).getByLabelText("New date"));
+		const dayButton = await screen.findByRole("button", {
+			name: /January 1st, 2026/,
+		});
+		fireEvent.keyDown(dayButton, { key: "ArrowRight" });
 		expect(within(dialog).getByText("1 / 2")).toBeInTheDocument();
 
 		fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
