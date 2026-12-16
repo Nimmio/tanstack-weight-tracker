@@ -195,12 +195,17 @@ export function WeightForm({
 					) : null}
 				</div>
 
-				<DatePickerField
-					id="weight-date"
-					label={m.date()}
-					value={date}
-					onChange={setDate}
-				/>
+				<div className="space-y-1">
+					<DatePickerField
+						id="weight-date"
+						label={m.date()}
+						value={date}
+						onChange={setDate}
+					/>
+					<p id="weight-date-hint" className="text-xs text-muted-foreground">
+						{m.one_entry_per_day_hint()}
+					</p>
+				</div>
 				{dateError ? (
 					<p role="alert" className="text-sm text-destructive">
 						{dateError}

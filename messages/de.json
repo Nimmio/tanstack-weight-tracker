@@ -119,6 +119,7 @@
   "save": "Speichern",
   "add_weight_title": "Gewicht eintragen",
   "add_weight_description": "Trage das heutige Gewicht ein oder wähle ein früheres Datum.",
+  "one_entry_per_day_hint": "Ein Wiegen pro Tag. Wenn du für denselben Tag erneut einträgst, kannst du den Eintrag aktualisieren.",
   "progress_photo_optional": "Fortschrittsfoto (optional)",
   "add_photo_description": "Lade ein Fortschrittsfoto allein oder zusammen mit einem Gewichtseintrag hoch.",
   "upload": "Hochladen",
