@@ -7,12 +7,15 @@ import {
 	CardTitle,
 } from "#/components/ui/card";
 import { ForgotPasswordForm } from "#/features/auth/components/ForgotPasswordForm";
-import { isEmailConfigured } from "#/lib/email";
+import { getAuthConfig } from "#/features/auth/server/config";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/forgot-password")({
 	head: () => ({ meta: [{ title: m.title_forgot_password() }] }),
-	loader: () => ({ emailEnabled: isEmailConfigured() }),
+	loader: async () => {
+		const { emailConfigured } = await getAuthConfig();
+		return { emailEnabled: emailConfigured };
+	},
 	component: ForgotPasswordPage,
 });
 

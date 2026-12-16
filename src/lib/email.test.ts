@@ -1,11 +1,37 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { isEmailConfigured, sendEmail } from "./email";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EmailDeliveryError, isEmailConfigured, sendEmail } from "./email";
+
+const mocks = vi.hoisted(() => ({
+	createTransport: vi.fn(),
+	sendMail: vi.fn(),
+	env: {
+		EMAIL_DEBUG_LOG: false,
+		SMTP_URL: undefined as string | undefined,
+		EMAIL_FROM: undefined as string | undefined,
+	},
+}));
+
+vi.mock("nodemailer", () => ({
+	default: {
+		createTransport: mocks.createTransport,
+	},
+}));
 
 vi.mock("#/env", () => ({
-	env: { EMAIL_DEBUG_LOG: false },
+	env: mocks.env,
 }));
 
 describe("email delivery", () => {
+	beforeEach(() => {
+		mocks.createTransport.mockReset();
+		mocks.sendMail.mockReset();
+		mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+		mocks.sendMail.mockResolvedValue({ messageId: "test-id" });
+		mocks.env.EMAIL_DEBUG_LOG = false;
+		mocks.env.SMTP_URL = undefined;
+		mocks.env.EMAIL_FROM = undefined;
+	});
+
 	afterEach(() => {
 		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
@@ -13,6 +39,92 @@ describe("email delivery", () => {
 
 	it("reports that no provider is configured", () => {
 		expect(isEmailConfigured()).toBe(false);
+	});
+
+	it("reports that a provider is configured when SMTP settings exist", () => {
+		mocks.env.SMTP_URL = "smtp://localhost:1025";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+
+		expect(isEmailConfigured()).toBe(true);
+	});
+
+	it("sends through the configured SMTP transport", async () => {
+		mocks.env.SMTP_URL = "smtp://user:pass@localhost:1026";
+		mocks.env.EMAIL_FROM = "Weight Tracker <noreply@example.com>";
+
+		await sendEmail({
+			to: "ada@example.com",
+			subject: "Reset your Weight Tracker password",
+			text: "Choose a new password: https://example.com/reset-password?token=secret-token",
+		});
+
+		expect(mocks.createTransport).toHaveBeenCalledWith(
+			"smtp://user:pass@localhost:1026",
+		);
+		expect(mocks.sendMail).toHaveBeenCalledWith({
+			from: "Weight Tracker <noreply@example.com>",
+			to: "ada@example.com",
+			subject: "Reset your Weight Tracker password",
+			text: "Choose a new password: https://example.com/reset-password?token=secret-token",
+		});
+	});
+
+	it("reuses the transport for later messages", async () => {
+		mocks.env.SMTP_URL = "smtp://localhost:1027";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+
+		await sendEmail({ to: "a@example.com", subject: "One", text: "Body" });
+		await sendEmail({ to: "b@example.com", subject: "Two", text: "Body" });
+
+		expect(mocks.createTransport).toHaveBeenCalledOnce();
+		expect(mocks.sendMail).toHaveBeenCalledTimes(2);
+	});
+
+	it("throws a typed error without logging the body when delivery fails", async () => {
+		mocks.env.SMTP_URL = "smtp://localhost:1028";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+		mocks.sendMail.mockRejectedValue(
+			Object.assign(new Error("token=secret-token rejected"), {
+				code: "EENVELOPE",
+			}),
+		);
+		const info = vi.spyOn(console, "info").mockImplementation(() => {});
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		await expect(
+			sendEmail({
+				to: "ada@example.com",
+				subject: "Reset your Weight Tracker password",
+				text: "Choose a new password: https://example.com/reset-password?token=secret-token",
+			}),
+		).rejects.toBeInstanceOf(EmailDeliveryError);
+
+		for (const spy of [info, error, warn, log]) {
+			for (const call of spy.mock.calls) {
+				expect(JSON.stringify(call)).not.toContain("secret-token");
+				expect(JSON.stringify(call)).not.toContain("reset-password");
+			}
+		}
+	});
+
+	it("does not include the message body in the delivery error", async () => {
+		mocks.env.SMTP_URL = "smtp://localhost:1029";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+		mocks.sendMail.mockRejectedValue(
+			new Error("https://example.com/reset-password?token=secret-token"),
+		);
+
+		const error = await sendEmail({
+			to: "ada@example.com",
+			subject: "Reset your Weight Tracker password",
+			text: "Choose a new password: https://example.com/reset-password?token=secret-token",
+		}).catch((caught: unknown) => caught);
+
+		expect(error).toBeInstanceOf(EmailDeliveryError);
+		expect(String(error)).not.toContain("secret-token");
+		expect(JSON.stringify(error)).not.toContain("secret-token");
 	});
 
 	it("logs a redacted hint outside production without token URLs", async () => {
@@ -33,6 +145,7 @@ describe("email delivery", () => {
 		expect(logged).toContain("ada@example.com");
 		expect(logged).not.toContain(tokenUrl);
 		expect(logged).not.toContain("secret-token");
+		expect(mocks.sendMail).not.toHaveBeenCalled();
 	});
 
 	it("does not claim delivery in production without a provider", async () => {

@@ -53,6 +53,9 @@ describe("ForgotPasswordForm", () => {
 		expect(
 			screen.getByText("If that email exists, we sent a reset link."),
 		).toBeInTheDocument();
+		expect(
+			screen.queryByText(/Email is not set up on this server/),
+		).not.toBeInTheDocument();
 	});
 
 	it("shows the same confirmation when the request fails", async () => {
