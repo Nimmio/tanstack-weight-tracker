@@ -114,29 +114,55 @@ function recentPoints(entries: WeightPoint[]): WeightPoint[] {
 }
 
 /**
- * Estimates the recent rate of change in kilograms per week.
+ * Returns the number of whole days between two plain dates.
+ *
+ * @param from - Earlier plain date.
+ * @param to - Later plain date.
+ * @returns The difference in days.
+ */
+function daysBetween(from: string, to: string): number {
+	return (
+		(new Date(`${to}T00:00:00Z`).getTime() -
+			new Date(`${from}T00:00:00Z`).getTime()) /
+		DAY_MS
+	);
+}
+
+/**
+ * Estimates the recent rate of change in kilograms per week using a
+ * least-squares linear regression over the last 28 days.
  *
  * @param entries - Weight points in any order.
- * @returns Kilograms per week, or null with fewer than two recent points.
+ * @returns Kilograms per week, or null with fewer than three recent points,
+ * a window shorter than seven days, or an undefined slope.
  */
 export function weeklyTrend(entries: WeightPoint[]): number | null {
 	const points = recentPoints(entries);
-	if (points.length < 2) {
+	if (points.length < 3) {
 		return null;
 	}
 
 	const first = points[0];
 	const last = points[points.length - 1];
-	const days =
-		(new Date(`${last.date}T00:00:00Z`).getTime() -
-			new Date(`${first.date}T00:00:00Z`).getTime()) /
-		DAY_MS;
-
-	if (days <= 0) {
+	if (daysBetween(first.date, last.date) < 7) {
 		return null;
 	}
 
-	return ((last.weightKg - first.weightKg) / days) * 7;
+	const xs = points.map((point) => daysBetween(first.date, point.date));
+	const ys = points.map((point) => point.weightKg);
+	const n = points.length;
+	const meanX = xs.reduce((sum, x) => sum + x, 0) / n;
+	const meanY = ys.reduce((sum, y) => sum + y, 0) / n;
+	const numerator = xs.reduce(
+		(sum, x, index) => sum + (x - meanX) * (ys[index] - meanY),
+		0,
+	);
+	const denominator = xs.reduce((sum, x) => sum + (x - meanX) ** 2, 0);
+	if (denominator === 0) {
+		return null;
+	}
+
+	return (numerator / denominator) * 7;
 }
 
 /**

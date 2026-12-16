@@ -14,6 +14,14 @@ const entries = [
 		updatedAt: "2026-01-01T00:00:00.000Z",
 	},
 	{
+		id: "entry-mid",
+		date: "2026-01-08",
+		weightKg: 77.5,
+		note: null,
+		createdAt: "2026-01-08T00:00:00.000Z",
+		updatedAt: "2026-01-08T00:00:00.000Z",
+	},
+	{
 		id: "entry-2",
 		date: "2026-01-15",
 		weightKg: 75,
@@ -82,6 +90,14 @@ describe("StatsCards", () => {
 			"50",
 		);
 		expect(screen.queryByText("Goal reached 🎉")).not.toBeInTheDocument();
+	});
+
+	it("shows not enough data with fewer than three entries", () => {
+		renderStats({
+			entries: [entry("2026-01-01", 80), entry("2026-01-15", 75)],
+		});
+
+		expect(screen.getByText("Not enough data")).toBeInTheDocument();
 	});
 
 	it("formats values in pounds", () => {

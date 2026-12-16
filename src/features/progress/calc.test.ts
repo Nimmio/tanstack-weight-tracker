@@ -92,15 +92,51 @@ describe("percentComplete", () => {
 });
 
 describe("weeklyTrend", () => {
-	it("returns null with fewer than two points", () => {
+	it("returns null with fewer than three points", () => {
 		expect(weeklyTrend([])).toBeNull();
 		expect(weeklyTrend([{ date: "2026-01-01", weightKg: 80 }])).toBeNull();
+		expect(
+			weeklyTrend([
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-02", weightKg: 79.5 },
+			]),
+		).toBeNull();
+	});
+
+	it("returns null with only two points over a long span", () => {
+		expect(
+			weeklyTrend([
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-15", weightKg: 78 },
+			]),
+		).toBeNull();
+	});
+
+	it("returns null when the points span less than seven days", () => {
+		expect(
+			weeklyTrend([
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-03", weightKg: 79.5 },
+				{ date: "2026-01-06", weightKg: 79 },
+			]),
+		).toBeNull();
+	});
+
+	it("returns null when all points share one day", () => {
+		expect(
+			weeklyTrend([
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-01", weightKg: 79.5 },
+				{ date: "2026-01-01", weightKg: 79 },
+			]),
+		).toBeNull();
 	});
 
 	it("calculates loss per week", () => {
 		expect(
 			weeklyTrend([
 				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-08", weightKg: 79 },
 				{ date: "2026-01-15", weightKg: 78 },
 			]),
 		).toBeCloseTo(-1, 10);
@@ -111,8 +147,25 @@ describe("weeklyTrend", () => {
 			weeklyTrend([
 				{ date: "2026-01-01", weightKg: 60 },
 				{ date: "2026-01-08", weightKg: 62 },
+				{ date: "2026-01-15", weightKg: 64 },
 			]),
 		).toBeCloseTo(2, 10);
+	});
+
+	it("stays close to the true slope with one outlier", () => {
+		const points = Array.from({ length: 29 }, (_, day) => ({
+			date: `2026-01-${String(day + 1).padStart(2, "0")}`,
+			weightKg: 80 - 0.1 * day,
+		}));
+		// A single water-weight spike on the last day flips the old
+		// last-minus-first estimate to a gain.
+		points[28] = { ...points[28], weightKg: 81 };
+
+		const trend = weeklyTrend(points);
+		expect(trend).not.toBeNull();
+		expect(trend).toBeLessThan(0);
+		expect(trend).toBeGreaterThan(-0.8);
+		expect(trend).toBeLessThan(-0.4);
 	});
 });
 
@@ -124,6 +177,7 @@ describe("estimatedGoalDate", () => {
 			estimatedGoalDate(
 				[
 					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-08", weightKg: 79 },
 					{ date: "2026-01-15", weightKg: 78 },
 				],
 				{ targetWeightKg: 70 },
@@ -138,19 +192,21 @@ describe("estimatedGoalDate", () => {
 				[
 					{ date: "2026-01-01", weightKg: 60 },
 					{ date: "2026-01-08", weightKg: 62 },
+					{ date: "2026-01-15", weightKg: 64 },
 				],
 				{ targetWeightKg: 70 },
 				today,
 			),
-		).toBe("2026-01-29");
+		).toBe("2026-01-22");
 	});
 
 	it("returns null when the goal is reached", () => {
 		expect(
 			estimatedGoalDate(
 				[
-					{ date: "2026-01-01", weightKg: 72 },
-					{ date: "2026-01-08", weightKg: 70 },
+					{ date: "2026-01-01", weightKg: 74 },
+					{ date: "2026-01-08", weightKg: 72 },
+					{ date: "2026-01-15", weightKg: 70 },
 				],
 				{ targetWeightKg: 70 },
 				today,
@@ -164,6 +220,7 @@ describe("estimatedGoalDate", () => {
 				[
 					{ date: "2026-01-01", weightKg: 70 },
 					{ date: "2026-01-08", weightKg: 72 },
+					{ date: "2026-01-15", weightKg: 74 },
 				],
 				{ targetWeightKg: 65 },
 				today,
