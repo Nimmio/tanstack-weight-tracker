@@ -16,9 +16,9 @@ import {
 } from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { NameForm } from "#/features/settings/components/NameForm";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import {
 	useUpdateWeightUnit,
@@ -56,7 +56,6 @@ function SettingsPage() {
 	const updateUnit = useUpdateWeightUnit();
 	const queryClient = useQueryClient();
 	const router = useRouter();
-	const [name, setName] = useState(session?.user.name ?? "");
 	const [mode, setMode] = useState<ThemeMode>("auto");
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [deletePassword, setDeletePassword] = useState("");
@@ -65,16 +64,6 @@ function SettingsPage() {
 	useEffect(() => {
 		setMode(getInitialMode());
 	}, []);
-
-	const saveName = async (event: React.FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		try {
-			await authClient.updateUser({ name });
-			toast.success(m.saved());
-		} catch {
-			toast.error(m.unable_save());
-		}
-	};
 
 	const exportData = () => {
 		const header = ["date", `weight (${unitSymbol(unit)})`, "note"];
@@ -117,17 +106,7 @@ function SettingsPage() {
 					<CardTitle className="text-base">{m.account_name()}</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<form className="flex flex-wrap items-end gap-2" onSubmit={saveName}>
-						<div className="min-w-48 flex-1 space-y-2">
-							<Label htmlFor="settings-name">{m.account_name()}</Label>
-							<Input
-								id="settings-name"
-								value={name}
-								onChange={(event) => setName(event.target.value)}
-							/>
-						</div>
-						<Button type="submit">{m.save()}</Button>
-					</form>
+					<NameForm initialName={session?.user.name ?? ""} />
 				</CardContent>
 			</Card>
 
@@ -153,7 +132,11 @@ function SettingsPage() {
 						type="button"
 						variant={getLocale() === "en" ? "default" : "outline"}
 						size="sm"
-						onClick={() => void setLocale("en")}
+						onClick={() => {
+							void Promise.resolve(setLocale("en")).then(() =>
+								toast.success(m.saved()),
+							);
+						}}
 					>
 						{m.english()}
 					</Button>
@@ -161,7 +144,11 @@ function SettingsPage() {
 						type="button"
 						variant={getLocale() === "de" ? "default" : "outline"}
 						size="sm"
-						onClick={() => void setLocale("de")}
+						onClick={() => {
+							void Promise.resolve(setLocale("de")).then(() =>
+								toast.success(m.saved()),
+							);
+						}}
 					>
 						{m.deutsch()}
 					</Button>
@@ -182,6 +169,7 @@ function SettingsPage() {
 							onClick={() => {
 								setMode(theme.value);
 								setThemeMode(theme.value);
+								toast.success(m.saved());
 							}}
 						>
 							{theme.label()}
