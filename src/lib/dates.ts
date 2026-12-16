@@ -54,6 +54,43 @@ export function isValidIsoDate(value: string): boolean {
 }
 
 /**
+ * Adds a number of calendar days to a plain date without local timezone math.
+ *
+ * @param iso - A `YYYY-MM-DD` calendar date.
+ * @param days - Days to add; negative values subtract.
+ * @returns The resulting `YYYY-MM-DD` date.
+ */
+export function addDaysIso(iso: string, days: number): string {
+	const [year, month, day] = iso.split("-").map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day + days));
+	return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Counts whole calendar days from one plain date to another.
+ *
+ * @param from - Earlier plain date.
+ * @param to - Later plain date.
+ * @returns The day difference.
+ */
+export function daysBetweenIso(from: string, to: string): number {
+	const fromMs = Date.UTC(...toDateParts(from));
+	const toMs = Date.UTC(...toDateParts(to));
+	return Math.round((toMs - fromMs) / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * Splits a `YYYY-MM-DD` string into year, month index, and day for Date.UTC.
+ *
+ * @param iso - A plain calendar date.
+ * @returns Tuple accepted by Date.UTC.
+ */
+function toDateParts(iso: string): [number, number, number] {
+	const [year, month, day] = iso.split("-").map(Number);
+	return [year, month - 1, day];
+}
+
+/**
  * Checks whether a plain date is after today.
  *
  * @param value - The date to check.

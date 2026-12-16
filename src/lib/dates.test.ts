@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	addDaysIso,
+	daysBetweenIso,
 	formatIsoDate,
 	isFutureIsoDate,
 	isValidIsoDate,
@@ -31,5 +33,17 @@ describe("dates", () => {
 		expect(isFutureIsoDate("2026-01-02", "2026-01-01")).toBe(true);
 		expect(isFutureIsoDate("2026-01-01", "2026-01-01")).toBe(false);
 		expect(isFutureIsoDate("2025-12-31", "2026-01-01")).toBe(false);
+	});
+
+	it("adds days across month and year boundaries", () => {
+		expect(addDaysIso("2026-01-31", 1)).toBe("2026-02-01");
+		expect(addDaysIso("2026-01-01", -1)).toBe("2025-12-31");
+		expect(addDaysIso("2024-02-28", 1)).toBe("2024-02-29");
+	});
+
+	it("counts days between plain dates", () => {
+		expect(daysBetweenIso("2026-01-01", "2026-01-08")).toBe(7);
+		expect(daysBetweenIso("2026-01-08", "2026-01-01")).toBe(-7);
+		expect(daysBetweenIso("2026-01-01", "2026-01-01")).toBe(0);
 	});
 });
