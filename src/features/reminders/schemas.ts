@@ -55,3 +55,4 @@ export const saveReminderSchema = z.object({
 });
 
 export type SaveReminderInput = z.infer<typeof saveReminderSchema>;
+export type SaveReminderFormInput = z.input<typeof saveReminderSchema>;
