@@ -64,6 +64,20 @@ describe("isGoalReached", () => {
 			true,
 		);
 	});
+
+	it("uses a target band for maintain goals", () => {
+		const maintain = {
+			targetWeightKg: 75,
+			type: "MAINTAIN" as const,
+			bandKg: 1,
+		};
+		expect(remainingKg(75, maintain)).toBe(0);
+		expect(remainingKg(76, maintain)).toBe(0);
+		expect(remainingKg(73.5, maintain)).toBe(0.5);
+		expect(remainingKg(77.5, maintain)).toBe(1.5);
+		expect(isGoalReached(74, maintain)).toBe(true);
+		expect(isGoalReached(73, maintain)).toBe(false);
+	});
 });
 
 describe("percentComplete", () => {

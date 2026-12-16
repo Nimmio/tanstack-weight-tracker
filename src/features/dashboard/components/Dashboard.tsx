@@ -8,7 +8,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { WeightChart } from "#/features/chart/components/WeightChart";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
-import { useGoal, useUpsertGoal } from "#/features/goal/queries";
+import { useGoal, useGoals, useUpsertGoal } from "#/features/goal/queries";
 import { usePhotos } from "#/features/photos/queries";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { StatsCards } from "#/features/progress/components/StatsCards";
@@ -30,12 +30,14 @@ import { m } from "#/paraglide/messages";
 export function Dashboard() {
 	const weights = useWeights();
 	const goal = useGoal();
+	const goals = useGoals();
 	const upsertGoal = useUpsertGoal();
 	const photos = usePhotos();
 	const unit = useWeightUnit();
 	const settings = useSettings();
 	const { data: session } = authClient.useSession();
 	const [goalOpen, setGoalOpen] = useState(false);
+	const [goalStartNew, setGoalStartNew] = useState(false);
 	const [visibleCount, setVisibleCount] = useState(5);
 	const [photoDay, setPhotoDay] = useState<{
 		date: string;
@@ -80,6 +82,7 @@ export function Dashboard() {
 	const entries = weights.data ?? [];
 	const photoList = photos.data ?? [];
 	const goalData = goal.data ?? null;
+	const goalHistory = goals.data ?? [];
 	const recentPhotos = photoList.slice(0, 6);
 	const visibleEntries = entries.slice(0, visibleCount);
 
@@ -118,7 +121,10 @@ export function Dashboard() {
 					type="button"
 					variant="outline"
 					size="sm"
-					onClick={() => setGoalOpen(true)}
+					onClick={() => {
+						setGoalStartNew(false);
+						setGoalOpen(true);
+					}}
 				>
 					<Target className="size-4" aria-hidden="true" />
 					{goalData ? m.edit_goal() : m.set_goal()}
@@ -132,7 +138,10 @@ export function Dashboard() {
 					entries={entries}
 					goal={goalData}
 					unit={unit}
-					onOpenGoal={() => setGoalOpen(true)}
+					onOpenGoal={(startNew) => {
+						setGoalStartNew(Boolean(startNew));
+						setGoalOpen(true);
+					}}
 					onMaintainWeight={maintainWeight}
 					maintaining={upsertGoal.isPending}
 					heightCm={settings.data?.heightCm ?? null}
@@ -154,7 +163,13 @@ export function Dashboard() {
 								{m.set_goal_banner_body()}
 							</p>
 						</div>
-						<Button type="button" onClick={() => setGoalOpen(true)}>
+						<Button
+							type="button"
+							onClick={() => {
+								setGoalStartNew(false);
+								setGoalOpen(true);
+							}}
+						>
 							{m.set_goal()}
 						</Button>
 					</CardContent>
@@ -167,6 +182,7 @@ export function Dashboard() {
 						entries={entries}
 						photos={photoList}
 						goal={goalData}
+						goals={goalHistory}
 						unit={unit}
 						onPhotoDayClick={(date, dayPhotos) =>
 							setPhotoDay({ date, photos: dayPhotos })
@@ -260,7 +276,11 @@ export function Dashboard() {
 				</Card>
 			) : null}
 
-			<GoalDialog open={goalOpen} onOpenChange={setGoalOpen} />
+			<GoalDialog
+				open={goalOpen}
+				onOpenChange={setGoalOpen}
+				startNew={goalStartNew}
+			/>
 			<PhotoDayDialog
 				date={photoDay?.date ?? null}
 				photos={photoDay?.photos ?? []}

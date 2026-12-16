@@ -26,6 +26,7 @@ const data: ExportData = {
 		},
 		settings: null,
 		goal: null,
+		goals: [],
 		weights: [],
 		measurements: [],
 		photos: [

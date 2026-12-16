@@ -3,13 +3,24 @@ import { DatePickerField } from "#/components/DatePickerField";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { parseIsoDate, todayIso } from "#/lib/dates";
 import { formatNumber } from "#/lib/format";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
-import { type UpsertGoalInput, upsertGoalSchema } from "../schemas";
+import {
+	type GoalType,
+	type UpsertGoalInput,
+	upsertGoalSchema,
+} from "../schemas";
+
+const GOAL_TYPES: Array<{ value: GoalType; label: () => string }> = [
+	{ value: "CUT", label: m.goal_type_cut },
+	{ value: "BULK", label: m.goal_type_bulk },
+	{ value: "MAINTAIN", label: m.goal_type_maintain },
+];
 
 type GoalFormProps = {
 	unit: WeightUnit;
@@ -17,10 +28,13 @@ type GoalFormProps = {
 		targetWeightKg?: number;
 		startWeightKg?: number | null;
 		targetDate?: string | null;
+		type?: GoalType;
+		bandKg?: number | null;
 	};
 	defaultStartWeightKg?: number;
 	currentWeightKg?: number;
 	isSubmitting?: boolean;
+	submitLabel?: string;
 	onSubmit: (values: UpsertGoalInput) => void | Promise<void>;
 	onCancel?: () => void;
 };
@@ -34,6 +48,7 @@ type GoalFormProps = {
  * @param props.defaultStartWeightKg - Oldest recorded weight used as a default.
  * @param props.currentWeightKg - Latest weight used for the rate hint.
  * @param props.isSubmitting - Disables controls during a mutation.
+ * @param props.submitLabel - Overrides the submit button label.
  * @param props.onSubmit - Receives validated kilograms.
  * @param props.onCancel - Optional cancel handler.
  * @returns The goal form.
@@ -44,6 +59,7 @@ export function GoalForm({
 	defaultStartWeightKg,
 	currentWeightKg,
 	isSubmitting = false,
+	submitLabel = m.save_goal(),
 	onSubmit,
 	onCancel,
 }: GoalFormProps) {
@@ -59,6 +75,12 @@ export function GoalForm({
 			: String(toDisplay(start, unit));
 	});
 	const [targetDate, setTargetDate] = useState(initialValues?.targetDate ?? "");
+	const [type, setType] = useState<GoalType>(initialValues?.type ?? "CUT");
+	const [band, setBand] = useState(
+		initialValues?.type === "MAINTAIN" && initialValues.bandKg !== undefined
+			? String(toDisplay(initialValues.bandKg ?? 1, unit))
+			: "",
+	);
 	const [error, setError] = useState<string | null>(null);
 
 	const target = Number(targetWeight.replace(",", "."));
@@ -96,10 +118,22 @@ export function GoalForm({
 			}
 		}
 
+		let bandKg: number | null = null;
+		if (type === "MAINTAIN" && band.trim()) {
+			const bandValue = Number(band.replace(",", "."));
+			if (!Number.isFinite(bandValue)) {
+				setError(m.band_min());
+				return;
+			}
+			bandKg = fromDisplay(bandValue, unit);
+		}
+
 		const parsed = upsertGoalSchema.safeParse({
 			targetWeightKg: fromDisplay(target, unit),
 			startWeightKg: start === null ? null : fromDisplay(start, unit),
 			targetDate: targetDate || null,
+			type,
+			bandKg,
 		});
 
 		if (!parsed.success) {
@@ -125,6 +159,27 @@ export function GoalForm({
 	return (
 		<form className="space-y-4" onSubmit={handleSubmit} noValidate>
 			<div className="space-y-2">
+				<p className="text-sm font-medium">{m.goal_type_label()}</p>
+				<ToggleGroup
+					type="single"
+					size="sm"
+					value={type}
+					onValueChange={(next) => {
+						if (next === "CUT" || next === "BULK" || next === "MAINTAIN") {
+							setType(next);
+						}
+					}}
+					aria-label={m.goal_type_label()}
+				>
+					{GOAL_TYPES.map((item) => (
+						<ToggleGroupItem key={item.value} value={item.value}>
+							{item.label()}
+						</ToggleGroupItem>
+					))}
+				</ToggleGroup>
+			</div>
+
+			<div className="space-y-2">
 				<Label htmlFor="goal-target">
 					{m.goal_target_weight({ unit: unitSymbol(unit) })}
 				</Label>
@@ -138,6 +193,26 @@ export function GoalForm({
 					onChange={(event) => setTargetWeight(event.target.value)}
 				/>
 			</div>
+
+			{type === "MAINTAIN" ? (
+				<div className="space-y-2">
+					<Label htmlFor="goal-band">
+						{m.goal_band({ unit: unitSymbol(unit) })}
+					</Label>
+					<Input
+						id="goal-band"
+						type="number"
+						inputMode="decimal"
+						step="0.1"
+						value={band}
+						onChange={(event) => setBand(event.target.value)}
+						aria-describedby="goal-band-hint"
+					/>
+					<p id="goal-band-hint" className="text-xs text-muted-foreground">
+						{m.goal_band_hint()}
+					</p>
+				</div>
+			) : null}
 
 			<div className="space-y-2">
 				<Label htmlFor="goal-start">
@@ -208,7 +283,7 @@ export function GoalForm({
 					</Button>
 				) : null}
 				<Button type="submit" disabled={isSubmitting}>
-					{isSubmitting ? m.saving() : m.save_goal()}
+					{isSubmitting ? m.saving() : submitLabel}
 				</Button>
 			</div>
 		</form>

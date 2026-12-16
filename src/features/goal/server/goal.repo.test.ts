@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "#/db";
 import { createTestUser, resetDatabase } from "#/test/db";
-import { getGoalForUser, upsertGoalForUser } from "./goal.repo";
+import {
+	completeGoalAndStartNew,
+	getActiveGoal,
+	getGoalForUser,
+	listGoalsForUser,
+	upsertGoalForUser,
+} from "./goal.repo";
 
 const goal = {
 	targetWeightKg: 70,
@@ -45,5 +52,58 @@ describe("goal repository", () => {
 
 		await upsertGoalForUser(userB.id, { targetWeightKg: 59 });
 		expect((await getGoalForUser(userA.id))?.targetWeightKg).toBe(70);
+	});
+
+	it("completes the active goal and starts a new phase in one transaction", async () => {
+		const user = await createTestUser();
+		const first = await upsertGoalForUser(user.id, {
+			...goal,
+			type: "CUT",
+		});
+
+		const second = await completeGoalAndStartNew(user.id, {
+			targetWeightKg: 78,
+			startWeightKg: 70,
+			type: "BULK",
+		});
+
+		expect(second.status).toBe("ACTIVE");
+		expect(second.type).toBe("BULK");
+		expect((await getActiveGoal(user.id))?.id).toBe(second.id);
+		const history = await listGoalsForUser(user.id);
+		expect(history.map((item) => item.id)).toEqual([second.id, first.id]);
+		expect(history[1]).toMatchObject({ status: "DONE", type: "CUT" });
+		expect(history[1]?.endedAt).toBeTruthy();
+	});
+
+	it("enforces at most one active goal per user in the database", async () => {
+		await prisma.$executeRawUnsafe(
+			`CREATE UNIQUE INDEX IF NOT EXISTS "goal_one_active_per_user" ON "goal"("userId") WHERE "status" = 'ACTIVE'`,
+		);
+		const user = await createTestUser();
+		await upsertGoalForUser(user.id, goal);
+
+		await expect(
+			prisma.goal.create({
+				data: {
+					userId: user.id,
+					targetWeightKg: 75,
+					status: "ACTIVE",
+				},
+			}),
+		).rejects.toThrow();
+	});
+
+	it("stores a target band for maintain goals", async () => {
+		const user = await createTestUser();
+		const maintain = await upsertGoalForUser(user.id, {
+			targetWeightKg: 75,
+			type: "MAINTAIN",
+			bandKg: 1.5,
+		});
+		expect(maintain).toMatchObject({
+			type: "MAINTAIN",
+			bandKg: 1.5,
+		});
 	});
 });

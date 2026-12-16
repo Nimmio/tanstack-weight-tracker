@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalDialog } from "./GoalDialog";
 
 const mocks = vi.hoisted(() => ({
@@ -8,10 +8,16 @@ const mocks = vi.hoisted(() => ({
 		targetWeightKg: number;
 		startWeightKg: number | null;
 		targetDate: string | null;
+		type: "CUT" | "BULK" | "MAINTAIN";
+		status: "ACTIVE" | "DONE";
+		bandKg: number | null;
+		endedAt: string | null;
 		createdAt: string;
 		updatedAt: string;
 	},
+	goals: [] as Array<Record<string, unknown>>,
 	upsert: vi.fn(),
+	startNew: vi.fn(),
 	onOpenChange: vi.fn(),
 }));
 
@@ -25,7 +31,9 @@ vi.mock("#/features/weights/queries", () => ({
 
 vi.mock("../queries", () => ({
 	useGoal: () => ({ data: mocks.goal }),
+	useGoals: () => ({ data: mocks.goals }),
 	useUpsertGoal: () => ({ mutateAsync: mocks.upsert, isPending: false }),
+	useStartNewGoal: () => ({ mutateAsync: mocks.startNew, isPending: false }),
 }));
 
 vi.mock("sonner", () => ({
@@ -33,6 +41,13 @@ vi.mock("sonner", () => ({
 }));
 
 describe("GoalDialog", () => {
+	beforeEach(() => {
+		mocks.goals = [];
+		mocks.upsert.mockReset();
+		mocks.startNew.mockReset();
+		mocks.onOpenChange.mockReset();
+	});
+
 	it("prompts for a goal and saves it", async () => {
 		mocks.goal = null;
 		mocks.upsert.mockResolvedValue({});
@@ -52,6 +67,8 @@ describe("GoalDialog", () => {
 				targetWeightKg: 70,
 				startWeightKg: null,
 				targetDate: null,
+				type: "CUT",
+				bandKg: null,
 			});
 		});
 		expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
@@ -63,6 +80,10 @@ describe("GoalDialog", () => {
 			targetWeightKg: 70,
 			startWeightKg: null,
 			targetDate: null,
+			type: "CUT",
+			status: "ACTIVE",
+			bandKg: null,
+			endedAt: null,
 			createdAt: "2026-01-01T00:00:00.000Z",
 			updatedAt: "2026-01-01T00:00:00.000Z",
 		};
@@ -71,5 +92,58 @@ describe("GoalDialog", () => {
 		expect(
 			screen.getByRole("heading", { name: "Edit goal" }),
 		).toBeInTheDocument();
+	});
+
+	it("shows goal history and supports starting a new phase", async () => {
+		mocks.goal = {
+			id: "goal-active",
+			targetWeightKg: 75,
+			startWeightKg: 80,
+			targetDate: null,
+			type: "MAINTAIN",
+			status: "ACTIVE",
+			bandKg: 1,
+			endedAt: null,
+			createdAt: "2026-02-01T00:00:00.000Z",
+			updatedAt: "2026-02-01T00:00:00.000Z",
+		};
+		mocks.goals = [
+			mocks.goal,
+			{
+				...mocks.goal,
+				id: "goal-done",
+				status: "DONE",
+				type: "CUT",
+				bandKg: null,
+				endedAt: "2026-01-31T12:00:00.000Z",
+				createdAt: "2026-01-01T00:00:00.000Z",
+			},
+		];
+		mocks.startNew.mockResolvedValue({});
+		render(<GoalDialog open startNew onOpenChange={mocks.onOpenChange} />);
+
+		expect(
+			screen.getByRole("heading", { name: "Start a new goal" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Goal history")).toBeInTheDocument();
+		expect(screen.getAllByText("Maintain").length).toBeGreaterThan(1);
+		expect(screen.getByText("75.0 kg ± 1.0 kg")).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "72" },
+		});
+		fireEvent.click(
+			screen.getByRole("button", { name: "Complete and start new" }),
+		);
+
+		await waitFor(() => {
+			expect(mocks.startNew).toHaveBeenCalledWith({
+				targetWeightKg: 72,
+				startWeightKg: null,
+				targetDate: null,
+				type: "CUT",
+				bandKg: null,
+			});
+		});
 	});
 });

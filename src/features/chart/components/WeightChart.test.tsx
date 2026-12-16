@@ -6,6 +6,7 @@ import {
 	fillNearestWeight,
 	filterByRange,
 	getYAxisDomain,
+	goalBoundaryDates,
 	WeightChart,
 } from "./WeightChart";
 
@@ -77,6 +78,37 @@ describe("getYAxisDomain", () => {
 
 		expect(low).toBeLessThanOrEqual(60);
 		expect(high).toBeGreaterThanOrEqual(72);
+	});
+});
+
+describe("goalBoundaryDates", () => {
+	it("returns unique sorted phase boundary dates", () => {
+		const base = {
+			targetWeightKg: 70,
+			startWeightKg: 80,
+			targetDate: null,
+			type: "CUT" as const,
+			status: "DONE" as const,
+			bandKg: null,
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		};
+		expect(
+			goalBoundaryDates([
+				{
+					...base,
+					id: "g1",
+					createdAt: "2026-01-01T12:00:00.000Z",
+					endedAt: "2026-02-01T12:00:00.000Z",
+				},
+				{
+					...base,
+					id: "g2",
+					status: "ACTIVE",
+					createdAt: "2026-02-01T12:00:00.000Z",
+					endedAt: null,
+				},
+			]),
+		).toEqual(["2026-01-01", "2026-02-01"]);
 	});
 });
 

@@ -36,6 +36,11 @@ vi.mock("#/features/weights/queries", () => ({
 }));
 vi.mock("#/features/goal/queries", () => ({
 	useGoal: () => mocks.goal,
+	useGoals: () => ({ data: [] }),
+	useStartNewGoal: () => ({
+		mutateAsync: vi.fn(),
+		isPending: false,
+	}),
 	useUpsertGoal: () => ({
 		mutateAsync: mocks.upsert,
 		isPending: false,
