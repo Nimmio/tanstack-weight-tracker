@@ -22,6 +22,7 @@ model User {
   goal          Goal?
   photos        Photo[]
   pendingUploads PendingUpload[]
+  reminderSetting ReminderSetting?
 
   @@map("user")
 }
@@ -142,6 +143,26 @@ model Photo {
 
   @@index([userId, takenOn])
   @@map("photo")
+}
+
+enum ReminderChannel {
+  EMAIL
+}
+
+model ReminderSetting {
+  id         String          @id @default(cuid())
+  userId     String          @unique
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled    Boolean         @default(false)
+  timeOfDay  String          @default("09:00")
+  weekdays   Int[]           @default([1, 2, 3, 4, 5, 6, 7])
+  timezone   String          @default("UTC")
+  channel    ReminderChannel @default(EMAIL)
+  lastSentOn DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@map("reminder_setting")
 }
 
 model PendingUpload {
