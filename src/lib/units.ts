@@ -3,6 +3,28 @@ import { formatNumber } from "#/lib/format";
 
 /** Number of pounds in one kilogram. */
 export const KG_TO_LB = 2.2046226218487757;
+/** Number of centimeters in one inch. */
+export const CM_PER_INCH = 2.54;
+
+/**
+ * Converts centimeters to inches.
+ *
+ * @param cm - Length in centimeters.
+ * @returns Length in inches.
+ */
+export function cmToIn(cm: number): number {
+	return cm / CM_PER_INCH;
+}
+
+/**
+ * Converts inches to centimeters.
+ *
+ * @param inches - Length in inches.
+ * @returns Length in centimeters.
+ */
+export function inToCm(inches: number): number {
+	return inches * CM_PER_INCH;
+}
 
 /**
  * Converts a weight in kilograms to pounds.

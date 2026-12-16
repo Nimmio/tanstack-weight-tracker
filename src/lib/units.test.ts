@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+	cmToIn,
 	formatWeight,
 	fromDisplay,
+	inToCm,
 	KG_TO_LB,
 	kgToLb,
 	lbToKg,
 	toDisplay,
 	unitSymbol,
 } from "./units";
+
+describe("cmToIn / inToCm", () => {
+	it("converts height units and round-trips", () => {
+		expect(cmToIn(2.54)).toBeCloseTo(1, 10);
+		expect(inToCm(12)).toBeCloseTo(30.48, 10);
+		expect(inToCm(cmToIn(175))).toBeCloseTo(175, 10);
+	});
+});
 
 describe("kgToLb / lbToKg", () => {
 	it("round-trips every conversion", () => {

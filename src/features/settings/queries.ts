@@ -5,8 +5,12 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { authClient } from "#/lib/auth-client";
-import type { UpdateSettingsInput, WeightUnit } from "./schemas";
-import { getSettings, updateSettings } from "./server/settings";
+import type {
+	UpdateHeightInput,
+	UpdateSettingsInput,
+	WeightUnit,
+} from "./schemas";
+import { getSettings, updateHeight, updateSettings } from "./server/settings";
 
 /** Cache keys include the user ID so data never crosses sessions. */
 export const settingsKeys = {
@@ -65,6 +69,27 @@ export function useUpdateWeightUnit() {
 
 	return useMutation({
 		mutationFn: (input: UpdateSettingsInput) => updateSettings({ data: input }),
+		onSuccess: async (data) => {
+			if (userId) {
+				queryClient.setQueryData(settingsKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+		},
+	});
+}
+
+/**
+ * Saves or clears the signed-in user's optional height and refreshes settings.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useUpdateHeight() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: UpdateHeightInput) => updateHeight({ data: input }),
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(settingsKeys.detail(userId), data);

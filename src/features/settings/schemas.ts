@@ -18,4 +18,16 @@ export const updateSettingsSchema = z.object({
 	weightUnit: weightUnitSchema,
 });
 
+/** Optional adult height in centimeters; null clears the saved height. */
+export const heightCmSchema = z
+	.number()
+	.min(100, "Height must be at least 100 cm")
+	.max(250, "Height must be at most 250 cm");
+
+/** Validation for updating the optional height. */
+export const updateHeightSchema = z.object({
+	heightCm: heightCmSchema.nullable(),
+});
+
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+export type UpdateHeightInput = z.infer<typeof updateHeightSchema>;

@@ -13,7 +13,7 @@ import { usePhotos } from "#/features/photos/queries";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
-import { useWeightUnit } from "#/features/settings/queries";
+import { useSettings, useWeightUnit } from "#/features/settings/queries";
 import { AddWeightButton } from "#/features/weights/components/AddWeightButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
@@ -32,6 +32,7 @@ export function Dashboard() {
 	const upsertGoal = useUpsertGoal();
 	const photos = usePhotos();
 	const unit = useWeightUnit();
+	const settings = useSettings();
 	const { data: session } = authClient.useSession();
 	const [goalOpen, setGoalOpen] = useState(false);
 	const [visibleCount, setVisibleCount] = useState(5);
@@ -133,6 +134,7 @@ export function Dashboard() {
 					onOpenGoal={() => setGoalOpen(true)}
 					onMaintainWeight={maintainWeight}
 					maintaining={upsertGoal.isPending}
+					heightCm={settings.data?.heightCm ?? null}
 				/>
 			)}
 

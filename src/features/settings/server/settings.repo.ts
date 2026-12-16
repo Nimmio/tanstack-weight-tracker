@@ -45,6 +45,24 @@ export async function updateSettingsForUser(
 }
 
 /**
+ * Saves or clears a user's optional height in centimeters.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param heightCm - Height in centimeters, or null to clear it.
+ * @returns The updated settings.
+ */
+export async function updateHeightForUser(
+	userId: string,
+	heightCm: number | null,
+) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: { heightCm },
+		create: { userId, heightCm },
+	});
+}
+
+/**
  * Deletes a user and every row that cascades from it.
  *
  * @param userId - The authenticated user's ID.
