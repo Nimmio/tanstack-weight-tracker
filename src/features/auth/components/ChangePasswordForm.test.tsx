@@ -1,0 +1,91 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ChangePasswordForm } from "./ChangePasswordForm";
+
+const mocks = vi.hoisted(() => ({
+	changePassword: vi.fn(),
+	toastSuccess: vi.fn(),
+}));
+
+vi.mock("../server/account", () => ({
+	changePassword: mocks.changePassword,
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: mocks.toastSuccess, error: vi.fn() },
+}));
+
+describe("ChangePasswordForm", () => {
+	beforeEach(() => {
+		mocks.changePassword.mockReset();
+		mocks.changePassword.mockResolvedValue({ changed: true });
+		mocks.toastSuccess.mockReset();
+	});
+
+	it("requires matching new passwords", async () => {
+		render(<ChangePasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "old-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "different-password-123" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+		expect(
+			await screen.findByText("Passwords do not match"),
+		).toBeInTheDocument();
+		expect(mocks.changePassword).not.toHaveBeenCalled();
+	});
+
+	it("changes the password and passes the revoke option", async () => {
+		render(<ChangePasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "old-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.click(
+			screen.getByRole("switch", { name: "Sign out all other sessions" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+		await waitFor(() => {
+			expect(mocks.changePassword).toHaveBeenCalledWith({
+				data: {
+					currentPassword: "old-correct-horse-battery",
+					newPassword: "new-correct-horse-battery",
+					revokeOtherSessions: true,
+				},
+			});
+		});
+		expect(mocks.toastSuccess).toHaveBeenCalledWith("Password updated");
+	});
+
+	it("shows the wrong-password error from the server", async () => {
+		mocks.changePassword.mockRejectedValue(new Error("Invalid password"));
+		render(<ChangePasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "wrong-password" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+		expect(await screen.findByText("Invalid password")).toBeInTheDocument();
+	});
+});

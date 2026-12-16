@@ -18,6 +18,9 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { ActiveSessionsCard } from "#/features/auth/components/ActiveSessionsCard";
+import { ChangeEmailForm } from "#/features/auth/components/ChangeEmailForm";
+import { ChangePasswordForm } from "#/features/auth/components/ChangePasswordForm";
 import { getAuthConfig } from "#/features/auth/server/config";
 import { ReminderSettingsCard } from "#/features/reminders/components/ReminderSettingsCard";
 import { HeightForm } from "#/features/settings/components/HeightForm";
@@ -116,6 +119,28 @@ function SettingsPage() {
 					<NameForm initialName={session?.user.name ?? ""} />
 				</CardContent>
 			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-base">
+						{m.change_password_title()}
+					</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<ChangePasswordForm />
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-base">{m.change_email_title()}</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<ChangeEmailForm emailConfigured={emailConfigured} />
+				</CardContent>
+			</Card>
+
+			<ActiveSessionsCard />
 
 			<Card>
 				<CardHeader>
