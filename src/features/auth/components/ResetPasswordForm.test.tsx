@@ -46,7 +46,7 @@ describe("ResetPasswordForm", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
 
 		expect(
-			await screen.findByText("Use at least 12 characters"),
+			await screen.findByText("Use at least 6 characters"),
 		).toBeInTheDocument();
 		expect(mocks.resetPassword).not.toHaveBeenCalled();
 	});

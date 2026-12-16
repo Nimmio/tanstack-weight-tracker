@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { changeEmailSchema, changePasswordSchema } from "./schemas";
+import {
+	changeEmailSchema,
+	changePasswordSchema,
+	signupFormSchema,
+	signupSchema,
+} from "./schemas";
 
 describe("account schemas", () => {
-	it("requires a current password and a 12-character new password", () => {
+	it("requires a current password and a six-character new password", () => {
 		expect(
 			changePasswordSchema.safeParse({
 				currentPassword: "",
@@ -16,10 +21,37 @@ describe("account schemas", () => {
 			}).success,
 		).toBe(false);
 		expect(
+			changePasswordSchema.safeParse({
+				currentPassword: "old-correct-horse-battery",
+				newPassword: "secret",
+			}).success,
+		).toBe(true);
+		expect(
 			changePasswordSchema.parse({
 				currentPassword: "old-correct-horse-battery",
 				newPassword: "new-correct-horse-battery",
 			}).revokeOtherSessions,
+		).toBe(false);
+	});
+
+	it("accepts a six-character signup password only when repeated", () => {
+		const base = {
+			name: "Ada",
+			email: "ada@example.com",
+			password: "secret",
+		};
+		expect(
+			signupSchema.safeParse({ ...base, confirmPassword: "secret" }).success,
+		).toBe(true);
+		expect(
+			signupSchema.safeParse({ ...base, confirmPassword: "other" }).success,
+		).toBe(true);
+		expect(
+			signupFormSchema.safeParse({ ...base, confirmPassword: "secret" })
+				.success,
+		).toBe(true);
+		expect(
+			signupFormSchema.safeParse({ ...base, confirmPassword: "other" }).success,
 		).toBe(false);
 	});
 

@@ -49,7 +49,7 @@ describe("SignupForm", () => {
 		expect(mocks.signUp).not.toHaveBeenCalled();
 	});
 
-	it("requires a password with at least twelve characters", async () => {
+	it("requires a password with at least six characters", async () => {
 		renderSignupForm();
 
 		fireEvent.change(screen.getByLabelText("Password"), {
@@ -57,8 +57,51 @@ describe("SignupForm", () => {
 		});
 
 		expect(
-			await screen.findByText("Use at least 12 characters"),
+			await screen.findByText("Use at least 6 characters"),
 		).toBeInTheDocument();
+	});
+
+	it("requires the password to be repeated", async () => {
+		renderSignupForm();
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Ada" },
+		});
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "secret1" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "secret2" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+		expect(
+			await screen.findByText("Passwords do not match"),
+		).toBeInTheDocument();
+		expect(mocks.signUp).not.toHaveBeenCalled();
+	});
+
+	it("requires the confirmation field", async () => {
+		renderSignupForm();
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Ada" },
+		});
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "secret1" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+		expect(
+			await screen.findByText("Confirm your password"),
+		).toBeInTheDocument();
+		expect(mocks.signUp).not.toHaveBeenCalled();
 	});
 
 	it("creates the account and asks the user to verify their email", async () => {
@@ -71,6 +114,9 @@ describe("SignupForm", () => {
 			target: { value: "ada@example.com" },
 		});
 		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
 			target: { value: "correct-horse-battery" },
 		});
 		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));

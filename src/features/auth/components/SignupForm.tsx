@@ -13,7 +13,7 @@ import { authClient } from "#/lib/auth-client";
 import { setPendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
-import { signupSchema } from "../schemas";
+import { signupFormSchema, signupSchema } from "../schemas";
 
 /**
  * Email/password sign-up form. New accounts get default settings lazily on the
@@ -37,9 +37,10 @@ export function SignupForm() {
 			name: "",
 			email: "",
 			password: "",
+			confirmPassword: "",
 		},
 		validators: {
-			onSubmit: signupSchema,
+			onSubmit: signupFormSchema,
 		},
 		onSubmit: async ({ value }) => {
 			setServerError(null);
@@ -76,6 +77,12 @@ export function SignupForm() {
 		{
 			name: "password" as const,
 			label: m.password(),
+			type: "password",
+			autoComplete: "new-password",
+		},
+		{
+			name: "confirmPassword" as const,
+			label: m.confirm_password(),
 			type: "password",
 			autoComplete: "new-password",
 		},
@@ -132,7 +139,8 @@ export function SignupForm() {
 						return (
 							<div className="space-y-2">
 								<Label htmlFor={field.name}>{config.label}</Label>
-								{config.name === "password" ? (
+								{config.name === "password" ||
+								config.name === "confirmPassword" ? (
 									<PasswordInput {...inputProps} autoFocus={false} />
 								) : (
 									<Input
