@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import {
 	CopyObjectCommand,
 	DeleteObjectCommand,
@@ -310,6 +311,37 @@ export async function readPhotoHeader(
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 	return response.Body.transformToByteArray();
+}
+
+/**
+ * Streams an object owned by the user for export without buffering the whole
+ * photo in memory.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The object key from the database.
+ * @returns A Node readable stream of the object body.
+ * @throws Error when the key does not belong to the user or has no body.
+ */
+export async function getPhotoObjectStream(
+	userId: string,
+	key: string,
+): Promise<Readable> {
+	if (!isUserPhotoKey(userId, key)) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	const response = await s3.send(
+		new GetObjectCommand({
+			Bucket: env.S3_BUCKET,
+			Key: key,
+		}),
+	);
+	if (!response.Body) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	const webStream = response.Body.transformToWebStream();
+	return Readable.fromWeb(
+		webStream as import("node:stream/web").ReadableStream<Uint8Array>,
+	);
 }
 
 /**
