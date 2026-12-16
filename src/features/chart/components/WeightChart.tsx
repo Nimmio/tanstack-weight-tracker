@@ -209,7 +209,11 @@ export function WeightChart({
 	const firstWeight = weightedPoints[0]?.weight;
 	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
 	const photoPoints = data.filter((point) => point.photos.length > 0);
-	const hasAverage = data.some((point) => point.avg !== null);
+	const averagePoints = data.filter(
+		(point): point is typeof point & { avg: number } => point.avg !== null,
+	);
+	const lastAverage = averagePoints[averagePoints.length - 1]?.avg;
+	const hasAverage = averagePoints.length > 0;
 
 	const openPhotoDay = (point: ChartPoint) => {
 		onPhotoDayClick?.(point.date, point.photos as PhotoWithUrl[]);
@@ -259,6 +263,13 @@ export function WeightChart({
 						{m.chart_summary({
 							from: `${formatNumber(firstWeight)} ${symbol}`,
 							to: `${formatNumber(lastWeight)} ${symbol}`,
+						})}
+					</p>
+				) : null}
+				{showAverage && lastAverage !== undefined ? (
+					<p className="sr-only">
+						{m.chart_summary_average({
+							average: `${formatNumber(lastAverage)} ${symbol}`,
 						})}
 					</p>
 				) : null}

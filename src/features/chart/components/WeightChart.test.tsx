@@ -127,6 +127,22 @@ describe("WeightChart", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("mentions the 7-day average in the screen-reader summary", () => {
+		render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.getByText("The 7-day average ended at 78.0 kg."),
+		).toBeInTheDocument();
+	});
+
 	it("keeps the screen-reader summary for the selected range", () => {
 		render(
 			<WeightChart
