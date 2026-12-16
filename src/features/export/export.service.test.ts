@@ -14,6 +14,7 @@ vi.mock("#/env", () => ({
 }));
 
 import { upsertGoalForUser } from "#/features/goal/server/goal.repo";
+import { upsertMeasurement } from "#/features/measurements/server/measurements.repo";
 import {
 	updateHeightForUser,
 	updateSettingsForUser,
@@ -47,6 +48,11 @@ describe("collectExportData", () => {
 		await createWeightEntry(userA.id, {
 			date: "2026-01-01",
 			weightKg: 73,
+		});
+		await upsertMeasurement(userA.id, {
+			date: "2026-01-01",
+			type: "WAIST",
+			value: 80,
 		});
 		const photoA = await prisma.photo.create({
 			data: {
@@ -94,6 +100,13 @@ describe("collectExportData", () => {
 			"2026-01-02",
 		]);
 		expect(data.json.weights).toHaveLength(2);
+		expect(data.json.measurements).toEqual([
+			expect.objectContaining({
+				date: "2026-01-01",
+				type: "WAIST",
+				value: 80,
+			}),
+		]);
 		expect(data.json.photos).toEqual([
 			{
 				id: photoA.id,
