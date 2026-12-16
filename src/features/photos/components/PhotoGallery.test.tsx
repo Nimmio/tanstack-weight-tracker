@@ -19,6 +19,8 @@ const photos = [
 		s3Key: "users/user-a/photos/photo-1.jpg",
 		takenOn: "2026-01-01",
 		weightEntryId: null,
+		angle: null,
+		note: null,
 		contentType: "image/jpeg",
 		sizeBytes: 1000,
 		createdAt: "2026-01-01T00:00:00.000Z",
@@ -29,6 +31,8 @@ const photos = [
 		s3Key: "users/user-a/photos/photo-2.jpg",
 		takenOn: "2026-01-02",
 		weightEntryId: null,
+		angle: null,
+		note: null,
 		contentType: "image/jpeg",
 		sizeBytes: 1000,
 		createdAt: "2026-01-02T00:00:00.000Z",
@@ -90,6 +94,46 @@ describe("PhotoGallery", () => {
 			expect(mocks.update).toHaveBeenCalledWith({
 				id: "photo-1",
 				takenOn: "2026-01-03",
+				angle: null,
+				note: null,
+			});
+		});
+	});
+
+	it("shows untagged old photos and filters by angle", () => {
+		render(<PhotoGallery />);
+
+		expect(screen.getAllByText("Untagged").length).toBeGreaterThan(0);
+		fireEvent.click(screen.getByRole("radio", { name: "Front" }));
+		expect(
+			screen.getByText("No photos match this filter."),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("radio", { name: "Untagged" }));
+		expect(
+			screen.getByRole("img", { name: "Progress on January 1, 2026" }),
+		).toBeInTheDocument();
+	});
+
+	it("edits the angle and note in the lightbox", async () => {
+		mocks.update.mockResolvedValue({});
+		render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Change date" }));
+		fireEvent.click(screen.getByRole("radio", { name: "Front" }));
+		fireEvent.change(screen.getByLabelText("Note (optional)"), {
+			target: { value: "  Morning  " },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+
+		await waitFor(() => {
+			expect(mocks.update).toHaveBeenCalledWith({
+				id: "photo-1",
+				takenOn: "2026-01-01",
+				angle: "FRONT",
+				note: "Morning",
 			});
 		});
 	});

@@ -1,12 +1,18 @@
 import { prisma } from "#/db";
 import { AppError } from "#/lib/errors";
-import type { ConfirmUploadInput, RelinkPhotosInput } from "../schemas";
+import type {
+	ConfirmUploadInput,
+	PhotoAngle,
+	RelinkPhotosInput,
+} from "../schemas";
 
 export type PhotoDto = {
 	id: string;
 	s3Key: string;
 	takenOn: string;
 	weightEntryId: string | null;
+	angle: PhotoAngle | null;
+	note: string | null;
 	contentType: string;
 	sizeBytes: number;
 	createdAt: string;
@@ -23,6 +29,8 @@ function toDto(row: {
 	s3Key: string;
 	takenOn: Date;
 	weightEntryId: string | null;
+	angle: PhotoAngle | null;
+	note: string | null;
 	contentType: string;
 	sizeBytes: number;
 	createdAt: Date;
@@ -32,6 +40,8 @@ function toDto(row: {
 		s3Key: row.s3Key,
 		takenOn: row.takenOn.toISOString().slice(0, 10),
 		weightEntryId: row.weightEntryId,
+		angle: row.angle,
+		note: row.note,
 		contentType: row.contentType,
 		sizeBytes: row.sizeBytes,
 		createdAt: row.createdAt.toISOString(),
@@ -203,6 +213,8 @@ export async function createPhoto(
 			contentType: input.contentType,
 			sizeBytes: input.sizeBytes,
 			weightEntryId: input.weightEntryId ?? null,
+			angle: input.angle ?? null,
+			note: input.note ?? null,
 		},
 	});
 	return toDto(row);
@@ -220,11 +232,22 @@ export async function createPhoto(
 export async function updatePhotoDate(
 	userId: string,
 	id: string,
-	takenOn: string,
+	input: {
+		takenOn: string;
+		angle?: PhotoAngle | null;
+		note?: string | null;
+	},
 ): Promise<PhotoDto> {
+	const data: {
+		takenOn: Date;
+		angle?: PhotoAngle | null;
+		note?: string | null;
+	} = { takenOn: new Date(`${input.takenOn}T00:00:00.000Z`) };
+	if (input.angle !== undefined) data.angle = input.angle;
+	if (input.note !== undefined) data.note = input.note;
 	const result = await prisma.photo.updateMany({
 		where: { id, userId },
-		data: { takenOn: new Date(`${takenOn}T00:00:00.000Z`) },
+		data,
 	});
 	if (result.count !== 1) {
 		throw new AppError("Not found", "NOT_FOUND");

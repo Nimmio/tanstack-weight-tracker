@@ -12,16 +12,21 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
+import { Input } from "#/components/ui/input";
+import { Label } from "#/components/ui/label";
 import { Progress } from "#/components/ui/progress";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { authClient } from "#/lib/auth-client";
 import { todayIso } from "#/lib/dates";
 import { compressImage } from "#/lib/image";
 import { uploadFileToS3 } from "#/lib/upload";
 import { m } from "#/paraglide/messages";
 import { photosKeys } from "../queries";
+import type { PhotoAngle } from "../schemas";
 import { confirmPhotoUpload, requestPhotoUpload } from "../server/photos";
 
 type ContentType = "image/jpeg" | "image/png" | "image/webp" | "image/heic";
+type AngleChoice = PhotoAngle | "NONE";
 
 export type AddPhotoDialogProps = {
 	open: boolean;
@@ -38,6 +43,8 @@ export type AddPhotoDialogProps = {
  */
 export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 	const [takenOn, setTakenOn] = useState(todayIso());
+	const [angle, setAngle] = useState<AngleChoice>("NONE");
+	const [note, setNote] = useState("");
 	const [files, setFiles] = useState<File[]>([]);
 	const [progress, setProgress] = useState(0);
 	const [status, setStatus] = useState<
@@ -80,6 +87,8 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 						contentType: compressed.type as ContentType,
 						sizeBytes: compressed.size,
 						weightEntryId: null,
+						angle: angle === "NONE" ? null : angle,
+						note: note.trim() ? note.trim() : null,
 					},
 				});
 			}
@@ -93,6 +102,8 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 				files.length > 1 ? m.photos_uploaded() : m.photo_uploaded(),
 			);
 			setFiles([]);
+			setAngle("NONE");
+			setNote("");
 			setStatus("idle");
 			onOpenChange(false);
 		} catch (uploadError) {
@@ -119,6 +130,49 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 						value={takenOn}
 						onChange={setTakenOn}
 					/>
+					<div className="space-y-2">
+						<p className="text-sm font-medium">{m.photo_angle_label()}</p>
+						<ToggleGroup
+							type="single"
+							size="sm"
+							value={angle}
+							onValueChange={(next) => {
+								if (
+									next === "NONE" ||
+									next === "FRONT" ||
+									next === "SIDE" ||
+									next === "BACK"
+								) {
+									setAngle(next);
+								}
+							}}
+							aria-label={m.photo_angle_label()}
+							className="flex flex-wrap gap-1"
+						>
+							<ToggleGroupItem value="NONE" className="min-h-10">
+								{m.photo_angle_untagged()}
+							</ToggleGroupItem>
+							<ToggleGroupItem value="FRONT" className="min-h-10">
+								{m.photo_angle_front()}
+							</ToggleGroupItem>
+							<ToggleGroupItem value="SIDE" className="min-h-10">
+								{m.photo_angle_side()}
+							</ToggleGroupItem>
+							<ToggleGroupItem value="BACK" className="min-h-10">
+								{m.photo_angle_back()}
+							</ToggleGroupItem>
+						</ToggleGroup>
+					</div>
+					<div className="space-y-2">
+						<Label htmlFor="photo-note">{m.note_optional()}</Label>
+						<Input
+							id="photo-note"
+							value={note}
+							onChange={(event) => setNote(event.target.value)}
+							maxLength={200}
+							disabled={busy}
+						/>
+					</div>
 					<PhotoPicker
 						id="photo-file"
 						files={files}

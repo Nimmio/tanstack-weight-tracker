@@ -1,5 +1,6 @@
 import { compressImage } from "#/lib/image";
 import { uploadFileToS3 } from "#/lib/upload";
+import type { PhotoAngle } from "./schemas";
 import { confirmPhotoUpload, requestPhotoUpload } from "./server/photos";
 
 const ACCEPTED_TYPES = new Set([
@@ -21,6 +22,8 @@ export async function uploadPhotoFile(input: {
 	file: File;
 	takenOn: string;
 	weightEntryId?: string | null;
+	angle?: PhotoAngle | null;
+	note?: string | null;
 }) {
 	const { file } = input;
 	if (!ACCEPTED_TYPES.has(file.type)) {
@@ -49,6 +52,8 @@ export async function uploadPhotoFile(input: {
 			contentType,
 			sizeBytes: compressed.size,
 			weightEntryId: input.weightEntryId ?? null,
+			angle: input.angle ?? null,
+			note: input.note ?? null,
 		},
 	});
 }

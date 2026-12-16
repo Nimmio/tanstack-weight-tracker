@@ -112,6 +112,8 @@ describe("collectExportData", () => {
 				id: photoA.id,
 				takenOn: "2026-01-01",
 				weightEntryId: null,
+				angle: null,
+				note: null,
 				contentType: "image/jpeg",
 				sizeBytes: 1234,
 				createdAt: photoA.createdAt.toISOString(),

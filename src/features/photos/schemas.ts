@@ -9,6 +9,12 @@ export const photoContentTypeSchema = z.enum([
 	"image/heic",
 ]);
 
+/** Optional pose angle tag for a progress photo. */
+export const photoAngleSchema = z.enum(["FRONT", "SIDE", "BACK"]);
+export type PhotoAngle = z.infer<typeof photoAngleSchema>;
+
+const photoNoteSchema = z.string().trim().max(200, "Note is too long");
+
 /** Client request for a presigned upload. */
 export const requestUploadSchema = z.object({
 	contentType: photoContentTypeSchema,
@@ -29,12 +35,16 @@ export const confirmUploadSchema = z.object({
 	contentType: photoContentTypeSchema,
 	sizeBytes: z.number().int().positive().max(MAX_PHOTO_BYTES),
 	weightEntryId: z.string().min(1).nullish(),
+	angle: photoAngleSchema.nullish(),
+	note: photoNoteSchema.nullish(),
 });
 
-/** Input for changing a photo's date. */
+/** Input for changing a photo's date and optional tags. */
 export const updatePhotoDateSchema = z.object({
 	id: z.string().min(1),
 	takenOn: entryDateSchema,
+	angle: photoAngleSchema.nullish(),
+	note: photoNoteSchema.nullish(),
 });
 
 /** Input for re-linking restored photos to a weight entry. */

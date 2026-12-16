@@ -205,7 +205,11 @@ export function updatePhotoDateForUser(
 	userId: string,
 	input: UpdatePhotoDateInput,
 ) {
-	return updatePhotoDate(userId, input.id, input.takenOn);
+	return updatePhotoDate(userId, input.id, {
+		takenOn: input.takenOn,
+		angle: input.angle,
+		note: input.note,
+	});
 }
 
 /**

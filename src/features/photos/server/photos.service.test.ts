@@ -144,6 +144,8 @@ describe("photo server logic", () => {
 
 		expect(photo.s3Key).toBe(uploadInput.key);
 		expect(photo.takenOn).toBe("2026-01-01");
+		expect(photo.angle).toBeNull();
+		expect(photo.note).toBeNull();
 		expect((await listPhotosForUser(user.id))[0].url).toBe(
 			"https://signed.example/get",
 		);
@@ -152,6 +154,30 @@ describe("photo server logic", () => {
 			uploadInput.key,
 			"image/jpeg",
 		);
+	});
+
+	it("stores and updates optional angle and note tags", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+
+		const created = await confirmUploadForUser(user.id, {
+			...uploadInput,
+			angle: "FRONT",
+			note: "Morning",
+		});
+		expect(created).toMatchObject({ angle: "FRONT", note: "Morning" });
+
+		const updated = await updatePhotoDateForUser(user.id, {
+			id: created.id,
+			takenOn: "2026-01-02",
+			angle: "SIDE",
+			note: "Changed",
+		});
+		expect(updated).toMatchObject({
+			takenOn: "2026-01-02",
+			angle: "SIDE",
+			note: "Changed",
+		});
 	});
 
 	it("refuses an upload request at the photo count limit", async () => {

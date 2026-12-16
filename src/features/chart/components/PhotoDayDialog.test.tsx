@@ -7,6 +7,8 @@ const photo = {
 	s3Key: "users/user-a/photos/photo-1.jpg",
 	takenOn: "2026-01-01",
 	weightEntryId: null,
+	angle: null,
+	note: null,
 	contentType: "image/jpeg",
 	sizeBytes: 1000,
 	createdAt: "2026-01-01T00:00:00.000Z",
