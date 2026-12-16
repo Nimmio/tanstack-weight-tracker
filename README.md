@@ -60,11 +60,12 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `TRUSTED_PROXY_HEADER` | Header a trusted reverse proxy overwrites; unset otherwise. |
 | `TRUSTED_ORIGINS` | Extra allowed browser origins, comma separated. |
 | `DISABLE_PWNED_CHECK` | Skip the outbound HaveIBeenPwned check. |
+| `EMAIL_ENABLED` | Master switch for outbound email; default `false`. |
 | `EMAIL_DEBUG_LOG` | Log redacted delivery hints; token URLs are never logged. |
-| `SMTP_URL` | Optional SMTP connection URL for outbound mail. |
+| `SMTP_URL` | SMTP connection URL for outbound mail; required when email is enabled. |
 | `EMAIL_FROM` | Sender address for outbound mail; required when `SMTP_URL` is set. |
 | `CRON_SECRET` | Shared secret for the reminder worker endpoint (`x-cron-secret`). |
-| `REQUIRE_EMAIL_VERIFICATION` | Require email verification before sign-in (default `true`). |
+| `REQUIRE_EMAIL_VERIFICATION` | Require email verification before sign-in when email is enabled (default `true`). |
 
 Validation lives in `src/env.ts`, so missing or malformed values fail fast.
 Production also rejects low-entropy secrets, short S3 secrets, and empty
@@ -72,10 +73,12 @@ database passwords.
 
 ## Email delivery
 
-Outbound email is optional. Set both `SMTP_URL` and `EMAIL_FROM` to enable
-password-reset and verification emails:
+Outbound email is optional and disabled by default (`EMAIL_ENABLED=false`).
+Set `EMAIL_ENABLED=true` together with `SMTP_URL` and `EMAIL_FROM` to enable
+password-reset, verification, change-email, reminder, and weekly-summary emails:
 
 ```bash
+EMAIL_ENABLED=true
 # STARTTLS on port 587
 SMTP_URL="smtp://user:password@smtp.example.com:587"
 # Implicit TLS on port 465
@@ -84,8 +87,9 @@ EMAIL_FROM="Weight Tracker <noreply@example.com>"
 ```
 
 With these values set, the forgot-password screen offers to send a reset link
-and the link arrives by email. Without them, the screen honestly says that
-email is not configured and points users to administrator recovery. A send
+and the link arrives by email. With email disabled, sign-up signs in immediately
+without verification, and email-dependent screens explain that email is off.
+`REQUIRE_EMAIL_VERIFICATION` only applies while `EMAIL_ENABLED=true`. A send
 failure does not change the forgot-password response, so it does not reveal
 whether an account exists. Reset and verification links are bearer credentials
 and are never written to the application log; `EMAIL_DEBUG_LOG=true` only logs a

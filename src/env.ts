@@ -51,8 +51,16 @@ export function createAppEnv(
 				.default("false")
 				.transform((value) => value === "true"),
 			/**
-			 * Email verification is required by default. A single-user, self-hosted
-			 * install without a mail provider can turn it off.
+			 * Master switch for outbound email features. When false (the default),
+			 * no email is sent and email-dependent features explain that email is off.
+			 */
+			EMAIL_ENABLED: z
+				.enum(["true", "false"])
+				.default("false")
+				.transform((value) => value === "true"),
+			/**
+			 * Require email verification before sign-in. Only takes effect when
+			 * EMAIL_ENABLED is true; email-disabled installs sign in immediately.
 			 */
 			REQUIRE_EMAIL_VERIFICATION: z
 				.enum(["true", "false"])
@@ -168,11 +176,25 @@ export function createAppEnv(
 			const schema = z.object(shape);
 			if (!isServer) return schema;
 			return schema.superRefine((values, ctx) => {
+				if (values.EMAIL_ENABLED && !values.SMTP_URL) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["SMTP_URL"],
+						message: "SMTP_URL is required when EMAIL_ENABLED is true",
+					});
+				}
 				if (values.SMTP_URL && !values.EMAIL_FROM) {
 					ctx.addIssue({
 						code: "custom",
 						path: ["EMAIL_FROM"],
 						message: "EMAIL_FROM is required when SMTP_URL is set",
+					});
+				}
+				if (values.EMAIL_ENABLED && !values.EMAIL_FROM) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["EMAIL_FROM"],
+						message: "EMAIL_FROM is required when EMAIL_ENABLED is true",
 					});
 				}
 			});

@@ -9,6 +9,8 @@ import { EmailDeliveryError, isEmailConfigured, sendEmail } from "./email";
 import { consumeRateLimit } from "./rate-limit";
 
 const isProduction = process.env.NODE_ENV === "production";
+const requireEmailVerification =
+	env.EMAIL_ENABLED && env.REQUIRE_EMAIL_VERIFICATION;
 const SIGN_IN_WINDOW_SECONDS = 60;
 const SIGN_IN_MAX_ATTEMPTS = isProduction ? 5 : 1000;
 
@@ -122,7 +124,7 @@ export const auth = betterAuth({
 		disableSignUp: !env.ALLOW_SIGNUP,
 		minPasswordLength: 6,
 		maxPasswordLength: 128,
-		requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
+		requireEmailVerification,
 		revokeSessionsOnPasswordReset: true,
 		sendResetPassword: async ({ user, url }) => {
 			if (!isEmailConfigured()) return;
@@ -136,7 +138,7 @@ export const auth = betterAuth({
 		},
 	},
 	emailVerification: {
-		sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
+		sendOnSignUp: requireEmailVerification,
 		sendVerificationEmail: async ({ user, url }) => {
 			if (!isEmailConfigured()) return;
 			void sendEmail({

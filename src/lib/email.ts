@@ -21,14 +21,14 @@ export class EmailDeliveryError extends Error {
 let cachedTransport: { smtpUrl: string; transporter: Transporter } | undefined;
 
 /**
- * Returns true when an outbound SMTP provider and sender address are
- * configured. The forgot-password screen uses this to either offer a reset
- * email or point users to administrator-assisted recovery.
+ * Returns true when outbound email is enabled in the environment and an SMTP
+ * provider and sender address are configured. Email-dependent screens use this
+ * to either offer email features or explain that email is off.
  *
- * @returns True when SMTP_URL and EMAIL_FROM are both set.
+ * @returns True when EMAIL_ENABLED, SMTP_URL, and EMAIL_FROM are all enabled.
  */
 export function isEmailConfigured(): boolean {
-	return Boolean(env.SMTP_URL && env.EMAIL_FROM);
+	return Boolean(env.EMAIL_ENABLED && env.SMTP_URL && env.EMAIL_FROM);
 }
 
 /**
