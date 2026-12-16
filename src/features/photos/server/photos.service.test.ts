@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "#/db";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
+import {
+	createWeightForUser,
+	removeWeightForUser,
+} from "#/features/weights/server/weights.service";
 import { MAX_BYTES_PER_USER, MAX_PHOTOS_PER_USER } from "#/lib/s3";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	confirmUploadForUser,
+	findPhotoForUser,
 	listPhotosForUser,
+	relinkPhotosForUser,
 	removePhotoForUser,
 	requestUploadForUser,
 	updatePhotoDateForUser,
@@ -333,6 +339,74 @@ describe("photo server logic", () => {
 			"image/jpeg",
 		);
 		expect(await prisma.pendingUpload.count()).toBe(0);
+	});
+
+	it("re-links a photo when an undone entry is restored", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+		const entry = await createWeightForUser(user.id, {
+			date: "2026-01-01",
+			weightKg: 70,
+		});
+		const photo = await confirmUploadForUser(user.id, {
+			...uploadInput,
+			weightEntryId: entry.id,
+		});
+		expect(photo.weightEntryId).toBe(entry.id);
+
+		await removeWeightForUser(user.id, entry.id);
+		expect(
+			(await findPhotoForUser(user.id, photo.id))?.weightEntryId,
+		).toBeNull();
+
+		const restored = await createWeightForUser(user.id, {
+			date: "2026-01-01",
+			weightKg: 70,
+		});
+		expect(
+			await relinkPhotosForUser(user.id, {
+				photoIds: [photo.id],
+				weightEntryId: restored.id,
+			}),
+		).toEqual({ linked: 1 });
+		expect((await findPhotoForUser(user.id, photo.id))?.weightEntryId).toBe(
+			restored.id,
+		);
+	});
+
+	it("does not re-link another user's photos or entries", async () => {
+		const userA = await createTestUser({ id: "user-a" });
+		const userB = await createTestUser({ id: "user-b" });
+		await seedPending(userA.id);
+		const entryA = await createWeightEntry(userA.id, {
+			date: "2026-01-01",
+			weightKg: 70,
+		});
+		const photoA = await confirmUploadForUser(userA.id, {
+			...uploadInput,
+			weightEntryId: entryA.id,
+		});
+		const entryB = await createWeightEntry(userB.id, {
+			date: "2026-01-01",
+			weightKg: 80,
+		});
+
+		await expect(
+			relinkPhotosForUser(userB.id, {
+				photoIds: [photoA.id],
+				weightEntryId: entryB.id,
+			}),
+		).rejects.toThrow("Not found");
+		expect((await findPhotoForUser(userA.id, photoA.id))?.weightEntryId).toBe(
+			entryA.id,
+		);
+
+		await expect(
+			relinkPhotosForUser(userB.id, {
+				photoIds: [photoA.id],
+				weightEntryId: entryA.id,
+			}),
+		).rejects.toThrow("Not found");
 	});
 
 	it("counts open pending uploads against the quota", async () => {

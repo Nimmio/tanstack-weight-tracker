@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { m } from "#/paraglide/messages";
 import { overwriteGetLocale } from "#/paraglide/runtime";
 import { WeightTable } from "./WeightTable";
@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	remove: vi.fn(),
 	create: vi.fn(),
+	relink: vi.fn(),
 	toastSuccess: vi.fn(),
+	photos: [] as Array<{ id: string; weightEntryId: string | null }>,
 }));
 
 vi.mock("../queries", () => ({
@@ -30,6 +32,11 @@ vi.mock("#/lib/auth-client", () => ({
 
 vi.mock("#/features/photos/queries", () => ({
 	photosKeys: { list: (userId: string) => ["photos", userId] },
+	usePhotos: () => ({ data: mocks.photos }),
+}));
+
+vi.mock("#/features/photos/server/photos", () => ({
+	relinkPhotos: mocks.relink,
 }));
 
 vi.mock("#/features/photos/upload-photo", () => ({
@@ -60,6 +67,15 @@ const entries = [
 ];
 
 describe("WeightTable", () => {
+	beforeEach(() => {
+		mocks.update.mockReset();
+		mocks.remove.mockReset();
+		mocks.create.mockReset();
+		mocks.relink.mockReset();
+		mocks.toastSuccess.mockReset();
+		mocks.photos = [];
+	});
+
 	afterEach(() => {
 		overwriteGetLocale(() => "en");
 	});
@@ -137,6 +153,37 @@ describe("WeightTable", () => {
 				date: "2026-01-02",
 				weightKg: 72.4,
 				note: "Morning",
+			});
+		});
+	});
+
+	it("re-links photos when undo restores an entry", async () => {
+		mocks.remove.mockResolvedValue({ removed: true });
+		mocks.create.mockResolvedValue({ id: "entry-restored" });
+		mocks.relink.mockResolvedValue({ linked: 1 });
+		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		render(<WeightTable entries={entries} unit="KG" />);
+
+		fireEvent.click(
+			screen.getAllByRole("button", {
+				name: /Delete entry from/,
+			})[0],
+		);
+		await waitFor(() => {
+			expect(mocks.remove).toHaveBeenCalledWith("entry-1");
+		});
+
+		const options = mocks.toastSuccess.mock.calls.at(-1)?.[1] as {
+			action: { onClick: () => void };
+		};
+		options.action.onClick();
+
+		await waitFor(() => {
+			expect(mocks.relink).toHaveBeenCalledWith({
+				data: {
+					photoIds: ["photo-1"],
+					weightEntryId: "entry-restored",
+				},
 			});
 		});
 	});

@@ -29,7 +29,8 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
-import { photosKeys } from "#/features/photos/queries";
+import { photosKeys, usePhotos } from "#/features/photos/queries";
+import { relinkPhotos } from "#/features/photos/server/photos";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { authClient } from "#/lib/auth-client";
@@ -63,6 +64,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
+	const photos = usePhotos().data ?? [];
 
 	const changeFor = useCallback(
 		(entry: WeightEntryDto) => {
@@ -75,6 +77,9 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 
 	const handleDelete = useCallback(
 		(entry: WeightEntryDto) => {
+			const photoIds = photos
+				.filter((photo) => photo.weightEntryId === entry.id)
+				.map((photo) => photo.id);
 			void removeWeight
 				.mutateAsync(entry.id)
 				.then(() => {
@@ -88,7 +93,19 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 										weightKg: entry.weightKg,
 										note: entry.note ?? undefined,
 									})
-									.then(() => toast.success(m.weight_added()))
+									.then(async (created) => {
+										if (photoIds.length > 0) {
+											await relinkPhotos({
+												data: { photoIds, weightEntryId: created.id },
+											});
+											if (session?.user.id) {
+												await queryClient.invalidateQueries({
+													queryKey: photosKeys.list(session.user.id),
+												});
+											}
+										}
+										toast.success(m.weight_added());
+									})
 									.catch((error: unknown) => {
 										toast.error(
 											error instanceof Error ? error.message : m.unable_save(),
@@ -104,7 +121,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					);
 				});
 		},
-		[removeWeight, createWeight],
+		[removeWeight, createWeight, photos, queryClient, session?.user.id],
 	);
 
 	const columns = useMemo(
