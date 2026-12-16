@@ -37,6 +37,15 @@ describe("buildSeries", () => {
 		expect(series[0].photos.map((photo) => photo.id)).toEqual(["a", "b"]);
 	});
 
+	it("carries the entry note for tooltips", () => {
+		const series = buildSeries(
+			[{ date: "2026-01-01", weightKg: 72, note: "After run" }],
+			[],
+		);
+
+		expect(series[0]).toMatchObject({ note: "After run" });
+	});
+
 	it("returns an empty series without data", () => {
 		expect(buildSeries([], [])).toEqual([]);
 	});

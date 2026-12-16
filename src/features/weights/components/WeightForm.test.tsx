@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { WeightForm } from "./WeightForm";
 
 describe("WeightForm", () => {
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
+	});
 	it("submits kilograms unchanged", async () => {
 		const onSubmit = vi.fn().mockResolvedValue(undefined);
 		render(<WeightForm unit="KG" onSubmit={onSubmit} />);
@@ -70,6 +74,33 @@ describe("WeightForm", () => {
 
 		await waitFor(() => expect(onSubmit).toHaveBeenCalled());
 		expect(onSubmit.mock.calls[0][0].photoFile).toBe(file);
+	});
+
+	it("explains the one-entry-per-day rule in add and edit forms", () => {
+		const hint =
+			"One weigh-in per day. Adding again for the same day offers to update it.";
+		const { rerender } = render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+		expect(screen.getByText(hint)).toBeInTheDocument();
+
+		rerender(
+			<WeightForm
+				unit="KG"
+				initialValues={{ date: "2026-01-01", weightKg: 72.4 }}
+				onSubmit={vi.fn()}
+			/>,
+		);
+		expect(screen.getByText(hint)).toBeInTheDocument();
+	});
+
+	it("translates the one-entry-per-day hint in German", () => {
+		overwriteGetLocale(() => "de");
+		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+
+		expect(
+			screen.getByText(
+				"Ein Wiegen pro Tag. Wenn du für denselben Tag erneut einträgst, kannst du den Eintrag aktualisieren.",
+			),
+		).toBeInTheDocument();
 	});
 
 	it("shows initial values in the selected unit", () => {

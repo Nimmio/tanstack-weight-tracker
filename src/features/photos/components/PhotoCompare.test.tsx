@@ -8,10 +8,19 @@ const mocks = vi.hoisted(() => ({
 		takenOn: string;
 		url: string;
 	}>,
+	entries: [] as Array<{ date: string; weightKg: number }>,
 }));
 
 vi.mock("../queries", () => ({
 	usePhotos: () => ({ data: mocks.photos, isLoading: false }),
+}));
+
+vi.mock("#/features/weights/queries", () => ({
+	useWeights: () => ({ data: mocks.entries, isLoading: false }),
+}));
+
+vi.mock("#/features/settings/queries", () => ({
+	useWeightUnit: () => "KG",
 }));
 
 const photos = [
@@ -40,6 +49,10 @@ const photos = [
 describe("PhotoCompare", () => {
 	beforeEach(() => {
 		mocks.photos = photos;
+		mocks.entries = [
+			{ date: "2026-01-01", weightKg: 80 },
+			{ date: "2026-02-01", weightKg: 75 },
+		];
 	});
 
 	it("compares two photos side by side", async () => {
@@ -54,6 +67,50 @@ describe("PhotoCompare", () => {
 		expect(
 			screen.getByRole("img", { name: "Progress on January 1, 2026" }),
 		).toBeInTheDocument();
+	});
+
+	it("shows each photo's weight, the delta, and the number of days", async () => {
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+		expect(screen.getByText("80.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("75.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("-5.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("31 days")).toBeInTheDocument();
+	});
+
+	it("shows a dash and no delta when a date has no weight", async () => {
+		mocks.entries = [{ date: "2026-01-01", weightKg: 80 }];
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+		expect(screen.getByText("80.0 kg")).toBeInTheDocument();
+		expect(screen.queryByText("-5.0 kg")).not.toBeInTheDocument();
+		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+	});
+
+	it("switches between side-by-side and slider views", async () => {
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+		await screen.findByRole("dialog");
+		expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("radio", { name: "Slider" }));
+		const slider = screen.getByRole("slider", { name: "Slider position" });
+		expect(slider).toHaveAttribute("type", "range");
+		expect(slider).toHaveValue("50");
+		expect(screen.getByText("-5.0 kg")).toBeInTheDocument();
+
+		fireEvent.change(slider, { target: { value: "75" } });
+		expect(slider).toHaveValue("75");
+
+		fireEvent.click(screen.getByRole("radio", { name: "Side by side" }));
+		expect(screen.queryByRole("slider")).not.toBeInTheDocument();
 	});
 
 	it("is disabled with fewer than two photos", () => {
