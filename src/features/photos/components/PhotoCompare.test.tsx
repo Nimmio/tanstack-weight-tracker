@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PhotoCompare } from "./PhotoCompare";
+import { PhotoCompare, pickDefaultComparePair } from "./PhotoCompare";
 
 const mocks = vi.hoisted(() => ({
 	photos: [] as Array<{
@@ -111,6 +111,23 @@ describe("PhotoCompare", () => {
 
 		fireEvent.click(screen.getByRole("radio", { name: "Side by side" }));
 		expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+	});
+
+	it("preselects two photos with the same angle when available", () => {
+		expect(
+			pickDefaultComparePair([
+				{ id: "side-new", angle: "SIDE" },
+				{ id: "front-new", angle: "FRONT" },
+				{ id: "side-old", angle: "SIDE" },
+				{ id: "front-old", angle: "FRONT" },
+			]),
+		).toEqual({ leftId: "side-old", rightId: "side-new" });
+		expect(
+			pickDefaultComparePair([
+				{ id: "new", angle: null },
+				{ id: "old", angle: undefined },
+			]),
+		).toEqual({ leftId: "old", rightId: "new" });
 	});
 
 	it("is disabled with fewer than two photos", () => {

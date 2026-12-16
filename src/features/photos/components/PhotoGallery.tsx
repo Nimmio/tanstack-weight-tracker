@@ -26,7 +26,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
+import { Input } from "#/components/ui/input";
+import { Label } from "#/components/ui/label";
 import { Skeleton } from "#/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import {
 	Tooltip,
 	TooltipContent,
@@ -37,10 +40,26 @@ import { todayIso } from "#/lib/dates";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 import { usePhotos, useRemovePhoto, useUpdatePhotoDate } from "../queries";
+import type { PhotoAngle } from "../schemas";
 import type { PhotoWithUrl } from "../server/photos.service";
 import { AddPhotoButton } from "./AddPhotoButton";
 
 const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
+type AngleFilter = "ALL" | "UNTAGGED" | PhotoAngle;
+type AngleValue = "NONE" | PhotoAngle;
+
+/**
+ * Returns the localized label for a photo angle, or "Untagged" when null.
+ *
+ * @param angle - Photo angle or null.
+ * @returns Display label.
+ */
+function angleLabel(angle: PhotoAngle | null | undefined): string {
+	if (angle === "FRONT") return m.photo_angle_front();
+	if (angle === "SIDE") return m.photo_angle_side();
+	if (angle === "BACK") return m.photo_angle_back();
+	return m.photo_angle_untagged();
+}
 
 /**
  * Grid and lightbox for the user's progress photos.
@@ -52,27 +71,41 @@ export function PhotoGallery() {
 	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [editingDate, setEditingDate] = useState(false);
 	const [dateValue, setDateValue] = useState("");
+	const [angleValue, setAngleValue] = useState<AngleValue>("NONE");
+	const [noteValue, setNoteValue] = useState("");
+	const [angleFilter, setAngleFilter] = useState<AngleFilter>("ALL");
 	const [deleting, setDeleting] = useState(false);
 	const pointerStart = useRef<number | null>(null);
 	const updateDate = useUpdatePhotoDate();
 	const removePhoto = useRemovePhoto();
 
+	const filteredPhotos = useMemo(() => {
+		if (angleFilter === "ALL") return photos;
+		if (angleFilter === "UNTAGGED") {
+			return photos.filter((photo) => !photo.angle);
+		}
+		return photos.filter((photo) => photo.angle === angleFilter);
+	}, [photos, angleFilter]);
+
 	const groups = useMemo(() => {
 		const map = new Map<string, PhotoWithUrl[]>();
-		for (const photo of photos) {
+		for (const photo of filteredPhotos) {
 			const key = photo.takenOn.slice(0, 7);
 			const bucket = map.get(key) ?? [];
 			bucket.push(photo);
 			map.set(key, bucket);
 		}
 		return [...map.entries()];
-	}, [photos]);
+	}, [filteredPhotos]);
 
-	const selected = selectedIndex === null ? null : photos[selectedIndex];
+	const selected =
+		selectedIndex === null ? null : filteredPhotos[selectedIndex];
 
 	const openPhoto = (photo: PhotoWithUrl) => {
-		setSelectedIndex(photos.findIndex((item) => item.id === photo.id));
+		setSelectedIndex(filteredPhotos.findIndex((item) => item.id === photo.id));
 		setDateValue(photo.takenOn);
+		setAngleValue(photo.angle ?? "NONE");
+		setNoteValue(photo.note ?? "");
 		setEditingDate(false);
 	};
 
@@ -83,14 +116,17 @@ export function PhotoGallery() {
 					return index;
 				}
 				const next = index + direction;
-				if (next < 0 || next >= photos.length) {
+				if (next < 0 || next >= filteredPhotos.length) {
 					return index;
 				}
-				setDateValue(photos[next].takenOn);
+				const nextPhoto = filteredPhotos[next];
+				setDateValue(nextPhoto.takenOn);
+				setAngleValue(nextPhoto.angle ?? "NONE");
+				setNoteValue(nextPhoto.note ?? "");
 				return next;
 			});
 		},
-		[photos],
+		[filteredPhotos],
 	);
 
 	useEffect(() => {
@@ -149,6 +185,46 @@ export function PhotoGallery() {
 	return (
 		<>
 			<div className="space-y-8">
+				<ToggleGroup
+					type="single"
+					size="sm"
+					value={angleFilter}
+					onValueChange={(next) => {
+						if (
+							next === "ALL" ||
+							next === "FRONT" ||
+							next === "SIDE" ||
+							next === "BACK" ||
+							next === "UNTAGGED"
+						) {
+							setAngleFilter(next);
+							setSelectedIndex(null);
+						}
+					}}
+					aria-label={m.photo_angle_filter()}
+					className="flex flex-wrap gap-1"
+				>
+					<ToggleGroupItem value="ALL" className="min-h-10">
+						{m.photo_filter_all()}
+					</ToggleGroupItem>
+					<ToggleGroupItem value="FRONT" className="min-h-10">
+						{m.photo_angle_front()}
+					</ToggleGroupItem>
+					<ToggleGroupItem value="SIDE" className="min-h-10">
+						{m.photo_angle_side()}
+					</ToggleGroupItem>
+					<ToggleGroupItem value="BACK" className="min-h-10">
+						{m.photo_angle_back()}
+					</ToggleGroupItem>
+					<ToggleGroupItem value="UNTAGGED" className="min-h-10">
+						{m.photo_angle_untagged()}
+					</ToggleGroupItem>
+				</ToggleGroup>
+				{filteredPhotos.length === 0 ? (
+					<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+						{m.photo_filter_empty()}
+					</p>
+				) : null}
 				{groups.map(([month, monthPhotos]) => (
 					<section key={month} className="space-y-3">
 						<h2 className="text-sm font-semibold text-muted-foreground">
@@ -171,6 +247,9 @@ export function PhotoGallery() {
 										loading="lazy"
 										className="aspect-[3/4] w-full object-cover transition group-hover:scale-105"
 									/>
+									<span className="absolute top-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+										{angleLabel(photo.angle)}
+									</span>
 									<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pt-6 pb-1 text-xs text-white transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
 										{formatDate(photo.takenOn, "long")}
 									</span>
@@ -193,7 +272,7 @@ export function PhotoGallery() {
 									{formatDate(selected.takenOn, "long")}
 									<span className="ml-2 text-sm font-normal text-muted-foreground">
 										{selectedIndex === null ? "" : selectedIndex + 1} /{" "}
-										{photos.length}
+										{filteredPhotos.length}
 									</span>
 								</DialogTitle>
 								<DialogDescription className="sr-only">
@@ -245,7 +324,8 @@ export function PhotoGallery() {
 									className="absolute top-1/2 right-2 -translate-y-1/2"
 									aria-label={m.next()}
 									disabled={
-										selectedIndex === null || selectedIndex >= photos.length - 1
+										selectedIndex === null ||
+										selectedIndex >= filteredPhotos.length - 1
 									}
 									onClick={() => step(1)}
 								>
@@ -254,44 +334,95 @@ export function PhotoGallery() {
 							</div>
 
 							{editingDate ? (
-								<div className="flex flex-wrap items-end gap-2">
-									<DatePickerField
-										id="photo-date"
-										label={m.new_date()}
-										value={dateValue}
-										onChange={setDateValue}
-										maxDate={todayIso()}
-									/>
-									<Button
-										type="button"
-										size="sm"
-										disabled={updateDate.isPending || !dateValue}
-										onClick={() => {
-											void updateDate
-												.mutateAsync({ id: selected.id, takenOn: dateValue })
-												.then(() => {
-													toast.success(m.update_date_success());
-													setEditingDate(false);
-												})
-												.catch((error: unknown) => {
-													toast.error(
-														error instanceof Error
-															? error.message
-															: m.update_date_error(),
-													);
-												});
-										}}
-									>
-										{m.save_date()}
-									</Button>
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => setEditingDate(false)}
-									>
-										{m.cancel()}
-									</Button>
+								<div className="space-y-3">
+									<div className="flex flex-wrap items-end gap-2">
+										<DatePickerField
+											id="photo-date"
+											label={m.new_date()}
+											value={dateValue}
+											onChange={setDateValue}
+											maxDate={todayIso()}
+										/>
+										<Button
+											type="button"
+											size="sm"
+											disabled={updateDate.isPending || !dateValue}
+											onClick={() => {
+												void updateDate
+													.mutateAsync({
+														id: selected.id,
+														takenOn: dateValue,
+														angle: angleValue === "NONE" ? null : angleValue,
+														note: noteValue.trim() ? noteValue.trim() : null,
+													})
+													.then(() => {
+														toast.success(m.update_date_success());
+														setEditingDate(false);
+													})
+													.catch((error: unknown) => {
+														toast.error(
+															error instanceof Error
+																? error.message
+																: m.update_date_error(),
+														);
+													});
+											}}
+										>
+											{m.save_date()}
+										</Button>
+										<Button
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => setEditingDate(false)}
+										>
+											{m.cancel()}
+										</Button>
+									</div>
+									<div className="space-y-2">
+										<p className="text-sm font-medium">
+											{m.photo_angle_label()}
+										</p>
+										<ToggleGroup
+											type="single"
+											size="sm"
+											value={angleValue}
+											onValueChange={(next) => {
+												if (
+													next === "NONE" ||
+													next === "FRONT" ||
+													next === "SIDE" ||
+													next === "BACK"
+												) {
+													setAngleValue(next);
+												}
+											}}
+											aria-label={m.photo_angle_label()}
+											className="flex flex-wrap gap-1"
+										>
+											<ToggleGroupItem value="NONE" className="min-h-10">
+												{m.photo_angle_untagged()}
+											</ToggleGroupItem>
+											<ToggleGroupItem value="FRONT" className="min-h-10">
+												{m.photo_angle_front()}
+											</ToggleGroupItem>
+											<ToggleGroupItem value="SIDE" className="min-h-10">
+												{m.photo_angle_side()}
+											</ToggleGroupItem>
+											<ToggleGroupItem value="BACK" className="min-h-10">
+												{m.photo_angle_back()}
+											</ToggleGroupItem>
+										</ToggleGroup>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="photo-edit-note">{m.note_optional()}</Label>
+										<Input
+											id="photo-edit-note"
+											value={noteValue}
+											onChange={(event) => setNoteValue(event.target.value)}
+											maxLength={200}
+										/>
+									</div>
 								</div>
 							) : (
 								<TooltipProvider>
@@ -305,6 +436,8 @@ export function PhotoGallery() {
 													aria-label={m.change_date()}
 													onClick={() => {
 														setDateValue(selected.takenOn);
+														setAngleValue(selected.angle ?? "NONE");
+														setNoteValue(selected.note ?? "");
 														setEditingDate(true);
 													}}
 												>

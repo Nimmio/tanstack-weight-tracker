@@ -24,8 +24,34 @@ import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotos } from "../queries";
+import type { PhotoAngle } from "../schemas";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Picks the default comparison pair. When at least two photos share a non-null
+ * angle, those matching photos are chosen; otherwise the two newest photos are
+ * used. The newer photo goes on the right and the older on the left.
+ *
+ * @param photos - Photos ordered newest first.
+ * @returns Left and right photo IDs, or null with fewer than two photos.
+ */
+export function pickDefaultComparePair(
+	photos: Array<{ id: string; angle?: PhotoAngle | null }>,
+): { leftId: string; rightId: string } | null {
+	if (photos.length < 2) return null;
+	const groups = new Map<PhotoAngle, string[]>();
+	for (const photo of photos) {
+		if (!photo.angle) continue;
+		const group = groups.get(photo.angle) ?? [];
+		group.push(photo.id);
+		groups.set(photo.angle, group);
+		if (group.length === 2) {
+			return { leftId: group[1], rightId: group[0] };
+		}
+	}
+	return { leftId: photos[1].id, rightId: photos[0].id };
+}
 
 type PhotoMetaProps = {
 	date: string;
@@ -108,10 +134,11 @@ export function PhotoCompare() {
 			return;
 		}
 		const ids = new Set(photos.map((photo) => photo.id));
-		const nextLeft = ids.has(leftId) ? leftId : (photos[1]?.id ?? "");
-		const nextRight = ids.has(rightId) ? rightId : (photos[0]?.id ?? "");
-		setLeftId(nextLeft);
-		setRightId(nextRight);
+		if (ids.has(leftId) && ids.has(rightId)) return;
+		const pair = pickDefaultComparePair(photos);
+		if (!pair) return;
+		setLeftId(pair.leftId);
+		setRightId(pair.rightId);
 	}, [open, photos, leftId, rightId]);
 
 	const weightsByDate = useMemo(

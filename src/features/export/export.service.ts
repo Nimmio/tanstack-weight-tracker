@@ -27,6 +27,8 @@ export type ExportPhotoFile = {
 	contentType: string;
 	sizeBytes: number;
 	weightEntryId: string | null;
+	angle: "FRONT" | "SIDE" | "BACK" | null;
+	note: string | null;
 	createdAt: string;
 };
 
@@ -56,6 +58,8 @@ export type ExportJson = {
 		id: string;
 		takenOn: string;
 		weightEntryId: string | null;
+		angle: "FRONT" | "SIDE" | "BACK" | null;
+		note: string | null;
 		contentType: string;
 		sizeBytes: number;
 		createdAt: string;
@@ -160,6 +164,8 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 		contentType: photo.contentType,
 		sizeBytes: photo.sizeBytes,
 		weightEntryId: photo.weightEntryId,
+		angle: photo.angle,
+		note: photo.note,
 		createdAt: photo.createdAt,
 	}));
 	const json: ExportJson = {
