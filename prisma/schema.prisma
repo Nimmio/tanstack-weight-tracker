@@ -93,6 +93,7 @@ model UserSettings {
   userId     String     @unique
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   weightUnit WeightUnit @default(KG)
+  heightCm   Float?
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
