@@ -35,5 +35,19 @@ export const updateWeightSchema = z.object({
 	...weightFields,
 });
 
+/** Server input for importing validated CSV rows. */
+export const importWeightsSchema = z.object({
+	entries: z
+		.array(createWeightSchema)
+		.min(1, "No valid rows to import")
+		.max(MAX_IMPORT_ROWS, "Too many rows")
+		.refine(
+			(entries) =>
+				new Set(entries.map((entry) => entry.date)).size === entries.length,
+			"Duplicate date in file",
+		),
+});
+
 export type CreateWeightInput = z.infer<typeof createWeightSchema>;
 export type UpdateWeightInput = z.infer<typeof updateWeightSchema>;
+export type ImportWeightsInput = z.infer<typeof importWeightsSchema>;

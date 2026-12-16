@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createWeightSchema, updateWeightSchema } from "./schemas";
+import {
+	createWeightSchema,
+	importWeightsSchema,
+	MAX_IMPORT_ROWS,
+	updateWeightSchema,
+} from "./schemas";
 
 const valid = {
 	date: "2026-01-01",
@@ -44,5 +49,31 @@ describe("weight schemas", () => {
 		expect(
 			updateWeightSchema.safeParse({ ...valid, id: "entry-1" }).success,
 		).toBe(true);
+	});
+
+	it("validates CSV import batches", () => {
+		expect(importWeightsSchema.safeParse({ entries: [valid] }).success).toBe(
+			true,
+		);
+		expect(importWeightsSchema.safeParse({ entries: [] }).success).toBe(false);
+		expect(
+			importWeightsSchema.safeParse({ entries: [valid, valid] }).success,
+		).toBe(false);
+		expect(
+			importWeightsSchema.safeParse({
+				entries: [
+					{ date: "2026-01-01", weightKg: 70 },
+					{ date: "2026-01-02", weightKg: 70 },
+				],
+			}).success,
+		).toBe(true);
+		expect(
+			importWeightsSchema.safeParse({
+				entries: Array.from({ length: MAX_IMPORT_ROWS + 1 }, () => ({
+					date: "2026-01-01",
+					weightKg: 70,
+				})),
+			}).success,
+		).toBe(false);
 	});
 });

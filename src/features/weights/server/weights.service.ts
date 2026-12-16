@@ -1,6 +1,11 @@
 import { AppError } from "#/lib/errors";
-import type { CreateWeightInput, UpdateWeightInput } from "../schemas";
+import type {
+	CreateWeightInput,
+	ImportWeightsInput,
+	UpdateWeightInput,
+} from "../schemas";
 import {
+	bulkUpsertWeightEntries,
 	countWeightEntries,
 	createWeightEntry,
 	listWeightEntries,
@@ -60,4 +65,23 @@ export function updateWeightForUser(userId: string, input: UpdateWeightInput) {
  */
 export function removeWeightForUser(userId: string, id: string) {
 	return removeWeightEntry(userId, id);
+}
+
+/**
+ * Imports validated weight rows for a user, skipping dates that already have an
+ * entry and enforcing the per-user entry limit.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Validated import batch.
+ * @returns Counts of created and skipped rows.
+ */
+export async function importWeightsForUser(
+	userId: string,
+	input: ImportWeightsInput,
+) {
+	const count = await countWeightEntries(userId);
+	if (count + input.entries.length > MAX_WEIGHT_ENTRIES_PER_USER) {
+		throw new AppError("Entry limit reached", "CONFLICT");
+	}
+	return bulkUpsertWeightEntries(userId, input.entries, "skip");
 }
