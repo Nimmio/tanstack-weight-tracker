@@ -61,5 +61,15 @@ export function localizeValidationMessage(message: string): string {
 		return m.weight_max({ max: maximum[1] });
 	}
 
+	const heightMinimum = message.match(/^Height must be at least (\d+) cm$/);
+	if (heightMinimum) {
+		return m.height_min({ min: heightMinimum[1] });
+	}
+
+	const heightMaximum = message.match(/^Height must be at most (\d+) cm$/);
+	if (heightMaximum) {
+		return m.height_max({ max: heightMaximum[1] });
+	}
+
 	return message;
 }

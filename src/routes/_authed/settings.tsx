@@ -20,9 +20,11 @@ import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
 import { getAuthConfig } from "#/features/auth/server/config";
 import { ReminderSettingsCard } from "#/features/reminders/components/ReminderSettingsCard";
+import { HeightForm } from "#/features/settings/components/HeightForm";
 import { NameForm } from "#/features/settings/components/NameForm";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import {
+	useSettings,
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
@@ -56,6 +58,7 @@ function SettingsPage() {
 	const { emailConfigured } = Route.useLoaderData();
 	const { data: session } = authClient.useSession();
 	const { data: entries = [] } = useWeights();
+	const settings = useSettings();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
 	const queryClient = useQueryClient();
@@ -128,6 +131,18 @@ function SettingsPage() {
 			</Card>
 
 			<ReminderSettingsCard emailConfigured={emailConfigured} />
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-base">{m.height_label()}</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<HeightForm
+						initialHeightCm={settings.data?.heightCm ?? null}
+						unit={unit}
+					/>
+				</CardContent>
+			</Card>
 
 			<Card>
 				<CardHeader>

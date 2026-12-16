@@ -3,6 +3,7 @@ import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	findSettings,
 	getOrCreateSettings,
+	updateHeightForUser,
 	updateSettingsForUser,
 } from "./settings.repo";
 
@@ -27,6 +28,15 @@ describe("settings repository", () => {
 		await updateSettingsForUser(user.id, { weightUnit: "LB" });
 
 		expect((await getOrCreateSettings(user.id)).weightUnit).toBe("LB");
+	});
+
+	it("stores, updates, and clears optional height", async () => {
+		const user = await createTestUser();
+
+		expect((await getOrCreateSettings(user.id)).heightCm).toBeNull();
+		expect((await updateHeightForUser(user.id, 175.5)).heightCm).toBe(175.5);
+		expect((await updateHeightForUser(user.id, 180)).heightCm).toBe(180);
+		expect((await updateHeightForUser(user.id, null)).heightCm).toBeNull();
 	});
 
 	it("keeps users isolated", async () => {
