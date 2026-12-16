@@ -65,6 +65,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				rel: "apple-touch-icon",
 				href: "/apple-touch-icon.png",
 			},
+			{
+				rel: "manifest",
+				href: "/manifest.webmanifest",
+			},
 		],
 	}),
 	shellComponent: RootDocument,
