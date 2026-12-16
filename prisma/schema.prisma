@@ -23,6 +23,7 @@ model User {
   photos        Photo[]
   pendingUploads PendingUpload[]
   reminderSetting ReminderSetting?
+  measurements  Measurement[]
 
   @@map("user")
 }
@@ -166,6 +167,29 @@ model ReminderSetting {
   updatedAt  DateTime        @updatedAt
 
   @@map("reminder_setting")
+}
+
+enum MeasurementType {
+  WAIST
+  CHEST
+  HIP
+  NECK
+  BODY_FAT
+}
+
+model Measurement {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime        @db.Date
+  type      MeasurementType
+  value     Decimal         @db.Decimal(6, 2)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([userId, date, type])
+  @@index([userId, date])
+  @@map("measurement")
 }
 
 model PendingUpload {
