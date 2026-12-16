@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
@@ -80,7 +80,17 @@ describe("getYAxisDomain", () => {
 	});
 });
 
+const averageEntries = [
+	chartEntry("e1", "2026-01-01", 80),
+	chartEntry("e2", "2026-01-02", 78),
+	chartEntry("e3", "2026-01-03", 76),
+];
+
 describe("WeightChart", () => {
+	beforeEach(() => {
+		window.localStorage.clear();
+	});
+
 	it("shows a hint with fewer than three points in the range", () => {
 		render(
 			<WeightChart
@@ -142,11 +152,7 @@ describe("WeightChart", () => {
 	it("draws a moving average line when there are enough recent points", () => {
 		const { container } = render(
 			<WeightChart
-				entries={[
-					chartEntry("e1", "2026-01-01", 80),
-					chartEntry("e2", "2026-01-02", 78),
-					chartEntry("e3", "2026-01-03", 76),
-				]}
+				entries={averageEntries}
 				photos={[]}
 				goal={null}
 				unit="KG"
@@ -155,6 +161,44 @@ describe("WeightChart", () => {
 		fireEvent.click(screen.getByRole("radio", { name: "All" }));
 
 		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
+		expect(screen.getByRole("switch", { name: "7-day average" })).toBeChecked();
+	});
+
+	it("hides the average line when toggled off and remembers the choice", () => {
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		fireEvent.click(screen.getByRole("switch", { name: "7-day average" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(window.localStorage.getItem("weight-tracker.chart-average")).toBe(
+			"false",
+		);
+	});
+
+	it("restores the hidden average preference on mount", () => {
+		window.localStorage.setItem("weight-tracker.chart-average", "false");
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="LB"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(
+			screen.getByRole("switch", { name: "7-day average" }),
+		).not.toBeChecked();
 	});
 
 	it("omits the average line until there are enough recent points", () => {
@@ -172,6 +216,9 @@ describe("WeightChart", () => {
 		fireEvent.click(screen.getByRole("radio", { name: "All" }));
 
 		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(
+			screen.queryByRole("switch", { name: "7-day average" }),
+		).not.toBeInTheDocument();
 	});
 
 	it("renders an accessible chart with range controls", () => {

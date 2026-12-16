@@ -1,5 +1,5 @@
 import { LineChart as LineChartIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	CartesianGrid,
 	Line,
@@ -20,6 +20,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "#/components/ui/popover";
+import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
@@ -33,6 +34,8 @@ import { buildSeries, type ChartPoint } from "../buildSeries";
 import { WeightTooltipContent } from "./WeightTooltip";
 
 export type RangeKey = "30" | "90" | "365" | "all";
+
+const AVERAGE_PREFERENCE_KEY = "weight-tracker.chart-average";
 
 /**
  * Filters a series to the selected range ending today.
@@ -133,6 +136,30 @@ export function WeightChart({
 	onPhotoDayClick,
 }: WeightChartProps) {
 	const [range, setRange] = useState<RangeKey>("90");
+	const [showAverage, setShowAverage] = useState(true);
+
+	useEffect(() => {
+		try {
+			if (window.localStorage.getItem(AVERAGE_PREFERENCE_KEY) === "false") {
+				setShowAverage(false);
+			}
+		} catch {
+			// Storage can be unavailable in private browsing; keep the default.
+		}
+	}, []);
+
+	const updateShowAverage = (checked: boolean) => {
+		setShowAverage(checked);
+		try {
+			window.localStorage.setItem(
+				AVERAGE_PREFERENCE_KEY,
+				checked ? "true" : "false",
+			);
+		} catch {
+			// Ignore storage failures; the toggle still works for this session.
+		}
+	};
+
 	const series = fillNearestWeight(
 		filterByRange(buildSeries(entries, photos), range),
 	);
@@ -156,6 +183,7 @@ export function WeightChart({
 			color: "var(--chart-1)",
 		},
 		average: {
+			label: m.chart_average_series({ unit: symbol }),
 			color: "var(--chart-2)",
 		},
 	} satisfies ChartConfig;
@@ -181,6 +209,7 @@ export function WeightChart({
 	const firstWeight = weightedPoints[0]?.weight;
 	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
 	const photoPoints = data.filter((point) => point.photos.length > 0);
+	const hasAverage = data.some((point) => point.avg !== null);
 
 	const openPhotoDay = (point: ChartPoint) => {
 		onPhotoDayClick?.(point.date, point.photos as PhotoWithUrl[]);
@@ -190,23 +219,38 @@ export function WeightChart({
 		<div className="space-y-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-sm font-medium">{m.weight_trend()}</p>
-				<ToggleGroup
-					type="single"
-					size="sm"
-					value={range}
-					onValueChange={(value) => {
-						if (value) {
-							setRange(value as RangeKey);
-						}
-					}}
-					aria-label={m.chart_range_label()}
-					className="w-full overflow-x-auto sm:w-auto"
-				>
-					<ToggleGroupItem value="30">{m.range_30d()}</ToggleGroupItem>
-					<ToggleGroupItem value="90">{m.range_90d()}</ToggleGroupItem>
-					<ToggleGroupItem value="365">{m.range_1y()}</ToggleGroupItem>
-					<ToggleGroupItem value="all">{m.range_all()}</ToggleGroupItem>
-				</ToggleGroup>
+				<div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto">
+					{hasAverage ? (
+						<label
+							htmlFor="chart-average-toggle"
+							className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground"
+						>
+							<Switch
+								id="chart-average-toggle"
+								checked={showAverage}
+								onCheckedChange={updateShowAverage}
+							/>
+							{m.chart_average_toggle()}
+						</label>
+					) : null}
+					<ToggleGroup
+						type="single"
+						size="sm"
+						value={range}
+						onValueChange={(value) => {
+							if (value) {
+								setRange(value as RangeKey);
+							}
+						}}
+						aria-label={m.chart_range_label()}
+						className="w-full overflow-x-auto sm:w-auto"
+					>
+						<ToggleGroupItem value="30">{m.range_30d()}</ToggleGroupItem>
+						<ToggleGroupItem value="90">{m.range_90d()}</ToggleGroupItem>
+						<ToggleGroupItem value="365">{m.range_1y()}</ToggleGroupItem>
+						<ToggleGroupItem value="all">{m.range_all()}</ToggleGroupItem>
+					</ToggleGroup>
+				</div>
 			</div>
 
 			<figure aria-label={m.weight_trend()} className="m-0">
@@ -238,7 +282,9 @@ export function WeightChart({
 						/>
 						<ChartTooltip
 							cursor={false}
-							content={<WeightTooltipContent unit={symbol} />}
+							content={
+								<WeightTooltipContent unit={symbol} showAverage={showAverage} />
+							}
 						/>
 						{goal && goalValue !== null ? (
 							<ReferenceLine
@@ -301,7 +347,7 @@ export function WeightChart({
 								);
 							}}
 						/>
-						{data.some((point) => point.avg !== null) ? (
+						{showAverage && hasAverage ? (
 							<Line
 								dataKey="avg"
 								type="monotone"
