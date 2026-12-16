@@ -5,7 +5,7 @@ import { isPasswordCompromised } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { prisma } from "../db";
 import { env } from "../env";
-import { sendEmail } from "./email";
+import { EmailDeliveryError, isEmailConfigured, sendEmail } from "./email";
 import { consumeRateLimit } from "./rate-limit";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -31,6 +31,20 @@ function parseTrustedOrigins(value: string | undefined): string[] {
 		.map((origin) => origin.trim())
 		.filter(Boolean);
 	return [...new Set(origins)];
+}
+
+/**
+ * Logs an email delivery failure without the message body or token URL. Only
+ * the sanitized provider code is recorded.
+ *
+ * @param kind - Email purpose for the log line, for example `reset`.
+ * @param error - Error caught from the background send.
+ */
+function logEmailFailure(kind: string, error: unknown): void {
+	const code = error instanceof EmailDeliveryError ? error.code : undefined;
+	console.error(
+		`[email] Failed to send ${kind} email${code ? ` (${code})` : ""}`,
+	);
 }
 
 /**
@@ -111,25 +125,25 @@ export const auth = betterAuth({
 		requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
 		revokeSessionsOnPasswordReset: true,
 		sendResetPassword: async ({ user, url }) => {
+			if (!isEmailConfigured()) return;
+			// Fire-and-forget keeps the response timing identical for known and
+			// unknown addresses; failures are logged without exposing the token.
 			void sendEmail({
 				to: user.email,
 				subject: "Reset your Weight Tracker password",
 				text: `Choose a new password: ${url}`,
-			}).catch((error) => {
-				console.error("[email] Failed to send reset email", error);
-			});
+			}).catch((error) => logEmailFailure("reset", error));
 		},
 	},
 	emailVerification: {
 		sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
 		sendVerificationEmail: async ({ user, url }) => {
+			if (!isEmailConfigured()) return;
 			void sendEmail({
 				to: user.email,
 				subject: "Verify your Weight Tracker email",
 				text: `Verify your email: ${url}`,
-			}).catch((error) => {
-				console.error("[email] Failed to send verification email", error);
-			});
+			}).catch((error) => logEmailFailure("verification", error));
 		},
 	},
 	rateLimit: {
