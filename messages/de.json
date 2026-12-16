@@ -213,6 +213,7 @@
   "photo_b": "Foto B",
   "compare_hint": "Wähle zwei Fotos zum Vergleichen.",
   "compare_need_two": "Füge mindestens zwei Fotos hinzu, um sie zu vergleichen.",
+  "compare_days": "{count} Tage",
   "welcome_title": "Willkommen! Starte mit deinem ersten Gewicht",
   "welcome_body": "Trage ein Gewicht ein, um Diagramm, Trends und Fortschritt zu sehen.",
   "undo": "Rückgängig",

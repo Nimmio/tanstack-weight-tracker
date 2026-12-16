@@ -1,5 +1,5 @@
 import { Columns2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -15,17 +15,87 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { formatDate } from "#/lib/format";
+import { useWeightUnit } from "#/features/settings/queries";
+import type { WeightUnit } from "#/features/settings/schemas";
+import { useWeights } from "#/features/weights/queries";
+import { parseIsoDate } from "#/lib/dates";
+import { formatDate, formatNumber } from "#/lib/format";
+import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotos } from "../queries";
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+type PhotoMetaProps = {
+	date: string;
+	weightKg: number | undefined;
+	unit: WeightUnit;
+};
+
 /**
- * Side-by-side comparison of two progress photos.
+ * Caption under a compared photo with the date and the matching weight.
+ *
+ * @param props.date - The photo's plain date.
+ * @param props.weightKg - The weight entry on that date, if one exists.
+ * @param props.unit - The display unit.
+ * @returns The photo metadata lines.
+ */
+function PhotoMeta({ date, weightKg, unit }: PhotoMetaProps) {
+	return (
+		<div className="space-y-1 text-center text-sm">
+			<p className="font-medium">{formatDate(date, "medium")}</p>
+			<p className="text-muted-foreground">
+				{weightKg === undefined ? "—" : formatWeight(weightKg, unit)}
+			</p>
+		</div>
+	);
+}
+
+type CompareDeltaProps = {
+	deltaKg: number | null;
+	dayCount: number | null;
+	unit: WeightUnit;
+};
+
+/**
+ * Difference in weight and days between the two selected photos.
+ *
+ * @param props.deltaKg - Right weight minus left weight in kilograms, or null.
+ * @param props.dayCount - Absolute days between the photo dates.
+ * @param props.unit - The display unit.
+ * @returns The centered delta summary.
+ */
+function CompareDelta({ deltaKg, dayCount, unit }: CompareDeltaProps) {
+	let deltaText: string | null = null;
+	if (deltaKg !== null) {
+		const magnitude = toDisplay(Math.abs(deltaKg), unit);
+		const sign = deltaKg > 0 ? "+" : deltaKg < 0 ? "-" : "";
+		deltaText = `${sign}${formatNumber(magnitude)} ${unitSymbol(unit)}`;
+	}
+
+	return (
+		<div className="flex min-w-14 flex-col items-center justify-center gap-1 self-center text-center">
+			<span className="text-sm font-semibold tabular-nums">
+				{deltaText ?? "—"}
+			</span>
+			{dayCount !== null ? (
+				<span className="text-xs text-muted-foreground">
+					{m.compare_days({ count: dayCount })}
+				</span>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * Side-by-side comparison of two progress photos with weights and deltas.
  *
  * @returns The compare button and its dialog.
  */
 export function PhotoCompare() {
 	const { data: photos = [] } = usePhotos();
+	const { data: entries = [] } = useWeights();
+	const unit = useWeightUnit();
 	const [open, setOpen] = useState(false);
 	const [leftId, setLeftId] = useState("");
 	const [rightId, setRightId] = useState("");
@@ -41,9 +111,31 @@ export function PhotoCompare() {
 		setRightId(nextRight);
 	}, [open, photos, leftId, rightId]);
 
+	const weightsByDate = useMemo(
+		() => new Map(entries.map((entry) => [entry.date, entry.weightKg])),
+		[entries],
+	);
+
 	const left = photos.find((photo) => photo.id === leftId);
 	const right = photos.find((photo) => photo.id === rightId);
 	const disabled = photos.length < 2;
+
+	const leftWeightKg = left ? weightsByDate.get(left.takenOn) : undefined;
+	const rightWeightKg = right ? weightsByDate.get(right.takenOn) : undefined;
+	const deltaKg =
+		leftWeightKg !== undefined && rightWeightKg !== undefined
+			? rightWeightKg - leftWeightKg
+			: null;
+	const dayCount =
+		left && right
+			? Math.abs(
+					Math.round(
+						(parseIsoDate(right.takenOn).getTime() -
+							parseIsoDate(left.takenOn).getTime()) /
+							MS_PER_DAY,
+					),
+				)
+			: null;
 
 	return (
 		<>
@@ -67,47 +159,70 @@ export function PhotoCompare() {
 					</DialogHeader>
 
 					<div className="grid grid-cols-2 gap-3">
+						<Select value={leftId} onValueChange={setLeftId}>
+							<SelectTrigger className="w-full" aria-label={m.photo_a()}>
+								<SelectValue placeholder={m.photo_a()} />
+							</SelectTrigger>
+							<SelectContent>
+								{photos.map((photo) => (
+									<SelectItem key={photo.id} value={photo.id}>
+										{formatDate(photo.takenOn, "medium")}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<Select value={rightId} onValueChange={setRightId}>
+							<SelectTrigger className="w-full" aria-label={m.photo_b()}>
+								<SelectValue placeholder={m.photo_b()} />
+							</SelectTrigger>
+							<SelectContent>
+								{photos.map((photo) => (
+									<SelectItem key={photo.id} value={photo.id}>
+										{formatDate(photo.takenOn, "medium")}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+
+					<div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-3">
 						<div className="space-y-2">
-							<Select value={leftId} onValueChange={setLeftId}>
-								<SelectTrigger className="w-full" aria-label={m.photo_a()}>
-									<SelectValue placeholder={m.photo_a()} />
-								</SelectTrigger>
-								<SelectContent>
-									{photos.map((photo) => (
-										<SelectItem key={photo.id} value={photo.id}>
-											{formatDate(photo.takenOn, "medium")}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
 							{left ? (
-								<img
-									src={left.url}
-									alt={m.photo_alt({ date: formatDate(left.takenOn, "long") })}
-									className="aspect-[3/4] w-full rounded-lg border object-cover"
-								/>
+								<>
+									<img
+										src={left.url}
+										alt={m.photo_alt({
+											date: formatDate(left.takenOn, "long"),
+										})}
+										className="aspect-[3/4] w-full rounded-lg border object-cover"
+									/>
+									<PhotoMeta
+										date={left.takenOn}
+										weightKg={leftWeightKg}
+										unit={unit}
+									/>
+								</>
 							) : null}
 						</div>
 
+						<CompareDelta deltaKg={deltaKg} dayCount={dayCount} unit={unit} />
+
 						<div className="space-y-2">
-							<Select value={rightId} onValueChange={setRightId}>
-								<SelectTrigger className="w-full" aria-label={m.photo_b()}>
-									<SelectValue placeholder={m.photo_b()} />
-								</SelectTrigger>
-								<SelectContent>
-									{photos.map((photo) => (
-										<SelectItem key={photo.id} value={photo.id}>
-											{formatDate(photo.takenOn, "medium")}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
 							{right ? (
-								<img
-									src={right.url}
-									alt={m.photo_alt({ date: formatDate(right.takenOn, "long") })}
-									className="aspect-[3/4] w-full rounded-lg border object-cover"
-								/>
+								<>
+									<img
+										src={right.url}
+										alt={m.photo_alt({
+											date: formatDate(right.takenOn, "long"),
+										})}
+										className="aspect-[3/4] w-full rounded-lg border object-cover"
+									/>
+									<PhotoMeta
+										date={right.takenOn}
+										weightKg={rightWeightKg}
+										unit={unit}
+									/>
+								</>
 							) : null}
 						</div>
 					</div>
