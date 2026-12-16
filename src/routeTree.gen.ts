@@ -18,6 +18,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedHistoryRouteImport } from './routes/_authed/history'
 import { Route as AuthedPhotosRouteImport } from './routes/_authed/photos'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
+import { Route as ApiExportRouteImport } from './routes/api/export'
 import { Route as ApiHealthzRouteImport } from './routes/api/healthz'
 import { Route as ApiAccountConfirmEmailRouteImport } from './routes/api/account/confirm-email'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -69,6 +70,11 @@ const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
+const ApiExportRoute = ApiExportRouteImport.update({
+  id: '/api/export',
+  path: '/api/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthzRoute = ApiHealthzRouteImport.update({
   id: '/api/healthz',
   path: '/api/healthz',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof AuthedHistoryRoute
   '/photos': typeof AuthedPhotosRoute
   '/settings': typeof AuthedSettingsRoute
+  '/api/export': typeof ApiExportRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/history': typeof AuthedHistoryRoute
   '/photos': typeof AuthedPhotosRoute
   '/settings': typeof AuthedSettingsRoute
+  '/api/export': typeof ApiExportRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/': typeof AuthedIndexRoute
   '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/_authed/history': typeof AuthedHistoryRoute
   '/_authed/photos': typeof AuthedPhotosRoute
   '/_authed/settings': typeof AuthedSettingsRoute
+  '/api/export': typeof ApiExportRoute
   '/api/healthz': typeof ApiHealthzRoute
   '/_authed/': typeof AuthedIndexRoute
   '/api/account/confirm-email': typeof ApiAccountConfirmEmailRoute
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/photos'
     | '/settings'
+    | '/api/export'
     | '/api/healthz'
     | '/api/account/confirm-email'
     | '/api/auth/$'
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/photos'
     | '/settings'
+    | '/api/export'
     | '/api/healthz'
     | '/'
     | '/api/account/confirm-email'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/_authed/history'
     | '/_authed/photos'
     | '/_authed/settings'
+    | '/api/export'
     | '/api/healthz'
     | '/_authed/'
     | '/api/account/confirm-email'
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  ApiExportRoute: typeof ApiExportRoute
   ApiHealthzRoute: typeof ApiHealthzRoute
   ApiAccountConfirmEmailRoute: typeof ApiAccountConfirmEmailRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -281,6 +294,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/api/export': {
+      id: '/api/export'
+      path: '/api/export'
+      fullPath: '/api/export'
+      preLoaderRoute: typeof ApiExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/healthz': {
       id: '/api/healthz'
       path: '/api/healthz'
@@ -349,6 +369,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  ApiExportRoute: ApiExportRoute,
   ApiHealthzRoute: ApiHealthzRoute,
   ApiAccountConfirmEmailRoute: ApiAccountConfirmEmailRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

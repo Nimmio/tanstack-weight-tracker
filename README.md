@@ -127,6 +127,15 @@ scheduler runs cannot send twice; a failed send releases the claim for the next
 run. Weekly summary emails are off by default and include their own signed
 unsubscribe link.
 
+## Full data export
+
+Settings → Export data → Download all my data downloads a ZIP archive with
+`weight-tracker.json` (account profile, settings, goal, weights, reminder
+settings, and photo metadata), `weights.csv`, and the user's progress photos.
+The archive is streamed from `GET /api/export`, fetching photos from S3 one at a
+time, with a 500 MB size cap and a rate limit of one export per hour in
+production.
+
 ## Installable PWA and offline behavior
 
 The app ships a web manifest (`public/manifest.webmanifest`), 192/512 px icons,

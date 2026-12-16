@@ -294,6 +294,8 @@
   "session_revoke_error": "Sitzung konnte nicht abgemeldet werden",
   "saved": "Gespeichert",
   "export_data": "Daten exportieren",
+  "export_all_data": "Alle meine Daten herunterladen",
+  "export_all_data_description": "ZIP-Archiv mit Gewichten, Ziel, Einstellungen und Fortschrittsfotos.",
   "reminders_title": "Erinnerungen",
   "reminders_description": "Erhalte an den gewählten Tagen eine E-Mail, wenn du noch kein Gewicht eingetragen hast.",
   "reminders_enabled": "E-Mail-Erinnerungen",

@@ -234,11 +234,22 @@ function SettingsPage() {
 				<CardHeader>
 					<CardTitle className="text-base">{m.export_data()}</CardTitle>
 				</CardHeader>
-				<CardContent>
-					<Button type="button" variant="outline" onClick={exportData}>
-						<Download className="size-4" aria-hidden="true" />
-						{m.export_csv()}
-					</Button>
+				<CardContent className="space-y-3">
+					<p className="text-sm text-muted-foreground">
+						{m.export_all_data_description()}
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<Button type="button" variant="outline" onClick={exportData}>
+							<Download className="size-4" aria-hidden="true" />
+							{m.export_csv()}
+						</Button>
+						<Button asChild variant="outline">
+							<a href="/api/export" download>
+								<Download className="size-4" aria-hidden="true" />
+								{m.export_all_data()}
+							</a>
+						</Button>
+					</div>
 				</CardContent>
 			</Card>
 

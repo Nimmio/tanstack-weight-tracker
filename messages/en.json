@@ -294,6 +294,8 @@
   "session_revoke_error": "Unable to sign out session",
   "saved": "Saved",
   "export_data": "Export data",
+  "export_all_data": "Download all my data",
+  "export_all_data_description": "ZIP archive with weights, goal, settings, and progress photos.",
   "reminders_title": "Reminders",
   "reminders_description": "Get an email on the days you choose if you have not logged a weight yet.",
   "reminders_enabled": "Email reminders",
