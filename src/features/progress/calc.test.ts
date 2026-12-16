@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	currentWeight,
 	estimatedGoalDate,
+	isGoalReached,
 	percentComplete,
 	remainingKg,
 	weeklyTrend,
@@ -39,6 +40,29 @@ describe("remainingKg", () => {
 	it("measures a weight-gain goal", () => {
 		expect(remainingKg(75, gainingGoal)).toBe(5);
 		expect(remainingKg(81, gainingGoal)).toBe(0);
+	});
+});
+
+describe("isGoalReached", () => {
+	it("is true when a weight-loss goal is reached or passed", () => {
+		expect(isGoalReached(70, losingGoal)).toBe(true);
+		expect(isGoalReached(68, losingGoal)).toBe(true);
+	});
+
+	it("is true when a weight-gain goal is reached or passed", () => {
+		expect(isGoalReached(80, gainingGoal)).toBe(true);
+		expect(isGoalReached(82, gainingGoal)).toBe(true);
+	});
+
+	it("is false when a goal is not reached", () => {
+		expect(isGoalReached(75, losingGoal)).toBe(false);
+		expect(isGoalReached(70, gainingGoal)).toBe(false);
+	});
+
+	it("is true when the target equals the current weight", () => {
+		expect(isGoalReached(70, { targetWeightKg: 70, startWeightKg: 70 })).toBe(
+			true,
+		);
 	});
 });
 

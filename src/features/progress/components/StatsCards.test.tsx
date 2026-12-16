@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GoalDto } from "#/features/goal/server/goal.repo";
+import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { StatsCards } from "./StatsCards";
 
 const entries = [
@@ -21,7 +23,7 @@ const entries = [
 	},
 ];
 
-const goal = {
+const goal: GoalDto = {
 	id: "goal-1",
 	targetWeightKg: 70,
 	startWeightKg: 80,
@@ -39,20 +41,36 @@ const entry = (date: string, weightKg: number) => ({
 	updatedAt: `${date}T00:00:00.000Z`,
 });
 
+const renderStats = (
+	overrides: {
+		entries?: WeightEntryDto[];
+		goal?: GoalDto | null;
+		unit?: "KG" | "LB";
+		maintaining?: boolean;
+	} = {},
+) => {
+	const onOpenGoal = vi.fn();
+	const onMaintainWeight = vi.fn();
+	render(
+		<StatsCards
+			entries={overrides.entries ?? entries}
+			goal={overrides.goal === undefined ? goal : overrides.goal}
+			unit={overrides.unit ?? "KG"}
+			onOpenGoal={onOpenGoal}
+			onMaintainWeight={onMaintainWeight}
+			maintaining={overrides.maintaining}
+		/>,
+	);
+	return { onOpenGoal, onMaintainWeight };
+};
+
 describe("StatsCards", () => {
 	afterEach(() => {
 		vi.useRealTimers();
 	});
 
 	it("shows current, goal, remaining, progress, and trend", () => {
-		render(
-			<StatsCards
-				entries={entries}
-				goal={goal}
-				unit="KG"
-				onOpenGoal={vi.fn()}
-			/>,
-		);
+		renderStats();
 
 		expect(screen.getByText("75.0")).toBeInTheDocument();
 		expect(screen.getByText("70.0")).toBeInTheDocument();
@@ -63,27 +81,18 @@ describe("StatsCards", () => {
 			"aria-valuenow",
 			"50",
 		);
+		expect(screen.queryByText("Goal reached 🎉")).not.toBeInTheDocument();
 	});
 
 	it("formats values in pounds", () => {
-		render(
-			<StatsCards
-				entries={entries}
-				goal={goal}
-				unit="LB"
-				onOpenGoal={vi.fn()}
-			/>,
-		);
+		renderStats({ unit: "LB" });
 
 		expect(screen.getByText("165.3")).toBeInTheDocument();
 		expect(screen.getByText("154.3")).toBeInTheDocument();
 	});
 
 	it("handles an empty history and missing goal", () => {
-		const onOpenGoal = vi.fn();
-		render(
-			<StatsCards entries={[]} goal={null} unit="KG" onOpenGoal={onOpenGoal} />,
-		);
+		const { onOpenGoal } = renderStats({ entries: [], goal: null });
 
 		expect(screen.getAllByText("Add your first weight").length).toBeGreaterThan(
 			0,
@@ -104,18 +113,14 @@ describe("StatsCards", () => {
 		vi.setSystemTime(new Date(2026, 0, 15, 12));
 		const goalWithoutDate = { ...goal, targetDate: null };
 
-		render(
-			<StatsCards
-				entries={[
-					entry("2026-01-01", 80),
-					entry("2026-01-08", 79),
-					entry("2026-01-15", 78),
-				]}
-				goal={goalWithoutDate}
-				unit="KG"
-				onOpenGoal={vi.fn()}
-			/>,
-		);
+		renderStats({
+			entries: [
+				entry("2026-01-01", 80),
+				entry("2026-01-08", 79),
+				entry("2026-01-15", 78),
+			],
+			goal: goalWithoutDate,
+		});
 
 		expect(
 			screen.getByText("Estimated goal date: March 12, 2026"),
@@ -131,7 +136,13 @@ describe("StatsCards", () => {
 			entry("2026-01-15", 75),
 		];
 		const { rerender } = render(
-			<StatsCards entries={flat} goal={goal} unit="KG" onOpenGoal={vi.fn()} />,
+			<StatsCards
+				entries={flat}
+				goal={goal}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+				onMaintainWeight={vi.fn()}
+			/>,
 		);
 		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
 
@@ -145,8 +156,33 @@ describe("StatsCards", () => {
 				goal={goal}
 				unit="KG"
 				onOpenGoal={vi.fn()}
+				onMaintainWeight={vi.fn()}
 			/>,
 		);
 		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
+	});
+
+	it("shows goal reached actions", () => {
+		const { onOpenGoal, onMaintainWeight } = renderStats({
+			entries: [entry("2026-01-15", 70)],
+		});
+
+		expect(screen.getByText("Goal reached 🎉")).toBeInTheDocument();
+		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Set a new goal" }));
+		expect(onOpenGoal).toHaveBeenCalledOnce();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Maintain current weight" }),
+		);
+		expect(onMaintainWeight).toHaveBeenCalledWith(70);
+	});
+
+	it("disables maintain while the goal is saving", () => {
+		renderStats({
+			entries: [entry("2026-01-15", 70)],
+			maintaining: true,
+		});
+
+		expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
 	});
 });

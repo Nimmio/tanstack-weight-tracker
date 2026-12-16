@@ -67,6 +67,17 @@ export function remainingKg(currentKg: number, goal: GoalLike): number {
 }
 
 /**
+ * Checks whether the current weight has reached or passed the target.
+ *
+ * @param currentKg - Current weight in kilograms.
+ * @param goal - The user's goal.
+ * @returns True when no weight remains to the target.
+ */
+export function isGoalReached(currentKg: number, goal: GoalLike): boolean {
+	return remainingKg(currentKg, goal) === 0;
+}
+
+/**
  * Calculates progress from the start weight to the target.
  *
  * @param currentKg - Current weight in kilograms.

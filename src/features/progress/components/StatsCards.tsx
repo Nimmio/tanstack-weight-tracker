@@ -18,6 +18,7 @@ import { m } from "#/paraglide/messages";
 import {
 	currentWeight,
 	estimatedGoalDate,
+	isGoalReached,
 	percentComplete,
 	remainingKg,
 	weeklyTrend,
@@ -28,8 +29,12 @@ type StatsCardsProps = {
 	entries: WeightEntryDto[];
 	goal: GoalDto | null;
 	unit: WeightUnit;
-	/** Opens the goal form when the user has no goal yet. */
+	/** Opens the goal form when the user has no goal yet or wants a new goal. */
 	onOpenGoal: () => void;
+	/** Sets the goal target to the current weight for maintenance. */
+	onMaintainWeight: (currentKg: number) => void | Promise<void>;
+	/** Disables the maintain action while it is saving. */
+	maintaining?: boolean;
 };
 
 /**
@@ -40,6 +45,8 @@ type StatsCardsProps = {
  * @param props.goal - The user's goal, if any.
  * @param props.unit - The display unit.
  * @param props.onOpenGoal - Opens the goal form.
+ * @param props.onMaintainWeight - Sets the target to the current weight.
+ * @param props.maintaining - Whether the maintain action is saving.
  * @returns The stats grid.
  */
 export function StatsCards({
@@ -47,6 +54,8 @@ export function StatsCards({
 	goal,
 	unit,
 	onOpenGoal,
+	onMaintainWeight,
+	maintaining = false,
 }: StatsCardsProps) {
 	const points = entries.map((entry) => ({
 		date: entry.date,
@@ -85,7 +94,12 @@ export function StatsCards({
 			)
 		: null;
 
-	const eta = effectiveGoal ? estimatedGoalDate(points, effectiveGoal) : null;
+	const reached =
+		current !== null && effectiveGoal
+			? isGoalReached(current, effectiveGoal)
+			: false;
+	const eta =
+		effectiveGoal && !reached ? estimatedGoalDate(points, effectiveGoal) : null;
 	const targetDateHint = goal?.targetDate
 		? [
 				m.by_date({ date: formatDate(goal.targetDate, "long") }),
@@ -206,6 +220,25 @@ export function StatsCards({
 							{m.target()} {formatNumber(targetWeight ?? 0)} {unitSymbol(unit)}
 						</span>
 					</div>
+					{reached && current !== null ? (
+						<div className="space-y-2 rounded-md border bg-muted/50 p-3 pt-3">
+							<p className="font-medium">{m.goal_reached()}</p>
+							<div className="flex flex-wrap gap-2">
+								<Button type="button" size="sm" onClick={onOpenGoal}>
+									{m.set_new_goal()}
+								</Button>
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									disabled={maintaining}
+									onClick={() => void onMaintainWeight(current)}
+								>
+									{maintaining ? m.saving() : m.maintain_weight()}
+								</Button>
+							</div>
+						</div>
+					) : null}
 				</StatCard>
 			) : goal ? null : (
 				<Card className="col-span-2 border-dashed">

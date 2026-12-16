@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Dashboard } from "./Dashboard";
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 		isLoading: false,
 		data: [] as Array<Record<string, unknown>>,
 	},
+	upsert: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -35,6 +36,10 @@ vi.mock("#/features/weights/queries", () => ({
 }));
 vi.mock("#/features/goal/queries", () => ({
 	useGoal: () => mocks.goal,
+	useUpsertGoal: () => ({
+		mutateAsync: mocks.upsert,
+		isPending: false,
+	}),
 }));
 vi.mock("#/features/photos/queries", () => ({
 	usePhotos: () => mocks.photos,
@@ -49,7 +54,22 @@ vi.mock("#/features/weights/components/AddWeightButton", () => ({
 	AddWeightButton: () => <button type="button">Add weight</button>,
 }));
 vi.mock("#/features/progress/components/StatsCards", () => ({
-	StatsCards: () => <div>Stats cards</div>,
+	StatsCards: ({
+		onMaintainWeight,
+	}: {
+		onMaintainWeight: (weightKg: number) => void;
+	}) => (
+		<div>
+			Stats cards
+			<button type="button" onClick={() => onMaintainWeight(72)}>
+				Maintain weight
+			</button>
+		</div>
+	),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("#/features/progress/components/WelcomeCard", () => ({
 	WelcomeCard: () => <div>Welcome card</div>,
@@ -138,5 +158,33 @@ describe("Dashboard", () => {
 			"href",
 			"/photos",
 		);
+	});
+
+	it("updates the goal target to the current weight for maintenance", async () => {
+		mocks.weights = { isLoading: false, data: [entry] };
+		mocks.goal = {
+			isLoading: false,
+			data: {
+				id: "goal-1",
+				targetWeightKg: 70,
+				startWeightKg: 80,
+				targetDate: null,
+				createdAt: "2026-01-01T00:00:00.000Z",
+				updatedAt: "2026-01-01T00:00:00.000Z",
+			},
+		};
+		mocks.photos = { isLoading: false, data: [] };
+		mocks.upsert.mockResolvedValue({});
+
+		render(<Dashboard />);
+		fireEvent.click(screen.getByRole("button", { name: "Maintain weight" }));
+
+		await waitFor(() => {
+			expect(mocks.upsert).toHaveBeenCalledWith({
+				targetWeightKg: 72,
+				startWeightKg: 80,
+				targetDate: null,
+			});
+		});
 	});
 });
