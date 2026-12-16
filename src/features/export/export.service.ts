@@ -1,5 +1,9 @@
 import { prisma } from "#/db";
-import { type GoalDto, getGoalForUser } from "#/features/goal/server/goal.repo";
+import {
+	type GoalDto,
+	getGoalForUser,
+	listGoalsForUser,
+} from "#/features/goal/server/goal.repo";
 import {
 	listMeasurementsForUser,
 	type MeasurementDto,
@@ -52,6 +56,7 @@ export type ExportJson = {
 		updatedAt: string;
 	} | null;
 	goal: GoalDto | null;
+	goals: GoalDto[];
 	weights: WeightEntryDto[];
 	measurements: MeasurementDto[];
 	photos: Array<{
@@ -130,7 +135,7 @@ function photoFilePath(photo: {
  * @throws AppError when the user no longer exists.
  */
 export async function collectExportData(userId: string): Promise<ExportData> {
-	const [user, settings, weights, goal, measurements, photos, reminder] =
+	const [user, settings, weights, goal, goals, measurements, photos, reminder] =
 		await Promise.all([
 			prisma.user.findUnique({
 				where: { id: userId },
@@ -145,6 +150,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 			findSettings(userId),
 			listWeightEntries(userId),
 			getGoalForUser(userId),
+			listGoalsForUser(userId),
 			listMeasurementsForUser(userId),
 			listPhotos(userId),
 			findReminderSetting(userId),
@@ -189,6 +195,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 				}
 			: null,
 		goal,
+		goals,
 		weights: sortedWeights,
 		measurements,
 		photos: photoFiles.map(({ s3Key: _s3Key, ...metadata }) => metadata),

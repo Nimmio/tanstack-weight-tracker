@@ -24,6 +24,10 @@ const goal: GoalDto = {
 	targetWeightKg: 70,
 	startWeightKg: 80,
 	targetDate: null,
+	type: "CUT",
+	status: "ACTIVE",
+	bandKg: null,
+	endedAt: null,
 	createdAt: "2026-01-01T00:00:00.000Z",
 	updatedAt: "2026-01-01T00:00:00.000Z",
 };

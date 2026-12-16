@@ -9,6 +9,8 @@ export type GoalLike = {
 	targetWeightKg: number;
 	startWeightKg?: number | null;
 	targetDate?: string | null;
+	type?: "CUT" | "BULK" | "MAINTAIN";
+	bandKg?: number | null;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,6 +62,13 @@ function isGainingGoal(goal: GoalLike): boolean {
  * @returns Kilograms remaining, clamped at zero when the goal is reached.
  */
 export function remainingKg(currentKg: number, goal: GoalLike): number {
+	if (goal.type === "MAINTAIN") {
+		const band = Math.max(0, goal.bandKg ?? 1);
+		const low = goal.targetWeightKg - band;
+		const high = goal.targetWeightKg + band;
+		if (currentKg >= low && currentKg <= high) return 0;
+		return currentKg < low ? low - currentKg : currentKg - high;
+	}
 	const remaining = isGainingGoal(goal)
 		? goal.targetWeightKg - currentKg
 		: currentKg - goal.targetWeightKg;

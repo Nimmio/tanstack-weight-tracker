@@ -110,10 +110,26 @@ export function getYAxisDomain(
 	return [round(min - padding), round(max + padding)];
 }
 
+/**
+ * Collects unique plain dates where goal phases start or end.
+ *
+ * @param goals - Goal history.
+ * @returns Sorted unique boundary dates.
+ */
+export function goalBoundaryDates(goals: GoalDto[]): string[] {
+	const dates = new Set<string>();
+	for (const goal of goals) {
+		dates.add(goal.createdAt.slice(0, 10));
+		if (goal.endedAt) dates.add(goal.endedAt.slice(0, 10));
+	}
+	return [...dates].sort((a, b) => a.localeCompare(b));
+}
+
 type WeightChartProps = {
 	entries: WeightEntryDto[];
 	photos: PhotoWithUrl[];
 	goal: GoalDto | null;
+	goals?: GoalDto[];
 	unit: WeightUnit;
 	onPhotoDayClick?: (date: string, photos: PhotoWithUrl[]) => void;
 };
@@ -123,7 +139,8 @@ type WeightChartProps = {
  *
  * @param props.entries - Weight entries.
  * @param props.photos - Photos for day markers.
- * @param props.goal - The user's goal, used for the reference line.
+ * @param props.goal - The user's active goal, used for the reference line.
+ * @param props.goals - Goal history used for phase boundary lines.
  * @param props.unit - The display unit.
  * @param props.onPhotoDayClick - Opens a day's photos when a marker is chosen.
  * @returns The chart card content.
@@ -132,6 +149,7 @@ export function WeightChart({
 	entries,
 	photos,
 	goal,
+	goals = [],
 	unit,
 	onPhotoDayClick,
 }: WeightChartProps) {
@@ -162,6 +180,10 @@ export function WeightChart({
 
 	const series = fillNearestWeight(
 		filterByRange(buildSeries(entries, photos), range),
+	);
+	const dataDates = new Set(series.map((point) => point.date));
+	const boundaryDates = goalBoundaryDates(goals).filter((date) =>
+		dataDates.has(date),
 	);
 	const symbol = unitSymbol(unit);
 	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
@@ -314,6 +336,16 @@ export function WeightChart({
 								}}
 							/>
 						) : null}
+						{boundaryDates.map((date) => (
+							<ReferenceLine
+								key={date}
+								x={date}
+								stroke="var(--muted-foreground)"
+								strokeWidth={1}
+								strokeDasharray="2 4"
+								strokeOpacity={0.6}
+							/>
+						))}
 						<Line
 							dataKey="weight"
 							type="monotone"

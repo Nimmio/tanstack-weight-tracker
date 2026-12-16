@@ -33,8 +33,8 @@ type StatsCardsProps = {
 	entries: WeightEntryDto[];
 	goal: GoalDto | null;
 	unit: WeightUnit;
-	/** Opens the goal form when the user has no goal yet or wants a new goal. */
-	onOpenGoal: () => void;
+	/** Opens the goal form; true starts a new phase after completing the active one. */
+	onOpenGoal: (startNew?: boolean) => void;
 	/** Sets the goal target to the current weight for maintenance. */
 	onMaintainWeight: (currentKg: number) => void | Promise<void>;
 	/** Disables the maintain action while it is saving. */
@@ -122,6 +122,13 @@ export function StatsCards({
 			: false;
 	const eta =
 		effectiveGoal && !reached ? estimatedGoalDate(points, effectiveGoal) : null;
+	const bandHint =
+		goal?.type === "MAINTAIN" && goal.bandKg !== null
+			? m.goal_band_display({
+					value: formatNumber(toDisplay(goal.bandKg, unit)),
+					unit: unitSymbol(unit),
+				})
+			: null;
 	const targetDateHint = goal?.targetDate
 		? [
 				m.by_date({ date: formatDate(goal.targetDate, "long") }),
@@ -136,7 +143,7 @@ export function StatsCards({
 		? m.estimated_goal_date({ date: formatDate(eta, "long") })
 		: null;
 	const goalHint =
-		[targetDateHint, etaHint].filter(Boolean).join(" · ") || null;
+		[bandHint, targetDateHint, etaHint].filter(Boolean).join(" · ") || null;
 
 	const trendMagnitude =
 		trend === null ? null : toDisplay(Math.abs(trend), unit);
@@ -165,7 +172,7 @@ export function StatsCards({
 	const TrendIcon: LucideIcon | undefined =
 		trend === null ? undefined : trend < 0 ? TrendingDown : TrendingUp;
 	const trendHint =
-		trendTowardGoal === null
+		trendTowardGoal === null || goal?.type === "MAINTAIN"
 			? undefined
 			: trendTowardGoal
 				? m.on_track()
@@ -273,7 +280,11 @@ export function StatsCards({
 						<div className="space-y-2 rounded-md border bg-muted/50 p-3 pt-3">
 							<p className="font-medium">{m.goal_reached()}</p>
 							<div className="flex flex-wrap gap-2">
-								<Button type="button" size="sm" onClick={onOpenGoal}>
+								<Button
+									type="button"
+									size="sm"
+									onClick={() => onOpenGoal(true)}
+								>
 									{m.set_new_goal()}
 								</Button>
 								<Button
@@ -295,7 +306,7 @@ export function StatsCards({
 						<p className="text-sm text-muted-foreground">
 							{m.set_goal_prompt()}
 						</p>
-						<Button type="button" size="sm" onClick={onOpenGoal}>
+						<Button type="button" size="sm" onClick={() => onOpenGoal()}>
 							{m.set_goal_action()}
 						</Button>
 					</CardContent>

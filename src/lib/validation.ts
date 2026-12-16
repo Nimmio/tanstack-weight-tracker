@@ -89,5 +89,8 @@ export function localizeValidationMessage(message: string): string {
 		return m.height_max({ max: heightMaximum[1] });
 	}
 
+	if (message === "Band must be at least 0.1 kg") return m.band_min();
+	if (message === "Band must be at most 20 kg") return m.band_max();
+
 	return message;
 }

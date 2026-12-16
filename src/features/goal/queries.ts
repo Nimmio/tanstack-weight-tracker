@@ -6,12 +6,13 @@ import {
 } from "@tanstack/react-query";
 import { authClient } from "#/lib/auth-client";
 import type { UpsertGoalInput } from "./schemas";
-import { getGoal, upsertGoal } from "./server/goal";
+import { getGoal, listGoals, startNewGoal, upsertGoal } from "./server/goal";
 
 /** Query keys include the user ID to keep caches isolated. */
 export const goalKeys = {
 	all: ["goal"] as const,
 	detail: (userId: string) => [...goalKeys.all, userId] as const,
+	history: (userId: string) => [...goalKeys.all, userId, "history"] as const,
 };
 
 /**
@@ -55,6 +56,43 @@ export function useUpsertGoal() {
 
 	return useMutation({
 		mutationFn: (input: UpsertGoalInput) => upsertGoal({ data: input }),
+		onSuccess: async (data) => {
+			if (userId) {
+				queryClient.setQueryData(goalKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: goalKeys.all });
+		},
+	});
+}
+
+/**
+ * Loads the signed-in user's full goal history.
+ *
+ * @returns The goal list query.
+ */
+export function useGoals() {
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+	return useQuery({
+		queryKey: goalKeys.history(userId ?? "anonymous"),
+		queryFn: () => listGoals(),
+		enabled: Boolean(userId),
+		staleTime: 30_000,
+	});
+}
+
+/**
+ * Completes the active goal and starts a new phase, refreshing caches.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useStartNewGoal() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: UpsertGoalInput) => startNewGoal({ data: input }),
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(goalKeys.detail(userId), data);

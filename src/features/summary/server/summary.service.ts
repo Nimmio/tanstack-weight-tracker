@@ -108,7 +108,7 @@ export async function sendWeeklySummaries(
 			user: {
 				include: {
 					weightEntries: { orderBy: { date: "asc" } },
-					goal: true,
+					goals: { where: { status: "ACTIVE" }, take: 1 },
 					reminderSetting: true,
 				},
 			},
@@ -143,15 +143,16 @@ export async function sendWeeklySummaries(
 			date: entry.date.toISOString().slice(0, 10),
 			weightKg: Number(entry.weightKg),
 		}));
-		const goal = row.user.goal
+		const activeGoal = row.user.goals[0];
+		const goal = activeGoal
 			? {
-					targetWeightKg: Number(row.user.goal.targetWeightKg),
+					targetWeightKg: Number(activeGoal.targetWeightKg),
 					startWeightKg:
-						row.user.goal.startWeightKg === null
+						activeGoal.startWeightKg === null
 							? null
-							: Number(row.user.goal.startWeightKg),
-					targetDate: row.user.goal.targetDate
-						? row.user.goal.targetDate.toISOString().slice(0, 10)
+							: Number(activeGoal.startWeightKg),
+					targetDate: activeGoal.targetDate
+						? activeGoal.targetDate.toISOString().slice(0, 10)
 						: null,
 				}
 			: null;
