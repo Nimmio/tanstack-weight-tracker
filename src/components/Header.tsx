@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { AccountMenu } from "#/components/AccountMenu";
 import { AddMenu } from "#/components/AddMenu";
 import { authClient } from "#/lib/auth-client";
+import { isPublicPath } from "#/lib/routes";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -15,7 +16,7 @@ export default function Header() {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	const isAuthPage = pathname === "/login" || pathname === "/signup";
+	const isPublic = isPublicPath(pathname);
 
 	return (
 		<header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
@@ -31,7 +32,7 @@ export default function Header() {
 					<span className="hidden sm:inline">{m.app_title()}</span>
 				</Link>
 
-				{isAuthPage ? null : (
+				{isPublic ? null : (
 					<div className="hidden items-center gap-x-4 text-sm font-semibold sm:flex">
 						<Link
 							to="/"
@@ -51,12 +52,12 @@ export default function Header() {
 				)}
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-					{!isAuthPage && session?.user ? (
+					{!isPublic && session?.user ? (
 						<div className="hidden sm:block">
 							<AddMenu />
 						</div>
 					) : null}
-					{!isAuthPage && !session?.user ? (
+					{!isPublic && !session?.user ? (
 						<Link
 							to="/login"
 							className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium whitespace-nowrap shadow-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -64,7 +65,7 @@ export default function Header() {
 							{m.sign_in()}
 						</Link>
 					) : null}
-					{isAuthPage ? null : <AccountMenu />}
+					{isPublic ? null : <AccountMenu />}
 				</div>
 			</nav>
 		</header>

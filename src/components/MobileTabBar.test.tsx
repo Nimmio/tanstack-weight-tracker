@@ -34,8 +34,13 @@ describe("MobileTabBar", () => {
 		);
 	});
 
-	it("stays hidden on auth screens", () => {
-		mocks.pathname = "/login";
+	it.each([
+		"/login",
+		"/signup",
+		"/forgot-password",
+		"/reset-password",
+	])("stays hidden on the public %s screen", (pathname) => {
+		mocks.pathname = pathname;
 
 		const { container } = render(<MobileTabBar />);
 

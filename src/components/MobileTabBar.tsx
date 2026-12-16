@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Images, LayoutDashboard } from "lucide-react";
 import { AddMenu } from "#/components/AddMenu";
+import { isPublicPath } from "#/lib/routes";
 import { m } from "#/paraglide/messages";
 
 const itemClass =
@@ -16,7 +17,7 @@ export function MobileTabBar() {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
-	if (pathname === "/login" || pathname === "/signup") {
+	if (isPublicPath(pathname)) {
 		return null;
 	}
 
