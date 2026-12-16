@@ -29,6 +29,24 @@ export function localizeValidationMessage(message: string): string {
 			return m.date_future();
 		case "Enter a weight":
 			return m.weight_enter();
+		case "Enter a valid weight":
+			return m.valid_weight();
+		case "Missing date":
+			return m.import_error_missing_date();
+		case "Ambiguous date format":
+			return m.import_error_ambiguous_date();
+		case "Missing weight":
+			return m.import_error_missing_weight();
+		case "Note is too long":
+			return m.import_error_note_too_long();
+		case "Duplicate date in file":
+			return m.import_error_duplicate_date();
+		case "Unsupported file header":
+			return m.import_error_header();
+		case "Too many rows":
+			return m.import_error_too_many_rows();
+		case "No valid rows to import":
+			return m.import_error_no_valid_rows();
 		default:
 			break;
 	}

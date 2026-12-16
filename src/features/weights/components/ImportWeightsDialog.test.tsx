@@ -1,0 +1,132 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ImportWeightsDialog } from "./ImportWeightsDialog";
+
+const mocks = vi.hoisted(() => ({
+	importWeights: vi.fn(),
+	onOpenChange: vi.fn(),
+	toastError: vi.fn(),
+}));
+
+vi.mock("../queries", () => ({
+	useImportWeights: () => ({
+		mutateAsync: mocks.importWeights,
+		isPending: false,
+	}),
+}));
+
+vi.mock("#/features/settings/queries", () => ({
+	useWeightUnit: () => "KG",
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: vi.fn(), error: mocks.toastError },
+}));
+
+/**
+ * Selects a CSV file in the import dialog.
+ *
+ * @param content - File contents.
+ * @param name - File name.
+ */
+function selectFile(content: string, name = "weights.csv") {
+	const file = new File([content], name, { type: "text/csv" });
+	const input = screen.getByLabelText("CSV file") as HTMLInputElement;
+	fireEvent.change(input, { target: { files: [file] } });
+}
+
+describe("ImportWeightsDialog", () => {
+	beforeEach(() => {
+		mocks.importWeights.mockReset();
+		mocks.importWeights.mockResolvedValue({
+			created: 2,
+			skipped: 1,
+			updated: 0,
+		});
+		mocks.onOpenChange.mockReset();
+		mocks.toastError.mockReset();
+	});
+
+	it("previews rows, lists errors, and writes nothing before confirming", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		selectFile(
+			"date,weight,note\n2026-01-02,72.4,Good\n2026-01-03,71.5,Also good\n2026-01-04,nope,Bad\n",
+		);
+
+		expect(
+			await screen.findByRole("button", { name: "Import 2 entries" }),
+		).toBeEnabled();
+		expect(
+			screen.getByText("Line 4: Enter a valid weight"),
+		).toBeInTheDocument();
+		expect(mocks.importWeights).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Import 2 entries" }));
+
+		await waitFor(() => {
+			expect(mocks.importWeights).toHaveBeenCalledWith({
+				entries: [
+					{ date: "2026-01-02", weightKg: 72.4, note: "Good" },
+					{ date: "2026-01-03", weightKg: 71.5, note: "Also good" },
+				],
+			});
+		});
+		expect(
+			await screen.findByText("Created 2, skipped 1, updated 0."),
+		).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("shows header errors instead of enabling the import button", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		selectFile("foo,bar\n1,2\n");
+
+		expect(
+			await screen.findByText(
+				"Line 1: Unsupported file header. Include date and weight columns.",
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Import 0 entries" }),
+		).toBeDisabled();
+	});
+
+	it("converts pounds to kilograms before importing", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
+		selectFile("date,weight\n2026-01-02,150\n");
+
+		expect(
+			await screen.findByRole("button", { name: "Import 1 entries" }),
+		).toBeEnabled();
+		expect(screen.getByText("150.0 lb")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Import 1 entries" }));
+
+		await waitFor(() => {
+			expect(mocks.importWeights).toHaveBeenCalledOnce();
+		});
+		const call = mocks.importWeights.mock.calls[0]?.[0] as {
+			entries: Array<{ weightKg: number }>;
+		};
+		expect(call.entries[0]?.weightKg).toBeCloseTo(68.0389, 3);
+	});
+
+	it("shows an error toast when the server rejects the import", async () => {
+		mocks.importWeights.mockRejectedValue(new Error("Entry limit reached"));
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		selectFile("date,weight\n2026-01-02,72\n");
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Import 1 entries" }),
+		);
+
+		await waitFor(() => {
+			expect(mocks.toastError).toHaveBeenCalledWith("Entry limit reached");
+		});
+	});
+});
