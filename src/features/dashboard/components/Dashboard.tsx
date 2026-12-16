@@ -14,6 +14,7 @@ import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
+import { WeekSummaryCard } from "#/features/summary/components/WeekSummaryCard";
 import { AddWeightButton } from "#/features/weights/components/AddWeightButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
@@ -137,6 +138,8 @@ export function Dashboard() {
 					heightCm={settings.data?.heightCm ?? null}
 				/>
 			)}
+
+			<WeekSummaryCard entries={entries} goal={goalData} unit={unit} />
 
 			{!goalData ? (
 				<Card className="border-dashed">
