@@ -110,6 +110,16 @@ describe("env", () => {
 			),
 		).toThrow("Invalid environment variables");
 	});
+
+	it("accepts a long CRON_SECRET and rejects a short one", () => {
+		const secret = "c".repeat(32);
+		expect(
+			createAppEnv({ ...validEnv, CRON_SECRET: secret }, true).CRON_SECRET,
+		).toBe(secret);
+		expect(() =>
+			createAppEnv({ ...validEnv, CRON_SECRET: "too-short" }, true),
+		).toThrow("Invalid environment variables");
+	});
 });
 
 describe("isPrivateHostname", () => {
