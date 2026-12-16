@@ -1,4 +1,5 @@
 import {
+	Activity,
 	Flame,
 	type LucideIcon,
 	Scale,
@@ -16,6 +17,7 @@ import { parseIsoDate, todayIso } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
+import { bmi } from "../bmi";
 import {
 	currentWeight,
 	estimatedGoalDate,
@@ -37,6 +39,8 @@ type StatsCardsProps = {
 	onMaintainWeight: (currentKg: number) => void | Promise<void>;
 	/** Disables the maintain action while it is saving. */
 	maintaining?: boolean;
+	/** Optional height in centimeters; BMI is hidden when unset. */
+	heightCm?: number | null;
 };
 
 /**
@@ -49,6 +53,7 @@ type StatsCardsProps = {
  * @param props.onOpenGoal - Opens the goal form.
  * @param props.onMaintainWeight - Sets the target to the current weight.
  * @param props.maintaining - Whether the maintain action is saving.
+ * @param props.heightCm - Optional height in centimeters for BMI.
  * @returns The stats grid.
  */
 export function StatsCards({
@@ -58,6 +63,7 @@ export function StatsCards({
 	onOpenGoal,
 	onMaintainWeight,
 	maintaining = false,
+	heightCm = null,
 }: StatsCardsProps) {
 	const points = entries.map((entry) => ({
 		date: entry.date,
@@ -82,6 +88,16 @@ export function StatsCards({
 			? remainingKg(current, effectiveGoal)
 			: null;
 	const trend = weeklyTrend(points);
+	const bmiResult =
+		heightCm && current !== null ? bmi(current, heightCm) : null;
+	const bmiCategoryLabel = bmiResult
+		? {
+				underweight: m.bmi_underweight(),
+				normal: m.bmi_normal(),
+				overweight: m.bmi_overweight(),
+				obese: m.bmi_obese(),
+			}[bmiResult.category]
+		: null;
 	const today = todayIso();
 	const dates = entries.map((entry) => entry.date);
 	const streak = entries.length >= 2 ? currentStreak(dates, today) : null;
@@ -219,6 +235,16 @@ export function StatsCards({
 								: m.streak_days({ count: streak })
 					}
 					hint={m.weekly_consistency({ count: consistency })}
+				/>
+			) : null}
+
+			{bmiResult && bmiCategoryLabel ? (
+				<StatCard
+					className="col-span-2"
+					label={m.bmi()}
+					icon={Activity}
+					value={formatNumber(bmiResult.value)}
+					hint={`${bmiCategoryLabel} · ${m.bmi_estimate_note()}`}
 				/>
 			) : null}
 

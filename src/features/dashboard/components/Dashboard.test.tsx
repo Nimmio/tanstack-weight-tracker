@@ -46,6 +46,7 @@ vi.mock("#/features/photos/queries", () => ({
 }));
 vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
+	useSettings: () => ({ data: { weightUnit: "KG", heightCm: null } }),
 }));
 vi.mock("#/features/goal/components/GoalDialog", () => ({
 	GoalDialog: () => null,

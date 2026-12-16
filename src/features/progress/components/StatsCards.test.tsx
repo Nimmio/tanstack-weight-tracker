@@ -55,6 +55,7 @@ const renderStats = (
 		goal?: GoalDto | null;
 		unit?: "KG" | "LB";
 		maintaining?: boolean;
+		heightCm?: number | null;
 	} = {},
 ) => {
 	const onOpenGoal = vi.fn();
@@ -67,6 +68,7 @@ const renderStats = (
 			onOpenGoal={onOpenGoal}
 			onMaintainWeight={onMaintainWeight}
 			maintaining={overrides.maintaining}
+			heightCm={overrides.heightCm}
 		/>,
 	);
 	return { onOpenGoal, onMaintainWeight };
@@ -231,5 +233,21 @@ describe("StatsCards", () => {
 
 		expect(screen.getByText("Fresh start")).toBeInTheDocument();
 		expect(screen.queryByText("0 days")).not.toBeInTheDocument();
+	});
+
+	it("shows BMI only when a height is set", () => {
+		renderStats({ heightCm: 175 });
+
+		expect(screen.getByText("BMI")).toBeInTheDocument();
+		expect(screen.getByText("24.5")).toBeInTheDocument();
+		expect(
+			screen.getByText("Normal range · BMI is only an estimate."),
+		).toBeInTheDocument();
+	});
+
+	it("hides BMI when height is not set", () => {
+		renderStats();
+
+		expect(screen.queryByText("BMI")).not.toBeInTheDocument();
 	});
 });
