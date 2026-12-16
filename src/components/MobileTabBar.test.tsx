@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { MobileTabBar } from "./MobileTabBar";
 
 const mocks = vi.hoisted(() => ({ pathname: "/" }));
@@ -39,6 +40,10 @@ describe("MobileTabBar", () => {
 		mocks.pathname = "/";
 	});
 
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
+	});
+
 	it("shows dashboard, history, add, and photos actions", () => {
 		render(<MobileTabBar />);
 
@@ -67,6 +72,20 @@ describe("MobileTabBar", () => {
 		);
 		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
 			"text-foreground",
+		);
+	});
+
+	it("translates the navigation landmark and labels in German", () => {
+		overwriteGetLocale(() => "de");
+
+		render(<MobileTabBar />);
+
+		expect(
+			screen.getByRole("navigation", { name: "Hauptnavigation" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Verlauf" })).toHaveAttribute(
+			"href",
+			"/history",
 		);
 	});
 

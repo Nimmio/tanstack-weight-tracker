@@ -19,6 +19,10 @@ export function localizeValidationMessage(message: string): string {
 			return m.password_min();
 		case "Name is required":
 			return m.name_required();
+		case "Name is too long":
+			return m.name_too_long();
+		case "Photo must be 10 MB or smaller":
+			return m.photo_too_large();
 		case "Enter a valid date":
 			return m.date_invalid();
 		case "Date cannot be in the future":

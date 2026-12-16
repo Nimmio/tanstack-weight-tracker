@@ -333,7 +333,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 						<WeightForm
 							unit={unit}
 							enablePhoto
-							submitLabel="Update entry"
+							submitLabel={m.update_entry()}
 							isSubmitting={updateWeight.isPending}
 							initialValues={editing}
 							onCancel={() => setEditing(null)}

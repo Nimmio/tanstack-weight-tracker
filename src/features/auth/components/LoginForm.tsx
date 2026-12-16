@@ -49,7 +49,7 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 			});
 
 			if (error) {
-				setServerError(error.message ?? "Unable to sign in");
+				setServerError(error.message ?? m.unable_sign_in());
 				return;
 			}
 

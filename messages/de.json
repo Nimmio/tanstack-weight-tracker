@@ -15,6 +15,7 @@
   "app_title": "Gewichtstracker",
   "dashboard": "Übersicht",
   "photos": "Fotos",
+  "nav_primary": "Hauptnavigation",
   "sign_in": "Anmelden",
   "sign_out": "Abmelden",
   "add_weight": "Gewicht eintragen",
@@ -220,6 +221,9 @@
   "weight_min": "Das Gewicht muss mindestens {min} kg betragen",
   "weight_max": "Das Gewicht darf höchstens {max} kg betragen",
   "name_required": "Name ist erforderlich",
+  "name_too_long": "Der Name ist zu lang",
+  "unable_sign_in": "Anmeldung nicht möglich",
+  "unable_create_account": "Konto konnte nicht erstellt werden",
   "email_required": "E-Mail ist erforderlich",
   "email_invalid": "Gib eine gültige E-Mail-Adresse ein",
   "password_required": "Passwort ist erforderlich",
@@ -251,5 +255,13 @@
   "delete_account_password": "Passwort bestätigen",
   "delete_account_confirm": "Konto löschen",
   "deleting": "Wird gelöscht...",
-  "delete_account_error": "Konto konnte nicht gelöscht werden"
+  "delete_account_error": "Konto konnte nicht gelöscht werden",
+  "title_dashboard": "Übersicht · Gewichtstracker",
+  "title_history": "Verlauf · Gewichtstracker",
+  "title_photos": "Fotos · Gewichtstracker",
+  "title_settings": "Einstellungen · Gewichtstracker",
+  "title_sign_in": "Anmelden · Gewichtstracker",
+  "title_signup": "Konto erstellen · Gewichtstracker",
+  "title_forgot_password": "Passwort zurücksetzen · Gewichtstracker",
+  "title_reset_password": "Neues Passwort wählen · Gewichtstracker"
 }

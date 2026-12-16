@@ -34,7 +34,7 @@ import { m } from "#/paraglide/messages";
 import { getLocale, setLocale } from "#/paraglide/runtime";
 
 export const Route = createFileRoute("/_authed/settings")({
-	head: () => ({ meta: [{ title: "Settings · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_settings() }] }),
 	component: SettingsPage,
 });
 

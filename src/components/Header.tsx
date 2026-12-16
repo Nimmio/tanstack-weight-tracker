@@ -21,7 +21,7 @@ export default function Header() {
 	return (
 		<header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
 			<nav
-				aria-label="Primary"
+				aria-label={m.nav_primary()}
 				className="page-wrap flex items-center gap-x-2 py-2 sm:gap-x-4"
 			>
 				<Link

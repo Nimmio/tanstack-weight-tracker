@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authed/history")({
 			weightsQueryOptions(context.user.id),
 		);
 	},
-	head: () => ({ meta: [{ title: "History · Weight Tracker" }] }),
+	head: () => ({ meta: [{ title: m.title_history() }] }),
 	component: HistoryPage,
 });
 

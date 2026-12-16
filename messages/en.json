@@ -15,6 +15,7 @@
   "app_title": "Weight Tracker",
   "dashboard": "Dashboard",
   "photos": "Photos",
+  "nav_primary": "Primary",
   "sign_in": "Sign in",
   "sign_out": "Sign out",
   "add_weight": "Add weight",
@@ -220,6 +221,9 @@
   "weight_min": "Weight must be at least {min} kg",
   "weight_max": "Weight must be at most {max} kg",
   "name_required": "Name is required",
+  "name_too_long": "Name is too long",
+  "unable_sign_in": "Unable to sign in",
+  "unable_create_account": "Unable to create account",
   "email_required": "Email is required",
   "email_invalid": "Enter a valid email",
   "password_required": "Password is required",
@@ -251,5 +255,13 @@
   "delete_account_password": "Confirm your password",
   "delete_account_confirm": "Delete account",
   "deleting": "Deleting...",
-  "delete_account_error": "Unable to delete account"
+  "delete_account_error": "Unable to delete account",
+  "title_dashboard": "Dashboard · Weight Tracker",
+  "title_history": "History · Weight Tracker",
+  "title_photos": "Photos · Weight Tracker",
+  "title_settings": "Settings · Weight Tracker",
+  "title_sign_in": "Sign in · Weight Tracker",
+  "title_signup": "Create account · Weight Tracker",
+  "title_forgot_password": "Reset password · Weight Tracker",
+  "title_reset_password": "Choose a new password · Weight Tracker"
 }
