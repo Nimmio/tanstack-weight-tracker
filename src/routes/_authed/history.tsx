@@ -10,6 +10,7 @@ import {
 	SelectValue,
 } from "#/components/ui/select";
 import { useWeightUnit } from "#/features/settings/queries";
+import { ImportWeightsButton } from "#/features/weights/components/ImportWeightsButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights, weightsQueryOptions } from "#/features/weights/queries";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
@@ -101,6 +102,7 @@ function HistoryPage() {
 							<SelectItem value="asc">{m.oldest_first()}</SelectItem>
 						</SelectContent>
 					</Select>
+					<ImportWeightsButton />
 					<Button
 						type="button"
 						variant="outline"

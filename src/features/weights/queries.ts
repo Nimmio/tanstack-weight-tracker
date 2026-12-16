@@ -5,9 +5,14 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { authClient } from "#/lib/auth-client";
-import type { CreateWeightInput, UpdateWeightInput } from "./schemas";
+import type {
+	CreateWeightInput,
+	ImportWeightsInput,
+	UpdateWeightInput,
+} from "./schemas";
 import {
 	createWeight,
+	importWeights,
 	listWeights,
 	removeWeight,
 	updateWeight,
@@ -82,6 +87,28 @@ export function useUpdateWeight() {
 
 	return useMutation({
 		mutationFn: (input: UpdateWeightInput) => updateWeight({ data: input }),
+		onSuccess: async () => {
+			if (userId) {
+				await queryClient.invalidateQueries({
+					queryKey: weightsKeys.list(userId),
+				});
+			}
+		},
+	});
+}
+
+/**
+ * Imports validated CSV rows and refreshes the user's weight list.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useImportWeights() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: ImportWeightsInput) => importWeights({ data: input }),
 		onSuccess: async () => {
 			if (userId) {
 				await queryClient.invalidateQueries({

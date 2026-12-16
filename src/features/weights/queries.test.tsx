@@ -2,11 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { useCreateWeight, useWeights, weightsKeys } from "./queries";
+import {
+	useCreateWeight,
+	useImportWeights,
+	useWeights,
+	weightsKeys,
+} from "./queries";
 
 const mocks = vi.hoisted(() => ({
 	listWeights: vi.fn(),
 	createWeight: vi.fn(),
+	importWeights: vi.fn(),
 }));
 
 vi.mock("#/lib/auth-client", () => ({
@@ -21,6 +27,7 @@ vi.mock("#/lib/auth-client", () => ({
 vi.mock("./server/weights", () => ({
 	listWeights: mocks.listWeights,
 	createWeight: mocks.createWeight,
+	importWeights: mocks.importWeights,
 	updateWeight: vi.fn(),
 	removeWeight: vi.fn(),
 }));
@@ -81,6 +88,27 @@ describe("weights queries", () => {
 		expect(mocks.createWeight).toHaveBeenCalledWith({
 			data: { date: "2026-01-01", weightKg: 70 },
 		});
+		expect(invalidateSpy).toHaveBeenCalledWith({
+			queryKey: weightsKeys.list("user-a"),
+		});
+	});
+
+	it("invalidates the user's list after importing entries", async () => {
+		mocks.importWeights.mockResolvedValue({
+			created: 2,
+			skipped: 0,
+			updated: 0,
+		});
+		const queryClient = new QueryClient();
+		const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+		const { result } = renderHook(() => useImportWeights(), {
+			wrapper: wrapper(queryClient),
+		});
+		const entries = [{ date: "2026-01-01", weightKg: 70 }];
+
+		await result.current.mutateAsync({ entries });
+
+		expect(mocks.importWeights).toHaveBeenCalledWith({ data: { entries } });
 		expect(invalidateSpy).toHaveBeenCalledWith({
 			queryKey: weightsKeys.list("user-a"),
 		});

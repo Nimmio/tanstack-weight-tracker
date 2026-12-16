@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
+	bulkUpsertWeightEntries,
 	createWeightEntry,
 	findWeightEntryByDate,
 	listWeightEntries,
@@ -112,5 +113,58 @@ describe("weights repository", () => {
 		expect(await listWeightEntries(userA.id)).toHaveLength(1);
 		expect(await removeWeightEntry(userA.id, created.id)).toBe(true);
 		expect(await listWeightEntries(userA.id)).toHaveLength(0);
+	});
+
+	it("bulk imports new rows and skips existing dates by default", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+
+		const counts = await bulkUpsertWeightEntries(user.id, [
+			{ date: "2026-01-01", weightKg: 99 },
+			{ date: "2026-01-02", weightKg: 71, note: "Imported" },
+		]);
+
+		expect(counts).toEqual({ created: 1, skipped: 1, updated: 0 });
+		expect((await findWeightEntryByDate(user.id, "2026-01-01"))?.weightKg).toBe(
+			72.4,
+		);
+		expect(await findWeightEntryByDate(user.id, "2026-01-02")).toMatchObject({
+			weightKg: 71,
+			note: "Imported",
+		});
+	});
+
+	it("can update existing dates when requested", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+
+		const counts = await bulkUpsertWeightEntries(
+			user.id,
+			[{ date: "2026-01-01", weightKg: 70, note: "Replaced" }],
+			"update",
+		);
+
+		expect(counts).toEqual({ created: 0, skipped: 0, updated: 1 });
+		expect(await findWeightEntryByDate(user.id, "2026-01-01")).toMatchObject({
+			weightKg: 70,
+			note: "Replaced",
+		});
+	});
+
+	it("scopes bulk imports to the user", async () => {
+		const userA = await createTestUser({ email: "a@example.com" });
+		const userB = await createTestUser({ email: "b@example.com" });
+		await createWeightEntry(userA.id, entry);
+
+		const counts = await bulkUpsertWeightEntries(userB.id, [
+			{ date: "2026-01-01", weightKg: 80 },
+			{ date: "2026-01-02", weightKg: 79 },
+		]);
+
+		expect(counts).toEqual({ created: 2, skipped: 0, updated: 0 });
+		expect(await findWeightEntryByDate(userA.id, "2026-01-01")).toMatchObject({
+			weightKg: 72.4,
+		});
+		expect(await findWeightEntryByDate(userA.id, "2026-01-02")).toBeNull();
 	});
 });

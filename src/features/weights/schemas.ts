@@ -5,6 +5,10 @@ import { isFutureIsoDate, isValidIsoDate } from "#/lib/dates";
 export const MIN_WEIGHT_KG = 20;
 /** Maximum accepted weight in kilograms. */
 export const MAX_WEIGHT_KG = 500;
+/** Maximum number of rows accepted in one CSV import. */
+export const MAX_IMPORT_ROWS = 5000;
+/** Maximum CSV text size accepted by the import server function (about 1 MB). */
+export const MAX_IMPORT_TEXT_LENGTH = 1_000_000;
 
 /** A plain calendar date that is not in the future. */
 export const entryDateSchema = z
@@ -31,5 +35,19 @@ export const updateWeightSchema = z.object({
 	...weightFields,
 });
 
+/** Server input for importing validated CSV rows. */
+export const importWeightsSchema = z.object({
+	entries: z
+		.array(createWeightSchema)
+		.min(1, "No valid rows to import")
+		.max(MAX_IMPORT_ROWS, "Too many rows")
+		.refine(
+			(entries) =>
+				new Set(entries.map((entry) => entry.date)).size === entries.length,
+			"Duplicate date in file",
+		),
+});
+
 export type CreateWeightInput = z.infer<typeof createWeightSchema>;
 export type UpdateWeightInput = z.infer<typeof updateWeightSchema>;
+export type ImportWeightsInput = z.infer<typeof importWeightsSchema>;

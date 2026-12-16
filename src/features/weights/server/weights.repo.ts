@@ -171,6 +171,81 @@ export async function updateWeightEntry(
 	return toDto(row);
 }
 
+/** How a bulk import treats dates that already exist for the user. */
+export type BulkImportMode = "skip" | "update";
+
+/**
+ * Imports weight entries in one transaction, reporting how many rows were
+ * created, skipped, or updated. Existing date handling defaults to skipping.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param entries - Validated entries in kilograms.
+ * @param mode - Skip existing dates (default) or overwrite them.
+ * @returns Counts for the import summary.
+ */
+export async function bulkUpsertWeightEntries(
+	userId: string,
+	entries: CreateWeightInput[],
+	mode: BulkImportMode = "skip",
+): Promise<{ created: number; skipped: number; updated: number }> {
+	const dates = entries.map((entry) => toDatabaseDate(entry.date));
+	return prisma.$transaction(async (tx) => {
+		const existingRows = await tx.weightEntry.findMany({
+			where: { userId, date: { in: dates } },
+			select: { date: true },
+		});
+		const existing = new Set(
+			existingRows.map((row) => row.date.toISOString().slice(0, 10)),
+		);
+
+		let created = 0;
+		let skipped = 0;
+		let updated = 0;
+
+		for (const entry of entries) {
+			const date = toDatabaseDate(entry.date);
+			if (existing.has(entry.date)) {
+				if (mode === "update") {
+					const result = await tx.weightEntry.updateMany({
+						where: { userId, date },
+						data: { weightKg: entry.weightKg, note: entry.note ?? null },
+					});
+					if (result.count === 1) {
+						updated += 1;
+					} else {
+						skipped += 1;
+					}
+				} else {
+					skipped += 1;
+				}
+				continue;
+			}
+
+			try {
+				await tx.weightEntry.create({
+					data: {
+						userId,
+						date,
+						weightKg: entry.weightKg,
+						note: entry.note,
+					},
+				});
+				created += 1;
+				existing.add(entry.date);
+			} catch (error) {
+				if (isUniqueViolation(error)) {
+					skipped += 1;
+					existing.add(entry.date);
+				} else {
+					throw error;
+				}
+			}
+		}
+
+		return { created, skipped, updated };
+	});
+}
+
 /**
  * Deletes a user's weight entry. Scoped by `id` and `userId`.
  *
