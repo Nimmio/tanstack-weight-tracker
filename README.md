@@ -61,17 +61,44 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `TRUSTED_ORIGINS` | Extra allowed browser origins, comma separated. |
 | `DISABLE_PWNED_CHECK` | Skip the outbound HaveIBeenPwned check. |
 | `EMAIL_DEBUG_LOG` | Log redacted delivery hints; token URLs are never logged. |
+| `SMTP_URL` | Optional SMTP connection URL for outbound mail. |
+| `EMAIL_FROM` | Sender address for outbound mail; required when `SMTP_URL` is set. |
+| `REQUIRE_EMAIL_VERIFICATION` | Require email verification before sign-in (default `true`). |
 
 Validation lives in `src/env.ts`, so missing or malformed values fail fast.
 Production also rejects low-entropy secrets, short S3 secrets, and empty
 database passwords.
 
+## Email delivery
+
+Outbound email is optional. Set both `SMTP_URL` and `EMAIL_FROM` to enable
+password-reset and verification emails:
+
+```bash
+# STARTTLS on port 587
+SMTP_URL="smtp://user:password@smtp.example.com:587"
+# Implicit TLS on port 465
+# SMTP_URL="smtps://user:password@smtp.example.com:465"
+EMAIL_FROM="Weight Tracker <noreply@example.com>"
+```
+
+With these values set, the forgot-password screen offers to send a reset link
+and the link arrives by email. Without them, the screen honestly says that
+email is not configured and points users to administrator recovery. A send
+failure does not change the forgot-password response, so it does not reveal
+whether an account exists. Reset and verification links are bearer credentials
+and are never written to the application log; `EMAIL_DEBUG_LOG=true` only logs a
+redacted delivery hint.
+
+Configure SPF and DKIM for the sending domain at your mail provider so reset
+messages do not land in spam. On the bundled Unraid compose stack, pass
+`SMTP_URL` and `EMAIL_FROM` through `.env` (see `.env.unraid.example`).
+
 ## Admin recovery
 
-Password-reset links are bearer credentials and are never written to the log.
-This build does not include an outbound email provider yet, so the forgot-password
-screen tells users that email is not configured instead of promising an email
-that will never arrive.
+This is the fallback when no outbound email provider is configured, or when a
+user cannot receive email. Password-reset links are bearer credentials and are
+never written to the log.
 
 To recover an account, an administrator can generate a one-time reset link on
 the host:
