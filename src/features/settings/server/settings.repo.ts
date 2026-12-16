@@ -63,6 +63,24 @@ export async function updateHeightForUser(
 }
 
 /**
+ * Opts a user into or out of weekly summary emails.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param weeklySummary - Whether weekly summaries are enabled.
+ * @returns The updated settings.
+ */
+export async function updateWeeklySummaryForUser(
+	userId: string,
+	weeklySummary: boolean,
+) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: { weeklySummary },
+		create: { userId, weeklySummary },
+	});
+}
+
+/**
  * Deletes a user and every row that cascades from it.
  *
  * @param userId - The authenticated user's ID.

@@ -29,5 +29,13 @@ export const updateHeightSchema = z.object({
 	heightCm: heightCmSchema.nullable(),
 });
 
+/** Validation for opting into or out of weekly summary emails. */
+export const updateWeeklySummarySchema = z.object({
+	weeklySummary: z.boolean(),
+});
+
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type UpdateHeightInput = z.infer<typeof updateHeightSchema>;
+export type UpdateWeeklySummaryInput = z.infer<
+	typeof updateWeeklySummarySchema
+>;

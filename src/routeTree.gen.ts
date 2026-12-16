@@ -23,6 +23,7 @@ import { Route as ApiAccountConfirmEmailRouteImport } from './routes/api/account
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronRemindersRouteImport } from './routes/api/cron/reminders'
 import { Route as ApiRemindersUnsubscribeRouteImport } from './routes/api/reminders/unsubscribe'
+import { Route as ApiSummaryUnsubscribeRouteImport } from './routes/api/summary/unsubscribe'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -93,6 +94,11 @@ const ApiRemindersUnsubscribeRoute = ApiRemindersUnsubscribeRouteImport.update({
   path: '/api/reminders/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSummaryUnsubscribeRoute = ApiSummaryUnsubscribeRouteImport.update({
+  id: '/api/summary/unsubscribe',
+  path: '/api/summary/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
+  '/api/summary/unsubscribe': typeof ApiSummaryUnsubscribeRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
+  '/api/summary/unsubscribe': typeof ApiSummaryUnsubscribeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/reminders/unsubscribe': typeof ApiRemindersUnsubscribeRoute
+  '/api/summary/unsubscribe': typeof ApiSummaryUnsubscribeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
+    | '/api/summary/unsubscribe'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
+    | '/api/summary/unsubscribe'
   id:
     | '__root__'
     | '/_authed'
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/reminders'
     | '/api/reminders/unsubscribe'
+    | '/api/summary/unsubscribe'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -201,6 +213,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronRemindersRoute: typeof ApiCronRemindersRoute
   ApiRemindersUnsubscribeRoute: typeof ApiRemindersUnsubscribeRoute
+  ApiSummaryUnsubscribeRoute: typeof ApiSummaryUnsubscribeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -303,6 +316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRemindersUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/summary/unsubscribe': {
+      id: '/api/summary/unsubscribe'
+      path: '/api/summary/unsubscribe'
+      fullPath: '/api/summary/unsubscribe'
+      preLoaderRoute: typeof ApiSummaryUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -334,6 +354,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronRemindersRoute: ApiCronRemindersRoute,
   ApiRemindersUnsubscribeRoute: ApiRemindersUnsubscribeRoute,
+  ApiSummaryUnsubscribeRoute: ApiSummaryUnsubscribeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

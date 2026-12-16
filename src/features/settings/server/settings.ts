@@ -1,11 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
-import { updateHeightSchema, updateSettingsSchema } from "../schemas";
+import {
+	updateHeightSchema,
+	updateSettingsSchema,
+	updateWeeklySummarySchema,
+} from "../schemas";
 import {
 	getOrCreateSettings,
 	updateHeightForUser,
 	updateSettingsForUser,
+	updateWeeklySummaryForUser,
 } from "./settings.repo";
 
 /** Server function that returns the current user's settings. */
@@ -32,4 +37,13 @@ export const updateHeight = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		return updateHeightForUser(user.id, data.heightCm);
+	});
+
+/** Server function that toggles the current user's weekly summary email. */
+export const updateWeeklySummary = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
+	.validator(updateWeeklySummarySchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return updateWeeklySummaryForUser(user.id, data.weeklySummary);
 	});

@@ -120,9 +120,12 @@ Example crontab entry:
 */5 * * * * curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" https://tracker.example.com/api/cron/reminders >/dev/null
 ```
 
-The endpoint returns JSON counts `{ "sent", "skipped", "failed" }`. Sends are
-claimed atomically before delivery so overlapping scheduler runs cannot send
-twice; a failed send releases the claim for the next run.
+The endpoint returns JSON counts `{ "sent", "skipped", "failed" }` plus
+`weeklySummaries` counts for the weekly summary emails sent to opted-in users on
+their local Monday. Sends are claimed atomically before delivery so overlapping
+scheduler runs cannot send twice; a failed send releases the claim for the next
+run. Weekly summary emails are off by default and include their own signed
+unsubscribe link.
 
 ## Installable PWA and offline behavior
 

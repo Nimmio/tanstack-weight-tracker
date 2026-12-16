@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { env } from "#/env";
+import { sendWeeklySummaries } from "#/features/summary/server/summary.service";
 import { isEmailConfigured } from "#/lib/email";
 import { sendDueReminders } from "./reminders.service";
 
@@ -51,8 +52,9 @@ export async function handleReminderCron(
 	}
 
 	try {
-		const result = await sendDueReminders(now);
-		return Response.json(result, { status: 200 });
+		const reminders = await sendDueReminders(now);
+		const weeklySummaries = await sendWeeklySummaries(now);
+		return Response.json({ ...reminders, weeklySummaries }, { status: 200 });
 	} catch (error) {
 		console.error("[reminders] Cron run failed", error);
 		return Response.json({ error: "Reminder run failed" }, { status: 500 });
