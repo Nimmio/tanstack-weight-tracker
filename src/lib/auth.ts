@@ -120,7 +120,7 @@ export const auth = betterAuth({
 	emailAndPassword: {
 		enabled: true,
 		disableSignUp: !env.ALLOW_SIGNUP,
-		minPasswordLength: 12,
+		minPasswordLength: 6,
 		maxPasswordLength: 128,
 		requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
 		revokeSessionsOnPasswordReset: true,

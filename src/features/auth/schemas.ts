@@ -17,13 +17,20 @@ export const signupSchema = z.object({
 		.min(1, "Name is required")
 		.max(MAX_NAME_LENGTH, "Name is too long"),
 	email: z.string().min(1, "Email is required").email("Enter a valid email"),
-	password: z.string().min(12, "Use at least 12 characters").max(128),
+	password: z.string().min(6, "Use at least 6 characters").max(128),
+	confirmPassword: z.string().min(1, "Confirm your password").max(128),
 });
+
+/** Sign-up validation including the password confirmation match. */
+export const signupFormSchema = signupSchema.refine(
+	(values) => values.password === values.confirmPassword,
+	{ path: ["confirmPassword"], message: "Passwords do not match" },
+);
 
 /** Validation for changing the signed-in user's password. */
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1, "Current password is required").max(128),
-	newPassword: z.string().min(12, "Use at least 12 characters").max(128),
+	newPassword: z.string().min(6, "Use at least 6 characters").max(128),
 	revokeOtherSessions: z.boolean().default(false),
 });
 

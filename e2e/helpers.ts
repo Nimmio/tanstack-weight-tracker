@@ -86,6 +86,7 @@ export async function signUp(
 	await page.getByLabel("Name").fill("Playwright User");
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+	await page.getByLabel("Confirm password").fill(E2E_PASSWORD);
 	if (options.unit === "lb") {
 		await page.getByRole("radio", { name: "Pounds" }).click();
 	}
