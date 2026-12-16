@@ -5,6 +5,10 @@ import { isFutureIsoDate, isValidIsoDate } from "#/lib/dates";
 export const MIN_WEIGHT_KG = 20;
 /** Maximum accepted weight in kilograms. */
 export const MAX_WEIGHT_KG = 500;
+/** Maximum number of rows accepted in one CSV import. */
+export const MAX_IMPORT_ROWS = 5000;
+/** Maximum CSV text size accepted by the import server function (about 1 MB). */
+export const MAX_IMPORT_TEXT_LENGTH = 1_000_000;
 
 /** A plain calendar date that is not in the future. */
 export const entryDateSchema = z
