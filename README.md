@@ -94,6 +94,24 @@ Configure SPF and DKIM for the sending domain at your mail provider so reset
 messages do not land in spam. On the bundled Unraid compose stack, pass
 `SMTP_URL` and `EMAIL_FROM` through `.env` (see `.env.unraid.example`).
 
+## Installable PWA and offline behavior
+
+The app ships a web manifest (`public/manifest.webmanifest`), 192/512 px icons,
+a maskable icon, and an offline fallback page (`public/offline.html`). The
+service worker (`public/sw.js`) is registered in production builds only.
+
+- **Install:** on Android/Chrome use the browser's Install app action; on iOS
+  use Share → Add to Home Screen. Installation requires HTTPS (or localhost).
+- **Cache rules:** same-origin static assets are cached cache-first. Navigations
+  are network-first and are never stored in the cache, so signed-in and signed-out
+  users cannot see each other's pages. `/api/*`, `/_serverFn/*`, signed photo
+  URLs (`X-Amz-*`), and `/users/` photo paths are never cached. When a navigation
+  fails offline, the service worker returns `/offline.html`.
+- **Deploying an update:** bump `CACHE_NAME` in `public/sw.js` when changing the
+  precache list or static assets; old caches are deleted on `activate`.
+- **Rollback:** ship a `public/sw.js` that calls
+  `self.registration.unregister()` (and clears caches), then deploy.
+
 ## Admin recovery
 
 This is the fallback when no outbound email provider is configured, or when a
