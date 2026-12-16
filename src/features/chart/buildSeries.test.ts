@@ -46,6 +46,31 @@ describe("buildSeries", () => {
 		expect(series[0]).toMatchObject({ note: "After run" });
 	});
 
+	it("adds the moving average to each date once there are enough entries", () => {
+		const series = buildSeries(
+			[
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-02", weightKg: 78 },
+				{ date: "2026-01-03", weightKg: 76 },
+			],
+			[{ id: "p1", takenOn: "2026-01-04" }],
+		);
+
+		expect(series.map((point) => point.avgKg)).toEqual([null, null, 78, 78]);
+	});
+
+	it("leaves the average null until three entries fall in the window", () => {
+		const series = buildSeries(
+			[
+				{ date: "2026-01-01", weightKg: 80 },
+				{ date: "2026-01-02", weightKg: 78 },
+			],
+			[],
+		);
+
+		expect(series.map((point) => point.avgKg)).toEqual([null, null]);
+	});
+
 	it("returns an empty series without data", () => {
 		expect(buildSeries([], [])).toEqual([]);
 	});

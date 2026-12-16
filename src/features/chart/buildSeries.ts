@@ -1,3 +1,5 @@
+import { movingAverage } from "./smooth";
+
 export type WeightLike = {
 	date: string;
 	weightKg: number;
@@ -13,6 +15,7 @@ export type PhotoLike = {
 export type ChartPoint = {
 	date: string;
 	weightKg: number | null;
+	avgKg: number | null;
 	note: string | null;
 	photos: PhotoLike[];
 };
@@ -29,7 +32,7 @@ export function buildSeries(
 	weights: WeightLike[],
 	photos: PhotoLike[],
 ): ChartPoint[] {
-	const byDate = new Map<string, ChartPoint>();
+	const byDate = new Map<string, Omit<ChartPoint, "avgKg">>();
 
 	for (const weight of weights) {
 		const existing = byDate.get(weight.date);
@@ -60,10 +63,15 @@ export function buildSeries(
 		}
 	}
 
-	return [...byDate.values()]
+	const points = [...byDate.values()]
 		.map((point) => ({
 			...point,
 			photos: [...point.photos].sort((a, b) => a.id.localeCompare(b.id)),
 		}))
 		.sort((a, b) => a.date.localeCompare(b.date));
+	const averages = movingAverage(points);
+	return points.map((point, index) => ({
+		...point,
+		avgKg: averages[index] ?? null,
+	}));
 }

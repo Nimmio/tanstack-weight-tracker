@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cloneElement, type ReactElement } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
@@ -7,6 +8,18 @@ import {
 	getYAxisDomain,
 	WeightChart,
 } from "./WeightChart";
+
+vi.mock("recharts", async () => {
+	const actual = await vi.importActual<typeof import("recharts")>("recharts");
+	return {
+		...actual,
+		ResponsiveContainer: ({ children }: { children: ReactElement }) =>
+			cloneElement(children as ReactElement<Record<string, unknown>>, {
+				width: 400,
+				height: 220,
+			}),
+	};
+});
 
 const series = buildSeries(
 	[
@@ -67,7 +80,17 @@ describe("getYAxisDomain", () => {
 	});
 });
 
+const averageEntries = [
+	chartEntry("e1", "2026-01-01", 80),
+	chartEntry("e2", "2026-01-02", 78),
+	chartEntry("e3", "2026-01-03", 76),
+];
+
 describe("WeightChart", () => {
+	beforeEach(() => {
+		window.localStorage.clear();
+	});
+
 	it("shows a hint with fewer than three points in the range", () => {
 		render(
 			<WeightChart
@@ -104,6 +127,22 @@ describe("WeightChart", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("mentions the 7-day average in the screen-reader summary", () => {
+		render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.getByText("The 7-day average ended at 78.0 kg."),
+		).toBeInTheDocument();
+	});
+
 	it("keeps the screen-reader summary for the selected range", () => {
 		render(
 			<WeightChart
@@ -124,6 +163,78 @@ describe("WeightChart", () => {
 				"Weight went from 80.0 kg to 75.0 kg over the selected range.",
 			),
 		).toBeInTheDocument();
+	});
+
+	it("draws a moving average line when there are enough recent points", () => {
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
+		expect(screen.getByRole("switch", { name: "7-day average" })).toBeChecked();
+	});
+
+	it("hides the average line when toggled off and remembers the choice", () => {
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		fireEvent.click(screen.getByRole("switch", { name: "7-day average" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(window.localStorage.getItem("weight-tracker.chart-average")).toBe(
+			"false",
+		);
+	});
+
+	it("restores the hidden average preference on mount", () => {
+		window.localStorage.setItem("weight-tracker.chart-average", "false");
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="LB"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(
+			screen.getByRole("switch", { name: "7-day average" }),
+		).not.toBeChecked();
+	});
+
+	it("omits the average line until there are enough recent points", () => {
+		const { container } = render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-02", 78),
+				]}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(1);
+		expect(
+			screen.queryByRole("switch", { name: "7-day average" }),
+		).not.toBeInTheDocument();
 	});
 
 	it("renders an accessible chart with range controls", () => {

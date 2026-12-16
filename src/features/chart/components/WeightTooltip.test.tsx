@@ -51,6 +51,53 @@ describe("WeightTooltipContent", () => {
 		expect(note.textContent?.length).toBeLessThanOrEqual(81);
 	});
 
+	it("shows the 7-day average using the display unit", () => {
+		render(
+			<WeightTooltipContent
+				active
+				unit="lb"
+				payload={[
+					{
+						value: 170.1,
+						payload: {
+							date: "2026-01-01",
+							weight: 165.3,
+							avg: 170.1,
+							note: null,
+						},
+					},
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("165.3 lb")).toBeInTheDocument();
+		expect(screen.getByText("7-day average: 170.1 lb")).toBeInTheDocument();
+	});
+
+	it("hides the average row when the average is toggled off", () => {
+		render(
+			<WeightTooltipContent
+				active
+				unit="kg"
+				showAverage={false}
+				payload={[
+					{
+						value: 75,
+						payload: {
+							date: "2026-01-01",
+							weight: 75,
+							avg: 76.5,
+							note: null,
+						},
+					},
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("75.0 kg")).toBeInTheDocument();
+		expect(screen.queryByText(/7-day average/)).not.toBeInTheDocument();
+	});
+
 	it("renders nothing when inactive", () => {
 		const { container } = render(
 			<WeightTooltipContent active={false} unit="kg" payload={[]} />,
