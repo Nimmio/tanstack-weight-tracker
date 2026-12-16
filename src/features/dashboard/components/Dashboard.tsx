@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ImagePlus, Scale, Target } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { WeightChart } from "#/features/chart/components/WeightChart";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
-import { useGoal } from "#/features/goal/queries";
+import { useGoal, useUpsertGoal } from "#/features/goal/queries";
 import { usePhotos } from "#/features/photos/queries";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { StatsCards } from "#/features/progress/components/StatsCards";
@@ -28,6 +29,7 @@ import { m } from "#/paraglide/messages";
 export function Dashboard() {
 	const weights = useWeights();
 	const goal = useGoal();
+	const upsertGoal = useUpsertGoal();
 	const photos = usePhotos();
 	const unit = useWeightUnit();
 	const { data: session } = authClient.useSession();
@@ -86,6 +88,22 @@ export function Dashboard() {
 		});
 	};
 
+	const maintainWeight = async (weightKg: number) => {
+		if (!goalData) {
+			return;
+		}
+		try {
+			await upsertGoal.mutateAsync({
+				targetWeightKg: weightKg,
+				startWeightKg: goalData.startWeightKg,
+				targetDate: goalData.targetDate,
+			});
+			toast.success(m.goal_saved());
+		} catch {
+			toast.error(m.unable_save());
+		}
+	};
+
 	return (
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
@@ -108,7 +126,14 @@ export function Dashboard() {
 			{entries.length === 0 ? (
 				<WelcomeCard />
 			) : (
-				<StatsCards entries={entries} goal={goalData} unit={unit} />
+				<StatsCards
+					entries={entries}
+					goal={goalData}
+					unit={unit}
+					onOpenGoal={() => setGoalOpen(true)}
+					onMaintainWeight={maintainWeight}
+					maintaining={upsertGoal.isPending}
+				/>
 			)}
 
 			{!goalData ? (

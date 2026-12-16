@@ -5,6 +5,8 @@ import {
 	TrendingDown,
 	TrendingUp,
 } from "lucide-react";
+import { Button } from "#/components/ui/button";
+import { Card, CardContent } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { WeightUnit } from "#/features/settings/schemas";
@@ -15,6 +17,8 @@ import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import {
 	currentWeight,
+	estimatedGoalDate,
+	isGoalReached,
 	percentComplete,
 	remainingKg,
 	weeklyTrend,
@@ -25,6 +29,12 @@ type StatsCardsProps = {
 	entries: WeightEntryDto[];
 	goal: GoalDto | null;
 	unit: WeightUnit;
+	/** Opens the goal form when the user has no goal yet or wants a new goal. */
+	onOpenGoal: () => void;
+	/** Sets the goal target to the current weight for maintenance. */
+	onMaintainWeight: (currentKg: number) => void | Promise<void>;
+	/** Disables the maintain action while it is saving. */
+	maintaining?: boolean;
 };
 
 /**
@@ -34,9 +44,19 @@ type StatsCardsProps = {
  * @param props.entries - The user's weight entries.
  * @param props.goal - The user's goal, if any.
  * @param props.unit - The display unit.
+ * @param props.onOpenGoal - Opens the goal form.
+ * @param props.onMaintainWeight - Sets the target to the current weight.
+ * @param props.maintaining - Whether the maintain action is saving.
  * @returns The stats grid.
  */
-export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
+export function StatsCards({
+	entries,
+	goal,
+	unit,
+	onOpenGoal,
+	onMaintainWeight,
+	maintaining = false,
+}: StatsCardsProps) {
 	const points = entries.map((entry) => ({
 		date: entry.date,
 		weightKg: entry.weightKg,
@@ -54,7 +74,7 @@ export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
 	const percent =
 		current !== null && effectiveGoal
 			? percentComplete(current, effectiveGoal)
-			: 0;
+			: null;
 	const remaining =
 		current !== null && effectiveGoal
 			? remainingKg(current, effectiveGoal)
@@ -74,7 +94,13 @@ export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
 			)
 		: null;
 
-	const goalHint = goal?.targetDate
+	const reached =
+		current !== null && effectiveGoal
+			? isGoalReached(current, effectiveGoal)
+			: false;
+	const eta =
+		effectiveGoal && !reached ? estimatedGoalDate(points, effectiveGoal) : null;
+	const targetDateHint = goal?.targetDate
 		? [
 				m.by_date({ date: formatDate(goal.targetDate, "long") }),
 				daysLeft !== null && daysLeft >= 0
@@ -84,6 +110,11 @@ export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
 				.filter(Boolean)
 				.join(" · ")
 		: null;
+	const etaHint = eta
+		? m.estimated_goal_date({ date: formatDate(eta, "long") })
+		: null;
+	const goalHint =
+		[targetDateHint, etaHint].filter(Boolean).join(" · ") || null;
 
 	const trendMagnitude =
 		trend === null ? null : toDisplay(Math.abs(trend), unit);
@@ -168,17 +199,17 @@ export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
 				hint={trendHint}
 			/>
 
-			<StatCard
-				className="col-span-2"
-				label={m.progress()}
-				value={`${percent.toFixed(0)}%`}
-			>
-				<Progress
-					value={percent}
-					aria-label={m.progress()}
-					aria-valuenow={Math.round(percent)}
-				/>
-				{goal ? (
+			{goal && percent !== null ? (
+				<StatCard
+					className="col-span-2"
+					label={m.progress()}
+					value={`${percent.toFixed(0)}%`}
+				>
+					<Progress
+						value={percent}
+						aria-label={m.progress()}
+						aria-valuenow={Math.round(percent)}
+					/>
 					<div className="flex justify-between gap-2 pt-1 text-xs text-muted-foreground">
 						<span>
 							{m.start()}{" "}
@@ -189,8 +220,38 @@ export function StatsCards({ entries, goal, unit }: StatsCardsProps) {
 							{m.target()} {formatNumber(targetWeight ?? 0)} {unitSymbol(unit)}
 						</span>
 					</div>
-				) : null}
-			</StatCard>
+					{reached && current !== null ? (
+						<div className="space-y-2 rounded-md border bg-muted/50 p-3 pt-3">
+							<p className="font-medium">{m.goal_reached()}</p>
+							<div className="flex flex-wrap gap-2">
+								<Button type="button" size="sm" onClick={onOpenGoal}>
+									{m.set_new_goal()}
+								</Button>
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									disabled={maintaining}
+									onClick={() => void onMaintainWeight(current)}
+								>
+									{maintaining ? m.saving() : m.maintain_weight()}
+								</Button>
+							</div>
+						</div>
+					) : null}
+				</StatCard>
+			) : goal ? null : (
+				<Card className="col-span-2 border-dashed">
+					<CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+						<p className="text-sm text-muted-foreground">
+							{m.set_goal_prompt()}
+						</p>
+						<Button type="button" size="sm" onClick={onOpenGoal}>
+							{m.set_goal_action()}
+						</Button>
+					</CardContent>
+				</Card>
+			)}
 		</div>
 	);
 }
