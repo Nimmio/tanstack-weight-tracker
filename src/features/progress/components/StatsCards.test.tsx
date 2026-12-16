@@ -201,4 +201,35 @@ describe("StatsCards", () => {
 
 		expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
 	});
+
+	it("shows current streak and weekly consistency", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 15, 12));
+
+		renderStats({
+			entries: [entry("2026-01-14", 80), entry("2026-01-15", 79)],
+		});
+
+		expect(screen.getByText("Streak")).toBeInTheDocument();
+		expect(screen.getByText("2 days")).toBeInTheDocument();
+		expect(screen.getByText("2 of 7 days logged")).toBeInTheDocument();
+	});
+
+	it("hides the streak card for new users", () => {
+		renderStats({ entries: [entry("2026-01-15", 70)] });
+
+		expect(screen.queryByText("Streak")).not.toBeInTheDocument();
+	});
+
+	it("uses kind wording when there is no active streak", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 15, 12));
+
+		renderStats({
+			entries: [entry("2026-01-01", 80), entry("2026-01-02", 79)],
+		});
+
+		expect(screen.getByText("Fresh start")).toBeInTheDocument();
+		expect(screen.queryByText("0 days")).not.toBeInTheDocument();
+	});
 });
