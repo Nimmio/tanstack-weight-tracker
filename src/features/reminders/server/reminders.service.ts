@@ -3,6 +3,7 @@ import { findWeightEntryByDate } from "#/features/weights/server/weights.repo";
 import { isEmailConfigured, sendEmail } from "#/lib/email";
 import { isReminderDue, localDateInTimeZone } from "../due";
 import type { SaveReminderInput } from "../schemas";
+import { localDayStartUtc } from "./day-window";
 import {
 	claimReminderSend,
 	getOrCreateReminderSetting,
@@ -44,22 +45,31 @@ export async function saveReminderForUser(
 }
 
 /**
- * Builds the plain-text reminder email with a signed unsubscribe link.
+ * Builds the plain-text reminder email, its unsubscribe link, and the
+ * RFC 8058 one-click unsubscribe headers.
  *
  * @param userId - The recipient's user ID.
- * @returns The email body.
+ * @returns Subject, body, and mail headers.
  */
-function buildReminderText(userId: string): string {
+function buildReminderEmail(userId: string) {
 	const baseUrl = env.BETTER_AUTH_URL.replace(/\/$/, "");
 	const token = createUnsubscribeToken(userId);
 	const unsubscribeUrl = `${baseUrl}/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`;
-	return `Log today's weight: ${baseUrl}/\n\nDon't want these reminders? Unsubscribe: ${unsubscribeUrl}`;
+	return {
+		subject: "Time to log your weight",
+		text: `Log today's weight: ${baseUrl}/\n\nDon't want these reminders? Unsubscribe: ${unsubscribeUrl}`,
+		headers: {
+			"List-Unsubscribe": `<${unsubscribeUrl}>`,
+			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+		},
+	};
 }
 
 /**
  * Finds enabled reminder users who are due and sends each at most one email per
- * local day. Claims `lastSentOn` before sending so concurrent runs cannot
- * double-send, and releases the claim on delivery failure for a later retry.
+ * local day. Claims `lastSentOn` atomically before sending so concurrent runs
+ * cannot double-send, and releases the claim on delivery failure for a later
+ * retry. Each user is isolated so one failing row cannot abort the run.
  *
  * @param now - Current instant, injectable for tests.
  * @returns Counts of sent, skipped, and failed reminders.
@@ -74,41 +84,46 @@ export async function sendDueReminders(
 
 	const settings = await listEnabledReminderSettings();
 	for (const setting of settings) {
-		let hasEntryToday = false;
 		try {
-			const localDate = localDateInTimeZone(now, setting.timezone);
-			hasEntryToday =
+			let localDate: string;
+			try {
+				localDate = localDateInTimeZone(now, setting.timezone);
+			} catch {
+				result.skipped += 1;
+				continue;
+			}
+			const hasEntryToday =
 				(await findWeightEntryByDate(setting.userId, localDate)) !== null;
-		} catch {
-			result.skipped += 1;
-			continue;
-		}
 
-		if (!isReminderDue(setting, now, hasEntryToday)) {
-			result.skipped += 1;
-			continue;
-		}
+			if (!isReminderDue(setting, now, hasEntryToday)) {
+				result.skipped += 1;
+				continue;
+			}
 
-		const claimed = await claimReminderSend(
-			setting.userId,
-			setting.lastSentOn,
-			now,
-		);
-		if (!claimed) {
-			result.skipped += 1;
-			continue;
-		}
+			const dayStart = localDayStartUtc(now, setting.timezone);
+			const claimed = await claimReminderSend(setting.userId, dayStart, now);
+			if (!claimed) {
+				result.skipped += 1;
+				continue;
+			}
 
-		try {
-			await sendEmail({
-				to: setting.user.email,
-				subject: "Time to log your weight",
-				text: buildReminderText(setting.userId),
-			});
-			result.sent += 1;
-		} catch {
+			try {
+				await sendEmail({
+					to: setting.user.email,
+					...buildReminderEmail(setting.userId),
+				});
+				result.sent += 1;
+			} catch {
+				result.failed += 1;
+				try {
+					await releaseReminderSend(setting.userId, now, setting.lastSentOn);
+				} catch (error) {
+					console.error("[reminders] Failed to release claim", error);
+				}
+			}
+		} catch (error) {
 			result.failed += 1;
-			await releaseReminderSend(setting.userId, now, setting.lastSentOn);
+			console.error("[reminders] Failed to process user", error);
 		}
 	}
 

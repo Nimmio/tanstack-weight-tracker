@@ -1,16 +1,40 @@
+/** Machine-readable error codes whose messages are safe to show to users. */
+export type AppErrorCode =
+	| "NOT_FOUND"
+	| "CONFLICT"
+	| "UNAUTHORIZED"
+	| "INVALID"
+	| "TOO_MANY_REQUESTS";
+
 /** An error whose message is safe to show to the user. */
 export class AppError extends Error {
 	constructor(
 		message: string,
-		readonly code:
-			| "NOT_FOUND"
-			| "CONFLICT"
-			| "UNAUTHORIZED"
-			| "INVALID"
-			| "TOO_MANY_REQUESTS",
+		readonly code: AppErrorCode,
 	) {
 		super(message);
 		this.name = "AppError";
+	}
+}
+
+/**
+ * Maps an application error code to the HTTP status used by API routes.
+ *
+ * @param code - Safe application error code.
+ * @returns The matching HTTP status.
+ */
+export function httpStatusForErrorCode(code: AppErrorCode): number {
+	switch (code) {
+		case "UNAUTHORIZED":
+			return 401;
+		case "NOT_FOUND":
+			return 404;
+		case "CONFLICT":
+			return 409;
+		case "TOO_MANY_REQUESTS":
+			return 429;
+		default:
+			return 400;
 	}
 }
 

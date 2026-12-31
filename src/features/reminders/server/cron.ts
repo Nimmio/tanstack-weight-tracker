@@ -4,6 +4,8 @@ import { sendWeeklySummaries } from "#/features/summary/server/summary.service";
 import { isEmailConfigured } from "#/lib/email";
 import { sendDueReminders } from "./reminders.service";
 
+type RunCounts = { sent: number; skipped: number; failed: number };
+
 /**
  * Compares two secrets without leaking their length through timing.
  *
@@ -18,9 +20,29 @@ function secretsMatch(provided: string, expected: string): boolean {
 }
 
 /**
- * Protected worker endpoint handler for daily reminders. Requires the
- * `x-cron-secret` header to match `CRON_SECRET`; an unset secret disables the
- * endpoint entirely.
+ * Runs one cron job in isolation so a failure in reminders does not prevent
+ * weekly summaries from being sent (and vice versa).
+ *
+ * @param label - Job name for the error log.
+ * @param run - Job implementation.
+ * @returns The job's counts, or a failed result when it threw.
+ */
+async function runIsolated(
+	label: string,
+	run: () => Promise<RunCounts>,
+): Promise<RunCounts> {
+	try {
+		return await run();
+	} catch (error) {
+		console.error(`[reminders] Cron job failed: ${label}`, error);
+		return { sent: 0, skipped: 0, failed: 1 };
+	}
+}
+
+/**
+ * Protected worker endpoint handler for daily reminders and weekly summaries.
+ * Requires the `x-cron-secret` header to match `CRON_SECRET`; an unset secret
+ * disables the endpoint entirely.
  *
  * @param request - Incoming cron request.
  * @param now - Current instant, injectable for tests.
@@ -51,12 +73,10 @@ export async function handleReminderCron(
 		return Response.json({ error: "Email is not configured" }, { status: 503 });
 	}
 
-	try {
-		const reminders = await sendDueReminders(now);
-		const weeklySummaries = await sendWeeklySummaries(now);
-		return Response.json({ ...reminders, weeklySummaries }, { status: 200 });
-	} catch (error) {
-		console.error("[reminders] Cron run failed", error);
-		return Response.json({ error: "Reminder run failed" }, { status: 500 });
-	}
+	const [reminders, weeklySummaries] = await Promise.all([
+		runIsolated("reminders", () => sendDueReminders(now)),
+		runIsolated("weekly summaries", () => sendWeeklySummaries(now)),
+	]);
+
+	return Response.json({ ...reminders, weeklySummaries }, { status: 200 });
 }

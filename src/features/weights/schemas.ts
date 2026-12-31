@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isFutureIsoDate, isValidIsoDate } from "#/lib/dates";
+import { idSchema } from "#/lib/validation";
 
 /** Minimum accepted weight in kilograms. */
 export const MIN_WEIGHT_KG = 20;
@@ -31,7 +32,7 @@ export const createWeightSchema = z.object(weightFields);
 
 /** Server input for updating a weight entry. */
 export const updateWeightSchema = z.object({
-	id: z.string().min(1),
+	id: idSchema,
 	...weightFields,
 });
 

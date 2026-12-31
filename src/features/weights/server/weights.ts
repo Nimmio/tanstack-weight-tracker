@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AppError } from "#/lib/errors";
-import { consumeRateLimit } from "#/lib/rate-limit";
+import { assertRateLimit, productionLimit } from "#/lib/limits";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
+import { idSchema } from "#/lib/validation";
 import {
 	createWeightSchema,
 	importWeightsSchema,
@@ -18,7 +18,7 @@ import {
 } from "./weights.service";
 
 const IMPORT_WINDOW_SECONDS = 60 * 60;
-const IMPORT_MAX = process.env.NODE_ENV === "production" ? 10 : 1000;
+const IMPORT_MAX = productionLimit(10);
 
 /** Lists the current user's weight entries. */
 export const listWeights = createServerFn({ method: "GET" })
@@ -49,7 +49,7 @@ export const updateWeight = createServerFn({ method: "POST" })
 /** Deletes one of the current user's weight entries. */
 export const removeWeight = createServerFn({ method: "POST" })
 	.middleware([safeErrors])
-	.validator(z.object({ id: z.string().min(1) }))
+	.validator(z.object({ id: idSchema }))
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		const removed = await removeWeightForUser(user.id, data.id);
@@ -62,16 +62,11 @@ export const importWeights = createServerFn({ method: "POST" })
 	.validator(importWeightsSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
-		const allowed = await consumeRateLimit(
+		await assertRateLimit(
 			`import-weights:${user.id}`,
 			IMPORT_WINDOW_SECONDS,
 			IMPORT_MAX,
+			"Too many imports. Try again later.",
 		);
-		if (!allowed) {
-			throw new AppError(
-				"Too many imports. Try again later.",
-				"TOO_MANY_REQUESTS",
-			);
-		}
 		return importWeightsForUser(user.id, data);
 	});

@@ -26,6 +26,11 @@ export function createAppEnv(
 	return createEnv({
 		isServer,
 		server: {
+			/**
+			 * Runtime mode. Optional so tests can build minimal environments;
+			 * production guards only trigger on the literal "production" value.
+			 */
+			NODE_ENV: z.enum(["development", "test", "production"]).optional(),
 			SERVER_URL: z.url().optional(),
 			DATABASE_URL: z.string().min(1),
 			BETTER_AUTH_URL: z.url(),

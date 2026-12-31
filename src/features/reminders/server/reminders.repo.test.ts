@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
+	claimReminderSend,
 	findReminderSetting,
 	getOrCreateReminderSetting,
 	markReminderSent,
+	releaseReminderSend,
 	updateReminderSetting,
 } from "./reminders.repo";
 
@@ -66,5 +68,19 @@ describe("reminders repository", () => {
 		await markReminderSent(user.id, sentAt);
 
 		expect((await findReminderSetting(user.id))?.lastSentOn).toEqual(sentAt);
+	});
+
+	it("claims one send per local day and releases a failed claim", async () => {
+		const user = await createTestUser();
+		await updateReminderSetting(user.id, input);
+		const dayStart = new Date("2026-01-05T00:00:00.000Z");
+		const sentAt = new Date("2026-01-05T09:00:00.000Z");
+
+		expect(await claimReminderSend(user.id, dayStart, sentAt)).toBe(true);
+		expect(await claimReminderSend(user.id, dayStart, sentAt)).toBe(false);
+
+		await releaseReminderSend(user.id, sentAt, null);
+		expect((await findReminderSetting(user.id))?.lastSentOn).toBeNull();
+		expect(await claimReminderSend(user.id, dayStart, sentAt)).toBe(true);
 	});
 });

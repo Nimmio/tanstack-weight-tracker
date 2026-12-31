@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { entryDateSchema } from "#/features/weights/schemas";
 import { MAX_PHOTO_BYTES, PHOTO_KEY_PATTERN } from "#/lib/s3";
+import { idSchema } from "#/lib/validation";
 
 export const photoContentTypeSchema = z.enum([
 	"image/jpeg",
@@ -34,14 +35,14 @@ export const confirmUploadSchema = z.object({
 	takenOn: entryDateSchema,
 	contentType: photoContentTypeSchema,
 	sizeBytes: z.number().int().positive().max(MAX_PHOTO_BYTES),
-	weightEntryId: z.string().min(1).nullish(),
+	weightEntryId: idSchema.nullish(),
 	angle: photoAngleSchema.nullish(),
 	note: photoNoteSchema.nullish(),
 });
 
 /** Input for changing a photo's date and optional tags. */
 export const updatePhotoDateSchema = z.object({
-	id: z.string().min(1),
+	id: idSchema,
 	takenOn: entryDateSchema,
 	angle: photoAngleSchema.nullish(),
 	note: photoNoteSchema.nullish(),
@@ -49,8 +50,8 @@ export const updatePhotoDateSchema = z.object({
 
 /** Input for re-linking restored photos to a weight entry. */
 export const relinkPhotosSchema = z.object({
-	photoIds: z.array(z.string().min(1)).min(1).max(200),
-	weightEntryId: z.string().min(1),
+	photoIds: z.array(idSchema).min(1).max(200),
+	weightEntryId: idSchema,
 });
 
 export type RequestUploadInput = z.infer<typeof requestUploadSchema>;

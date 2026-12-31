@@ -56,6 +56,7 @@ describe("weekly summary emails", () => {
 		const mail = mocks.sendEmail.mock.calls[0]?.[0] as {
 			to: string;
 			text: string;
+			headers?: Record<string, string>;
 		};
 		expect(mail.to).toBe("ada@example.com");
 		expect(mail.text).toContain("Start: 80.0 kg");
@@ -64,6 +65,12 @@ describe("weekly summary emails", () => {
 		expect(mail.text).toContain("Average: 78.0 kg");
 		expect(mail.text).toContain("Entries logged: 3");
 		expect(mail.text).toContain("/api/summary/unsubscribe?token=");
+		expect(mail.headers?.["List-Unsubscribe"]).toMatch(
+			/^<https:\/\/tracker\.example\/api\/summary\/unsubscribe\?token=/,
+		);
+		expect(mail.headers?.["List-Unsubscribe-Post"]).toBe(
+			"List-Unsubscribe=One-Click",
+		);
 
 		const second = await sendWeeklySummaries(monday);
 		expect(second).toEqual({ sent: 0, skipped: 1, failed: 0 });

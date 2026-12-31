@@ -2,8 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "#/db";
 import { env } from "#/env";
 import { auth } from "#/lib/auth";
-import { isEmailConfigured, sendEmail } from "#/lib/email";
+import { type EmailLocale, isEmailConfigured, sendEmail } from "#/lib/email";
 import { AppError } from "#/lib/errors";
+import { m } from "#/paraglide/messages";
 import { describeDevice } from "../device";
 import type { ChangePasswordInput } from "../schemas";
 
@@ -66,10 +67,12 @@ export async function verifyPasswordForSession(
  *
  * @param user - Existing user id and email.
  * @param newEmailRaw - Requested new email address.
+ * @param locale - Recipient language for the confirmation email.
  */
 export async function requestEmailChangeForUser(
 	user: { id: string; email: string },
 	newEmailRaw: string,
+	locale: EmailLocale = "en",
 ): Promise<void> {
 	if (!isEmailConfigured()) {
 		throw new AppError("Email is not configured", "INVALID");
@@ -105,8 +108,8 @@ export async function requestEmailChangeForUser(
 	try {
 		await sendEmail({
 			to: newEmail,
-			subject: "Confirm your new Weight Tracker email",
-			text: `Confirm your new email address: ${confirmUrl}`,
+			subject: m.email_change_subject({}, { locale }),
+			text: m.email_change_body({ url: confirmUrl }, { locale }),
 		});
 	} catch {
 		await prisma.verification.deleteMany({ where: { id: rowId } });
@@ -167,14 +170,21 @@ export async function confirmEmailChange(
 	}
 
 	try {
-		await prisma.$transaction([
-			prisma.user.update({
+		const outcome = await prisma.$transaction(async (tx) => {
+			// Consume the verification row atomically first: only the request that
+			// deletes it (count === 1) may proceed, so concurrent confirmations
+			// cannot both apply the email change.
+			const consumed = await tx.verification.deleteMany({
+				where: { id: row.id },
+			});
+			if (consumed.count !== 1) return "invalid" as const;
+			await tx.user.update({
 				where: { id: user.id },
 				data: { email: payload.newEmail, emailVerified: true },
-			}),
-			prisma.verification.delete({ where: { id: row.id } }),
-		]);
-		return "confirmed";
+			});
+			return "confirmed" as const;
+		});
+		return outcome;
 	} catch (error) {
 		const code =
 			typeof error === "object" && error !== null && "code" in error
@@ -232,19 +242,15 @@ export async function revokeSessionForUser(
 	if (!session?.session) {
 		throw new AppError("Unauthorized", "UNAUTHORIZED");
 	}
-	const target = await prisma.session.findFirst({
+	const result = await prisma.session.deleteMany({
 		where: { id: sessionId, userId: session.user.id },
-		select: { id: true },
 	});
-	if (!target) {
+	if (result.count !== 1) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
-	const result = await prisma.session.deleteMany({
-		where: { id: target.id, userId: session.user.id },
-	});
 	return {
-		revoked: result.count === 1,
-		current: target.id === session.session.id,
+		revoked: true,
+		current: sessionId === session.session.id,
 	};
 }
 

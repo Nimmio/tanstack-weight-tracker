@@ -1,7 +1,13 @@
 import { prisma } from "#/db";
+import { Prisma } from "../generated/prisma/client.js";
 
 /**
  * Atomically consumes one attempt from a fixed-window counter.
+ *
+ * A single `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement performs
+ * the reset-or-increment decision inside PostgreSQL, so concurrent requests
+ * cannot lose increments or exceed the limit between a read and a write. The
+ * window restarts when the previous attempt is older than `windowSeconds`.
  *
  * The Better Auth limiter only covers `/api/auth/*` and keys on the client IP.
  * This helper is used for per-account and server-function limits, including a
@@ -18,32 +24,28 @@ export async function consumeRateLimit(
 	windowSeconds: number,
 	max: number,
 ): Promise<boolean> {
-	const now = Date.now();
-	const windowMs = windowSeconds * 1000;
+	const now = BigInt(Date.now());
+	const windowStart = now - BigInt(windowSeconds * 1000);
+	const blockedCount = max + 1;
 
-	return prisma.$transaction(async (tx) => {
-		const row = await tx.rateLimit.findUnique({ where: { key } });
+	const rows = await prisma.$queryRaw<Array<{ allowed: boolean }>>(
+		Prisma.sql`
+			INSERT INTO "rateLimit" ("id", "key", "count", "lastRequest")
+			VALUES (${crypto.randomUUID()}, ${key}, 1, ${now})
+			ON CONFLICT ("key") DO UPDATE SET
+				"count" = CASE
+					WHEN "rateLimit"."lastRequest" <= ${windowStart} THEN 1
+					WHEN "rateLimit"."count" >= ${blockedCount} THEN "rateLimit"."count"
+					ELSE "rateLimit"."count" + 1
+				END,
+				"lastRequest" = CASE
+					WHEN "rateLimit"."lastRequest" <= ${windowStart} THEN ${now}
+					WHEN "rateLimit"."count" >= ${max} THEN "rateLimit"."lastRequest"
+					ELSE ${now}
+				END
+			RETURNING "count" <= ${max} AS "allowed"
+		`,
+	);
 
-		if (!row || now - Number(row.lastRequest) >= windowMs) {
-			await tx.rateLimit.upsert({
-				where: { key },
-				create: {
-					id: crypto.randomUUID(),
-					key,
-					count: 1,
-					lastRequest: BigInt(now),
-				},
-				update: { count: 1, lastRequest: BigInt(now) },
-			});
-			return true;
-		}
-
-		if (row.count >= max) return false;
-
-		await tx.rateLimit.update({
-			where: { key },
-			data: { count: { increment: 1 }, lastRequest: BigInt(now) },
-		});
-		return true;
-	});
+	return rows[0]?.allowed === true;
 }

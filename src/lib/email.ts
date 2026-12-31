@@ -1,10 +1,15 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../env";
 
-type EmailMessage = {
+/** Locales supported by the email templates. */
+export type EmailLocale = "en" | "de";
+
+/** A plain-text email message, with optional SMTP headers. */
+export type EmailMessage = {
 	to: string;
 	subject: string;
 	text: string;
+	headers?: Record<string, string>;
 };
 
 /** Raised when the SMTP provider rejects or fails to deliver a message. */
@@ -29,6 +34,52 @@ let cachedTransport: { smtpUrl: string; transporter: Transporter } | undefined;
  */
 export function isEmailConfigured(): boolean {
 	return Boolean(env.EMAIL_ENABLED && env.SMTP_URL && env.EMAIL_FROM);
+}
+
+/**
+ * Derives the recipient's language from request hints. The app stores no
+ * locale in the database, so we look at the Paraglide cookie, a localized
+ * referer path (`/de/...`), and finally the browser's Accept-Language header.
+ *
+ * @param request - Incoming request that triggered the email, when available.
+ * @returns A supported locale, defaulting to English.
+ */
+export function emailLocaleFromRequest(request?: Request): EmailLocale {
+	if (!request) return "en";
+	try {
+		const path = new URL(request.url).pathname;
+		if (path === "/de" || path.startsWith("/de/")) return "de";
+	} catch {
+		// Ignore malformed request URLs and fall through to header hints.
+	}
+	if (emailLocaleFromHeaders(request.headers) === "de") return "de";
+	return "en";
+}
+
+/**
+ * Derives a supported email locale from headers alone.
+ *
+ * @param headers - Request or forwarded headers, when available.
+ * @returns A supported locale, defaulting to English.
+ */
+export function emailLocaleFromHeaders(headers?: Headers): EmailLocale {
+	if (!headers) return "en";
+	const cookie = headers.get("cookie") ?? "";
+	const cookieMatch = /(?:^|;\s*)PARAGLIDE_LOCALE=(en|de)(?:;|$)/.exec(cookie);
+	if (cookieMatch?.[1] === "de" || cookieMatch?.[1] === "en") {
+		return cookieMatch[1];
+	}
+	const referer = headers.get("referer");
+	if (referer) {
+		try {
+			const path = new URL(referer).pathname;
+			if (path === "/de" || path.startsWith("/de/")) return "de";
+		} catch {
+			// Ignore malformed referer URLs.
+		}
+	}
+	const acceptLanguage = headers.get("accept-language")?.toLowerCase() ?? "";
+	return acceptLanguage.startsWith("de") ? "de" : "en";
 }
 
 /**
@@ -71,12 +122,12 @@ function getTransport(): Transporter {
  * development runs print a redacted delivery hint and production logs an error;
  * token links and message bodies are never written to the log.
  *
- * @param message - The recipient, subject, and plain-text body.
+ * @param message - The recipient, subject, body, and optional headers.
  * @throws {EmailDeliveryError} When the SMTP provider fails to accept the message.
  */
 export async function sendEmail(message: EmailMessage): Promise<void> {
 	if (!isEmailConfigured()) {
-		if (process.env.NODE_ENV === "production" && !env.EMAIL_DEBUG_LOG) {
+		if (env.NODE_ENV === "production" && !env.EMAIL_DEBUG_LOG) {
 			console.error(
 				"[email] No email provider is configured; message was not sent",
 			);
@@ -89,13 +140,24 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
 		return;
 	}
 
+	const mail: {
+		from: string | undefined;
+		to: string;
+		subject: string;
+		text: string;
+		headers?: Record<string, string>;
+	} = {
+		from: env.EMAIL_FROM,
+		to: message.to,
+		subject: message.subject,
+		text: message.text,
+	};
+	if (message.headers) {
+		mail.headers = message.headers;
+	}
+
 	try {
-		await getTransport().sendMail({
-			from: env.EMAIL_FROM,
-			to: message.to,
-			subject: message.subject,
-			text: message.text,
-		});
+		await getTransport().sendMail(mail);
 	} catch (error) {
 		throw new EmailDeliveryError(providerErrorCode(error));
 	}

@@ -21,7 +21,8 @@ import type {
 	UpdatePhotoDateInput,
 } from "../schemas";
 import {
-	createPendingUpload,
+	assertUploadQuota,
+	createPendingUploadWithinQuota,
 	createPhoto,
 	deleteExpiredPendingUploads,
 	deletePendingUpload,
@@ -54,32 +55,57 @@ export async function requestUploadForUser(
 	input: RequestUploadInput,
 ) {
 	await deleteExpiredPendingUploads(userId);
+	const limits = {
+		maxPhotos: MAX_PHOTOS_PER_USER,
+		maxBytes: MAX_BYTES_PER_USER,
+		maxPending: MAX_PENDING_UPLOADS,
+	};
 
 	const [usage, pending] = await Promise.all([
 		getPhotoUsage(userId),
 		getPendingUsage(userId),
 	]);
-	if (
-		usage.count + pending.count >= MAX_PHOTOS_PER_USER ||
-		usage.bytes + pending.bytes + input.sizeBytes > MAX_BYTES_PER_USER
-	) {
-		throw new AppError("Storage limit reached", "CONFLICT");
-	}
-	if (pending.count >= MAX_PENDING_UPLOADS) {
-		throw new AppError(
-			"Too many uploads in progress. Finish or cancel the others first.",
-			"CONFLICT",
-		);
-	}
+	// Fast pre-check avoids signing a URL for an obviously full account; the
+	// transactional check below closes the race between concurrent requests.
+	assertUploadQuota(usage, pending, input.sizeBytes, limits);
 
 	const upload = await presignPut(userId, input);
-	await createPendingUpload(userId, {
-		s3Key: upload.key,
-		contentType: input.contentType,
-		sizeBytes: input.sizeBytes,
-		expiresAt: new Date(Date.now() + PENDING_UPLOAD_TTL_SECONDS * 1000),
-	});
+	await createPendingUploadWithinQuota(
+		userId,
+		{
+			s3Key: upload.key,
+			contentType: input.contentType,
+			sizeBytes: input.sizeBytes,
+			expiresAt: new Date(Date.now() + PENDING_UPLOAD_TTL_SECONDS * 1000),
+		},
+		limits,
+	);
 	return upload;
+}
+
+/**
+ * Cleans up a pending upload and rejects it with a safe error.
+ *
+ * @param userId - Owner of the upload.
+ * @param key - Object key issued at request time.
+ * @param code - `NOT_FOUND` or `INVALID`.
+ * @param options - Whether the uploaded object should also be removed.
+ * @throws {AppError} Always, with the given code.
+ */
+async function rejectUpload(
+	userId: string,
+	key: string,
+	code: "NOT_FOUND" | "INVALID",
+	options: { removeObject?: boolean } = {},
+): Promise<never> {
+	await deletePendingUpload(userId, key);
+	if (options.removeObject) {
+		await deleteObject(userId, key);
+	}
+	throw new AppError(
+		code === "NOT_FOUND" ? "Not found" : "Invalid upload",
+		code,
+	);
 }
 
 /**
@@ -107,30 +133,24 @@ export async function confirmUploadForUser(
 	try {
 		head = await headPhotoObject(userId, input.key);
 	} catch {
-		await deletePendingUpload(userId, input.key);
-		throw new AppError("Not found", "NOT_FOUND");
+		return rejectUpload(userId, input.key, "NOT_FOUND");
 	}
 	if (head.ContentType === undefined || head.ContentLength === undefined) {
-		await deletePendingUpload(userId, input.key);
-		await deleteObject(userId, input.key);
-		throw new AppError("Invalid upload", "INVALID");
+		return rejectUpload(userId, input.key, "INVALID", { removeObject: true });
 	}
 
 	let declared: ConfirmUploadInput["contentType"];
 	try {
 		declared = assertUploadablePhoto(head.ContentType, head.ContentLength);
 	} catch {
-		await deletePendingUpload(userId, input.key);
-		await deleteObject(userId, input.key);
-		throw new AppError("Invalid upload", "INVALID");
+		return rejectUpload(userId, input.key, "INVALID", { removeObject: true });
 	}
 
 	let header: Uint8Array;
 	try {
 		header = await readPhotoHeader(userId, input.key);
 	} catch {
-		await deletePendingUpload(userId, input.key);
-		throw new AppError("Not found", "NOT_FOUND");
+		return rejectUpload(userId, input.key, "NOT_FOUND");
 	}
 	const sniffed = sniffImageType(header);
 	const extension = input.key.split(".").pop()?.toLowerCase();
@@ -143,9 +163,7 @@ export async function confirmUploadForUser(
 		pending.contentType !== declared ||
 		pending.sizeBytes !== head.ContentLength
 	) {
-		await deletePendingUpload(userId, input.key);
-		await deleteObject(userId, input.key);
-		throw new AppError("Invalid upload", "INVALID");
+		return rejectUpload(userId, input.key, "INVALID", { removeObject: true });
 	}
 
 	// Move the object so the still-valid upload URL cannot overwrite it later.

@@ -61,10 +61,17 @@ describe("reminders worker", () => {
 			to: string;
 			subject: string;
 			text: string;
+			headers?: Record<string, string>;
 		};
 		expect(mail.to).toBe("ada@example.com");
 		expect(mail.text).toContain("https://tracker.example/");
 		expect(mail.text).toContain("/api/reminders/unsubscribe?token=");
+		expect(mail.headers?.["List-Unsubscribe"]).toMatch(
+			/^<https:\/\/tracker\.example\/api\/reminders\/unsubscribe\?token=/,
+		);
+		expect(mail.headers?.["List-Unsubscribe-Post"]).toBe(
+			"List-Unsubscribe=One-Click",
+		);
 		expect((await findReminderSetting(user.id))?.lastSentOn).toEqual(now);
 
 		const second = await sendDueReminders(now);

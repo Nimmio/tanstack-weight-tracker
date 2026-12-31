@@ -222,6 +222,42 @@ describe("photo server logic", () => {
 		expect(s3.presignPut).not.toHaveBeenCalled();
 	});
 
+	it("serializes concurrent upload requests so only one wins at the limit", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await prisma.photo.createMany({
+			data: Array.from({ length: MAX_PHOTOS_PER_USER - 1 }, () => ({
+				userId: user.id,
+				s3Key: `users/user-a/photos/${crypto.randomUUID()}.jpg`,
+				takenOn: new Date("2026-01-01T00:00:00.000Z"),
+				contentType: "image/jpeg",
+				sizeBytes: 1,
+			})),
+		});
+
+		const outcomes = await Promise.allSettled([
+			requestUploadForUser(user.id, {
+				contentType: "image/jpeg",
+				sizeBytes: 1000,
+			}),
+			requestUploadForUser(user.id, {
+				contentType: "image/jpeg",
+				sizeBytes: 1000,
+			}),
+		]);
+
+		expect(
+			outcomes.filter((outcome) => outcome.status === "fulfilled"),
+		).toHaveLength(1);
+		expect(
+			outcomes.find((outcome) => outcome.status === "rejected"),
+		).toMatchObject({
+			reason: { message: "Storage limit reached" },
+		});
+		expect(
+			await prisma.pendingUpload.count({ where: { userId: user.id } }),
+		).toBe(1);
+	});
+
 	it("rejects a forged key from another user", async () => {
 		const userB = await createTestUser({ id: "user-b" });
 

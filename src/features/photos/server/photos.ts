@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AppError } from "#/lib/errors";
-import { consumeRateLimit } from "#/lib/rate-limit";
+import { assertRateLimit, productionLimit } from "#/lib/limits";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
+import { idSchema } from "#/lib/validation";
 import {
 	confirmUploadSchema,
 	relinkPhotosSchema,
@@ -25,17 +25,12 @@ export const requestPhotoUpload = createServerFn({ method: "POST" })
 	.validator(requestUploadSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
-		const allowed = await consumeRateLimit(
+		await assertRateLimit(
 			`photo-upload:${user.id}`,
 			3600,
-			process.env.NODE_ENV === "production" ? 60 : 10_000,
+			productionLimit(60, 10_000),
+			"Too many uploads. Try again later.",
 		);
-		if (!allowed) {
-			throw new AppError(
-				"Too many uploads. Try again later.",
-				"TOO_MANY_REQUESTS",
-			);
-		}
 		return requestUploadForUser(user.id, data);
 	});
 
@@ -77,7 +72,7 @@ export const relinkPhotos = createServerFn({ method: "POST" })
 /** Deletes a photo object and row. */
 export const removePhoto = createServerFn({ method: "POST" })
 	.middleware([safeErrors])
-	.validator(z.object({ id: z.string().min(1) }))
+	.validator(z.object({ id: idSchema }))
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		await removePhotoForUser(user.id, data.id);

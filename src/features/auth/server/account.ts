@@ -4,10 +4,12 @@ import {
 	setResponseHeader,
 } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { emailLocaleFromHeaders } from "#/lib/email";
 import { AppError } from "#/lib/errors";
-import { consumeRateLimit } from "#/lib/rate-limit";
+import { assertRateLimit, productionLimit } from "#/lib/limits";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
+import { idSchema } from "#/lib/validation";
 import { changeEmailSchema, changePasswordSchema } from "../schemas";
 import {
 	changePasswordForSession,
@@ -19,7 +21,7 @@ import {
 } from "./account.service";
 
 const ACCOUNT_WINDOW_SECONDS = 15 * 60;
-const ACCOUNT_MAX = process.env.NODE_ENV === "production" ? 5 : 1000;
+const ACCOUNT_MAX = productionLimit(5);
 
 /**
  * Reads a Better Auth error code from a thrown API error.
@@ -72,17 +74,12 @@ export const changePassword = createServerFn({ method: "POST" })
 	.validator(changePasswordSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
-		const allowed = await consumeRateLimit(
+		await assertRateLimit(
 			`change-password:${user.id}`,
 			ACCOUNT_WINDOW_SECONDS,
 			ACCOUNT_MAX,
+			"Too many attempts. Try again later.",
 		);
-		if (!allowed) {
-			throw new AppError(
-				"Too many attempts. Try again later.",
-				"TOO_MANY_REQUESTS",
-			);
-		}
 
 		const headers = getRequestHeaders();
 		try {
@@ -103,17 +100,12 @@ export const requestEmailChange = createServerFn({ method: "POST" })
 	.validator(changeEmailSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
-		const allowed = await consumeRateLimit(
+		await assertRateLimit(
 			`change-email:${user.id}`,
 			ACCOUNT_WINDOW_SECONDS,
 			ACCOUNT_MAX,
+			"Too many attempts. Try again later.",
 		);
-		if (!allowed) {
-			throw new AppError(
-				"Too many attempts. Try again later.",
-				"TOO_MANY_REQUESTS",
-			);
-		}
 
 		const headers = getRequestHeaders();
 		try {
@@ -123,7 +115,11 @@ export const requestEmailChange = createServerFn({ method: "POST" })
 		}
 
 		try {
-			await requestEmailChangeForUser(user, data.newEmail);
+			await requestEmailChangeForUser(
+				user,
+				data.newEmail,
+				emailLocaleFromHeaders(headers),
+			);
 			return { requested: true };
 		} catch (error) {
 			throw mapAccountError(error, "Unable to request email change");
@@ -141,7 +137,7 @@ export const listSessions = createServerFn({ method: "GET" })
 /** Revokes one of the current user's sessions. */
 export const revokeSession = createServerFn({ method: "POST" })
 	.middleware([safeErrors])
-	.validator(z.object({ id: z.string().min(1) }))
+	.validator(z.object({ id: idSchema }))
 	.handler(async ({ data }) => {
 		await requireUser();
 		return revokeSessionForUser(getRequestHeaders(), data.id);

@@ -86,6 +86,35 @@ describe("password reset email", () => {
 		);
 	});
 
+	it("localizes the reset email from the request language", async () => {
+		const user = await createTestUser({ email: "de@example.com" });
+		const response = await auth.handler(
+			new Request("http://localhost:3000/api/auth/request-password-reset", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "http://localhost:3000",
+					"accept-language": "de-DE,de;q=0.9",
+				},
+				body: JSON.stringify({
+					email: user.email,
+					redirectTo: "http://localhost:3000/reset-password",
+				}),
+			}),
+		);
+
+		expect(response.status).toBe(200);
+		await vi.waitFor(() => {
+			expect(mocks.sendMail).toHaveBeenCalledOnce();
+		});
+		const mail = mocks.sendMail.mock.calls[0]?.[0] as {
+			subject: string;
+			text: string;
+		};
+		expect(mail.subject).toBe("Setze dein Gewichtstracker-Passwort zurück");
+		expect(mail.text).toContain("Wähle ein neues Passwort:");
+	});
+
 	it("returns the same response for known and unknown addresses", async () => {
 		const user = await createTestUser({ email: "known@example.com" });
 		// A hanging mail server shows the request does not wait for delivery.

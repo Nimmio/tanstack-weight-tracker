@@ -5,6 +5,7 @@ export const Route = createFileRoute("/api/reminders/unsubscribe")({
 	server: {
 		handlers: {
 			GET: ({ request }) => handleReminderUnsubscribe(request),
+			POST: ({ request }) => handleReminderUnsubscribe(request),
 		},
 	},
 });

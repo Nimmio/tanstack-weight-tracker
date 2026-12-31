@@ -5,6 +5,7 @@ export const Route = createFileRoute("/api/summary/unsubscribe")({
 	server: {
 		handlers: {
 			GET: ({ request }) => handleWeeklySummaryUnsubscribe(request),
+			POST: ({ request }) => handleWeeklySummaryUnsubscribe(request),
 		},
 	},
 });

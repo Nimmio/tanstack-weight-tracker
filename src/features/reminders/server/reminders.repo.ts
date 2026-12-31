@@ -88,32 +88,28 @@ export async function listEnabledReminderSettings() {
 }
 
 /**
- * Atomically claims a send by updating `lastSentOn` only when it still matches
- * the value read before sending. Two concurrent workers cannot both claim the
- * same user for the same value.
+ * Atomically claims a send by setting `lastSentOn` only when it is still unset
+ * or older than the start of the user's local day. The UPDATE itself is the
+ * lock, so two concurrent workers cannot both claim the same user for today.
  *
  * @param userId - The user's ID.
- * @param expectedLastSentOn - The previous last-sent value.
+ * @param dayStart - UTC instant at which the user's local day started.
  * @param sentAt - The new claim timestamp.
  * @returns True when this caller won the claim.
  */
 export async function claimReminderSend(
 	userId: string,
-	expectedLastSentOn: Date | null,
+	dayStart: Date,
 	sentAt: Date,
 ): Promise<boolean> {
-	return prisma.$transaction(async (tx) => {
-		const result = await tx.reminderSetting.updateMany({
-			where: {
-				userId,
-				...(expectedLastSentOn
-					? { lastSentOn: expectedLastSentOn }
-					: { lastSentOn: null }),
-			},
-			data: { lastSentOn: sentAt },
-		});
-		return result.count === 1;
+	const result = await prisma.reminderSetting.updateMany({
+		where: {
+			userId,
+			OR: [{ lastSentOn: null }, { lastSentOn: { lt: dayStart } }],
+		},
+		data: { lastSentOn: sentAt },
 	});
+	return result.count === 1;
 }
 
 /**

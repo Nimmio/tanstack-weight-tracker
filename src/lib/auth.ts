@@ -3,16 +3,22 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { isPasswordCompromised } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { m } from "#/paraglide/messages";
 import { prisma } from "../db";
 import { env } from "../env";
-import { EmailDeliveryError, isEmailConfigured, sendEmail } from "./email";
+import {
+	EmailDeliveryError,
+	emailLocaleFromRequest,
+	isEmailConfigured,
+	sendEmail,
+} from "./email";
+import { productionLimit } from "./limits";
 import { consumeRateLimit } from "./rate-limit";
 
-const isProduction = process.env.NODE_ENV === "production";
 const requireEmailVerification =
 	env.EMAIL_ENABLED && env.REQUIRE_EMAIL_VERIFICATION;
 const SIGN_IN_WINDOW_SECONDS = 60;
-const SIGN_IN_MAX_ATTEMPTS = isProduction ? 5 : 1000;
+const SIGN_IN_MAX_ATTEMPTS = productionLimit(5);
 
 const PASSWORD_CHECK_PATHS = new Set([
 	"/sign-up/email",
@@ -122,29 +128,31 @@ export const auth = betterAuth({
 	emailAndPassword: {
 		enabled: true,
 		disableSignUp: !env.ALLOW_SIGNUP,
-		minPasswordLength: 6,
+		minPasswordLength: 8,
 		maxPasswordLength: 128,
 		requireEmailVerification,
 		revokeSessionsOnPasswordReset: true,
-		sendResetPassword: async ({ user, url }) => {
+		sendResetPassword: async ({ user, url }, request) => {
 			if (!isEmailConfigured()) return;
 			// Fire-and-forget keeps the response timing identical for known and
 			// unknown addresses; failures are logged without exposing the token.
+			const locale = emailLocaleFromRequest(request);
 			void sendEmail({
 				to: user.email,
-				subject: "Reset your Weight Tracker password",
-				text: `Choose a new password: ${url}`,
+				subject: m.email_reset_subject({}, { locale }),
+				text: m.email_reset_body({ url }, { locale }),
 			}).catch((error) => logEmailFailure("reset", error));
 		},
 	},
 	emailVerification: {
 		sendOnSignUp: requireEmailVerification,
-		sendVerificationEmail: async ({ user, url }) => {
+		sendVerificationEmail: async ({ user, url }, request) => {
 			if (!isEmailConfigured()) return;
+			const locale = emailLocaleFromRequest(request);
 			void sendEmail({
 				to: user.email,
-				subject: "Verify your Weight Tracker email",
-				text: `Verify your email: ${url}`,
+				subject: m.email_verify_subject({}, { locale }),
+				text: m.email_verify_body({ url }, { locale }),
 			}).catch((error) => logEmailFailure("verification", error));
 		},
 	},
@@ -152,11 +160,14 @@ export const auth = betterAuth({
 		enabled: true,
 		storage: "database",
 		window: 60,
-		max: isProduction ? 100 : 1000,
+		max: productionLimit(100),
 		customRules: {
-			"/sign-in/email": { window: 60, max: isProduction ? 5 : 1000 },
-			"/sign-up/email": { window: 3600, max: isProduction ? 5 : 1000 },
-			"/request-password-reset": { window: 3600, max: isProduction ? 3 : 1000 },
+			"/sign-in/email": { window: 60, max: productionLimit(5) },
+			"/sign-up/email": { window: 3600, max: productionLimit(5) },
+			"/request-password-reset": {
+				window: 3600,
+				max: productionLimit(3),
+			},
 		},
 	},
 	hooks: {

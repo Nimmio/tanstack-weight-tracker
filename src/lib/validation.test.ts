@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { overwriteGetLocale } from "#/paraglide/runtime";
-import { localizeValidationMessage } from "./validation";
+import { idSchema, localizeValidationMessage } from "./validation";
 
 describe("localizeValidationMessage", () => {
 	afterEach(() => {
@@ -34,5 +34,14 @@ describe("localizeValidationMessage", () => {
 		expect(localizeValidationMessage("Some server detail")).toBe(
 			"Some server detail",
 		);
+	});
+});
+
+describe("idSchema", () => {
+	it("accepts non-empty IDs up to 64 characters", () => {
+		expect(idSchema.safeParse("a").success).toBe(true);
+		expect(idSchema.safeParse("a".repeat(64)).success).toBe(true);
+		expect(idSchema.safeParse("").success).toBe(false);
+		expect(idSchema.safeParse("a".repeat(65)).success).toBe(false);
 	});
 });

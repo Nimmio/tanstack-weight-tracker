@@ -7,7 +7,7 @@ import {
 } from "./schemas";
 
 describe("account schemas", () => {
-	it("requires a current password and a six-character new password", () => {
+	it("requires a current password and an eight-character new password", () => {
 		expect(
 			changePasswordSchema.safeParse({
 				currentPassword: "",
@@ -23,7 +23,13 @@ describe("account schemas", () => {
 		expect(
 			changePasswordSchema.safeParse({
 				currentPassword: "old-correct-horse-battery",
-				newPassword: "secret",
+				newPassword: "1234567",
+			}).success,
+		).toBe(false);
+		expect(
+			changePasswordSchema.safeParse({
+				currentPassword: "old-correct-horse-battery",
+				newPassword: "12345678",
 			}).success,
 		).toBe(true);
 		expect(
@@ -34,24 +40,32 @@ describe("account schemas", () => {
 		).toBe(false);
 	});
 
-	it("accepts a six-character signup password only when repeated", () => {
+	it("accepts an eight-character signup password only when repeated", () => {
 		const base = {
 			name: "Ada",
 			email: "ada@example.com",
-			password: "secret",
+			password: "12345678",
 		};
 		expect(
-			signupSchema.safeParse({ ...base, confirmPassword: "secret" }).success,
+			signupSchema.safeParse({ ...base, confirmPassword: "12345678" }).success,
 		).toBe(true);
 		expect(
 			signupSchema.safeParse({ ...base, confirmPassword: "other" }).success,
 		).toBe(true);
 		expect(
-			signupFormSchema.safeParse({ ...base, confirmPassword: "secret" })
+			signupFormSchema.safeParse({ ...base, confirmPassword: "12345678" })
 				.success,
 		).toBe(true);
 		expect(
 			signupFormSchema.safeParse({ ...base, confirmPassword: "other" }).success,
+		).toBe(false);
+		expect(
+			signupSchema.safeParse({
+				name: "Ada",
+				email: "ada@example.com",
+				password: "1234567",
+				confirmPassword: "1234567",
+			}).success,
 		).toBe(false);
 	});
 

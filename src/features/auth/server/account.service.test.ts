@@ -152,6 +152,26 @@ describe("account security", () => {
 		expect(await confirmEmailChange(token)).toBe("invalid");
 	});
 
+	it("consumes the confirmation token atomically under concurrency", async () => {
+		const user = await createTestUser({ email: "race@example.com" });
+		await requestEmailChangeForUser(user, "new-race@example.com");
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		const token = /token=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1];
+		if (!token) throw new Error("missing token");
+
+		const results = await Promise.all([
+			confirmEmailChange(token),
+			confirmEmailChange(token),
+		]);
+
+		expect(results.filter((result) => result === "confirmed")).toHaveLength(1);
+		expect(
+			(await prisma.verification.count({
+				where: { identifier: { contains: token } },
+			})) ?? 0,
+		).toBe(0);
+	});
+
 	it("rejects an email change to the same or an existing address", async () => {
 		const userA = await createTestUser({ email: "a@example.com" });
 		await createTestUser({ email: "b@example.com" });
@@ -163,6 +183,21 @@ describe("account security", () => {
 			requestEmailChangeForUser(userA, "b@example.com"),
 		).rejects.toMatchObject({ code: "CONFLICT" });
 		expect(mocks.sendEmail).not.toHaveBeenCalled();
+	});
+
+	it("localizes the confirmation email for the requested locale", async () => {
+		const user = await createTestUser({ email: "de@example.com" });
+
+		await requestEmailChangeForUser(user, "neu@example.com", "de");
+
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as {
+			subject: string;
+			text: string;
+		};
+		expect(mail.subject).toBe(
+			"Bestätige deine neue Gewichtstracker-E-Mail-Adresse",
+		);
+		expect(mail.text).toContain("Bestätige deine neue E-Mail-Adresse:");
 	});
 
 	it("requires configured email to request an email change", async () => {

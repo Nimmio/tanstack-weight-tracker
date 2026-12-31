@@ -43,4 +43,20 @@ describe("consumeRateLimit", () => {
 
 		expect(await consumeRateLimit("delete-account:user-a", 1, 1)).toBe(true);
 	});
+
+	it("never allows more than the limit under concurrent calls", async () => {
+		const results = await Promise.all(
+			Array.from({ length: 10 }, () =>
+				consumeRateLimit("concurrent:user-a", 60, 3),
+			),
+		);
+
+		expect(results.filter(Boolean)).toHaveLength(3);
+		const row = await prisma.rateLimit.findUnique({
+			where: { key: "concurrent:user-a" },
+		});
+		// The counter stops at max + 1 so repeated blocked attempts stay rejected
+		// without growing the column without bound.
+		expect(row?.count).toBe(4);
+	});
 });

@@ -1,4 +1,8 @@
+import { z } from "zod";
 import { m } from "#/paraglide/messages";
+
+/** Shared identifier validation: non-empty and bounded to 64 characters. */
+export const idSchema = z.string().min(1).max(64);
 
 /**
  * Translates the shared Zod validation messages into the active app language.
@@ -15,6 +19,7 @@ export function localizeValidationMessage(message: string): string {
 			return m.email_invalid();
 		case "Password is required":
 			return m.password_required();
+		case "Use at least 8 characters":
 		case "Use at least 6 characters":
 		case "Use at least 12 characters":
 			return m.password_min();

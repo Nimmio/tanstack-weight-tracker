@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EmailDeliveryError, isEmailConfigured, sendEmail } from "./email";
+import {
+	EmailDeliveryError,
+	emailLocaleFromHeaders,
+	emailLocaleFromRequest,
+	isEmailConfigured,
+	sendEmail,
+} from "./email";
 
 const mocks = vi.hoisted(() => ({
 	createTransport: vi.fn(),
 	sendMail: vi.fn(),
 	env: {
+		NODE_ENV: "test" as string | undefined,
 		EMAIL_DEBUG_LOG: false,
 		EMAIL_ENABLED: true as boolean,
 		SMTP_URL: undefined as string | undefined,
@@ -28,6 +35,7 @@ describe("email delivery", () => {
 		mocks.sendMail.mockReset();
 		mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
 		mocks.sendMail.mockResolvedValue({ messageId: "test-id" });
+		mocks.env.NODE_ENV = "test";
 		mocks.env.EMAIL_DEBUG_LOG = false;
 		mocks.env.EMAIL_ENABLED = true;
 		mocks.env.SMTP_URL = undefined;
@@ -158,8 +166,56 @@ describe("email delivery", () => {
 		expect(mocks.sendMail).not.toHaveBeenCalled();
 	});
 
+	it("derives the email locale from cookie, referer, or Accept-Language", () => {
+		expect(
+			emailLocaleFromHeaders(
+				new Headers({ cookie: "theme=dark; PARAGLIDE_LOCALE=de" }),
+			),
+		).toBe("de");
+		expect(
+			emailLocaleFromHeaders(
+				new Headers({ referer: "https://tracker.example/de/settings" }),
+			),
+		).toBe("de");
+		expect(
+			emailLocaleFromHeaders(
+				new Headers({ "accept-language": "de-DE,de;q=0.9" }),
+			),
+		).toBe("de");
+		expect(
+			emailLocaleFromHeaders(new Headers({ "accept-language": "en-GB" })),
+		).toBe("en");
+		expect(emailLocaleFromHeaders()).toBe("en");
+		expect(
+			emailLocaleFromRequest(
+				new Request("https://tracker.example/de/forgot-password"),
+			),
+		).toBe("de");
+		expect(emailLocaleFromRequest()).toBe("en");
+	});
+
+	it("sends optional headers such as List-Unsubscribe", async () => {
+		mocks.env.SMTP_URL = "smtp://localhost:1025";
+		mocks.env.EMAIL_FROM = "noreply@example.com";
+
+		await sendEmail({
+			to: "ada@example.com",
+			subject: "Hello",
+			text: "Body",
+			headers: { "List-Unsubscribe": "<https://example.com/unsub>" },
+		});
+
+		expect(mocks.sendMail).toHaveBeenCalledWith({
+			from: "noreply@example.com",
+			to: "ada@example.com",
+			subject: "Hello",
+			text: "Body",
+			headers: { "List-Unsubscribe": "<https://example.com/unsub>" },
+		});
+	});
+
 	it("does not claim delivery in production without a provider", async () => {
-		vi.stubEnv("NODE_ENV", "production");
+		mocks.env.NODE_ENV = "production";
 		const info = vi.spyOn(console, "info").mockImplementation(() => {});
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
 		const tokenUrl =
