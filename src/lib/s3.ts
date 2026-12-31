@@ -38,15 +38,36 @@ export const ALLOWED_PHOTO_TYPES = {
 
 export type AllowedPhotoType = keyof typeof ALLOWED_PHOTO_TYPES;
 
-const s3 = new S3Client({
-	endpoint: env.S3_ENDPOINT,
-	region: env.S3_REGION,
-	forcePathStyle: env.S3_FORCE_PATH_STYLE,
-	credentials: {
-		accessKeyId: env.S3_ACCESS_KEY,
-		secretAccessKey: env.S3_SECRET_KEY,
-	},
-});
+/**
+ * Builds an S3 client for one endpoint. All other settings (region, path-style,
+ * credentials) are shared between the browser-facing and internal clients.
+ *
+ * @param endpoint - Base URL the client sends requests to.
+ * @returns A configured S3 client.
+ */
+function createS3Client(endpoint: string): S3Client {
+	return new S3Client({
+		endpoint,
+		region: env.S3_REGION,
+		forcePathStyle: env.S3_FORCE_PATH_STYLE,
+		credentials: {
+			accessKeyId: env.S3_ACCESS_KEY,
+			secretAccessKey: env.S3_SECRET_KEY,
+		},
+	});
+}
+
+/**
+ * Signer client: presigned URLs are handed to the browser, so they must point
+ * at the browser-facing S3_ENDPOINT (which is also baked into the CSP).
+ */
+const presignClient = createS3Client(env.S3_ENDPOINT);
+
+/**
+ * Server client: all list/get/head/put/copy/delete commands run in-cluster and
+ * use S3_INTERNAL_ENDPOINT when set, falling back to S3_ENDPOINT.
+ */
+const s3 = createS3Client(env.S3_INTERNAL_ENDPOINT ?? env.S3_ENDPOINT);
 
 /**
  * Builds the only prefix a user may write under.
@@ -210,7 +231,7 @@ export async function presignPut(
 		ContentType: contentType,
 		ContentLength: input.sizeBytes,
 	});
-	const url = await getSignedUrl(s3, command, {
+	const url = await getSignedUrl(presignClient, command, {
 		expiresIn: UPLOAD_URL_TTL_SECONDS,
 	});
 	return { key, url };
@@ -281,7 +302,7 @@ export async function presignGet(
 		ResponseContentDisposition: "inline",
 		ResponseCacheControl: "private, max-age=300",
 	});
-	return getSignedUrl(s3, command, { expiresIn: 300 });
+	return getSignedUrl(presignClient, command, { expiresIn: 300 });
 }
 
 /**

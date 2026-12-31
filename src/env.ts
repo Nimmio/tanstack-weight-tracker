@@ -32,7 +32,17 @@ export function createAppEnv(
 			BETTER_AUTH_SECRET: z
 				.string()
 				.min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
+			/**
+			 * Browser-facing S3 endpoint. Presigned URLs are signed for this host
+			 * and the build bakes it into the Content-Security-Policy.
+			 */
 			S3_ENDPOINT: z.url(),
+			/**
+			 * Optional endpoint for server-side S3 commands (list, get, head,
+			 * put, copy, delete). Defaults to S3_ENDPOINT. Set it when pods reach
+			 * Garage on an in-cluster URL that browsers cannot resolve.
+			 */
+			S3_INTERNAL_ENDPOINT: z.url().optional(),
 			S3_REGION: z.string().min(1),
 			S3_BUCKET: z.string().min(1),
 			S3_ACCESS_KEY: z.string().min(1),
@@ -321,6 +331,7 @@ export function assertProductionEnv(
 		BETTER_AUTH_URL: string;
 		BETTER_AUTH_SECRET: string;
 		S3_ENDPOINT: string;
+		S3_INTERNAL_ENDPOINT?: string;
 		ALLOW_INSECURE_HTTP?: boolean;
 	},
 	nodeEnv: string | undefined,
@@ -346,6 +357,8 @@ export function assertProductionEnv(
 			"Refusing to start: default or empty database credentials in production",
 		);
 	}
+	// Only browser-facing URLs must be https. S3_INTERNAL_ENDPOINT is reached
+	// over the private cluster network and is commonly plain http.
 	if (
 		!values.ALLOW_INSECURE_HTTP &&
 		(!values.BETTER_AUTH_URL.startsWith("https://") ||

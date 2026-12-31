@@ -33,6 +33,22 @@ describe("env", () => {
 		).toThrow("Invalid environment variables");
 	});
 
+	it("accepts an optional S3_INTERNAL_ENDPOINT URL and rejects a non-URL", () => {
+		const env = createAppEnv(
+			{
+				...validEnv,
+				S3_INTERNAL_ENDPOINT: "http://garage.garage.svc:3900",
+			},
+			true,
+		);
+
+		expect(env.S3_INTERNAL_ENDPOINT).toBe("http://garage.garage.svc:3900");
+		expect(createAppEnv(validEnv, true).S3_INTERNAL_ENDPOINT).toBeUndefined();
+		expect(() =>
+			createAppEnv({ ...validEnv, S3_INTERNAL_ENDPOINT: "not-a-url" }, true),
+		).toThrow("Invalid environment variables");
+	});
+
 	it("fails when S3_FORCE_PATH_STYLE is not a boolean string", () => {
 		expect(() =>
 			createAppEnv({ ...validEnv, S3_FORCE_PATH_STYLE: "yes" }, true),
@@ -215,6 +231,31 @@ describe("assertProductionEnv", () => {
 		expect(() =>
 			assertProductionEnv(
 				{ ...productionValues, S3_ENDPOINT: "http://localhost:3900" },
+				"production",
+			),
+		).toThrow("must use https");
+	});
+
+	it("allows an http internal S3 endpoint in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...productionValues,
+					S3_INTERNAL_ENDPOINT: "http://garage.garage.svc:3900",
+				},
+				"production",
+			),
+		).not.toThrow();
+	});
+
+	it("still rejects an http browser-facing S3 endpoint in production", () => {
+		expect(() =>
+			assertProductionEnv(
+				{
+					...productionValues,
+					S3_ENDPOINT: "http://garage.garage.svc:3900",
+					S3_INTERNAL_ENDPOINT: "http://garage.garage.svc:3900",
+				},
 				"production",
 			),
 		).toThrow("must use https");
