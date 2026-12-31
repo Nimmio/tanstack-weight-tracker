@@ -28,12 +28,28 @@ describe.skipIf(!runIntegration)(
 					sizeBytes: body.length,
 				});
 
+				for (const param of new URL(url).searchParams.keys()) {
+					expect(param.toLowerCase()).not.toContain("checksum");
+				}
+
 				const upload = await fetch(url, {
 					method: "PUT",
 					body,
 					headers: { "content-type": "image/jpeg" },
 				});
 				expect(upload.status).toBe(200);
+
+				// The signed content-length must still reject a body of another size.
+				const wrongSize = await presignPut(userId, {
+					contentType: "image/jpeg",
+					sizeBytes: body.length + 5,
+				});
+				const rejected = await fetch(wrongSize.url, {
+					method: "PUT",
+					body,
+					headers: { "content-type": "image/jpeg" },
+				});
+				expect(rejected.status).toBe(403);
 
 				const head = await headPhotoObject(userId, key);
 				expect(head.ContentType).toBe("image/jpeg");

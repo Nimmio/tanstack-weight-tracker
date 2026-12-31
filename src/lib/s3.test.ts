@@ -16,7 +16,13 @@ const INTERNAL_ENDPOINT = "http://garage.garage.svc:3900";
 const mocks = vi.hoisted(() => ({
 	getSignedUrl: vi.fn(),
 	send: vi.fn(),
-	clients: [] as Array<{ config: { endpoint?: string } }>,
+	clients: [] as Array<{
+		config: {
+			endpoint?: string;
+			requestChecksumCalculation?: string;
+			responseChecksumValidation?: string;
+		};
+	}>,
 	sendClients: [] as Array<{ config: { endpoint?: string } }>,
 	env: {
 		S3_ENDPOINT: "https://s3.example.test",
@@ -39,8 +45,16 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({
 
 vi.mock("@aws-sdk/client-s3", () => ({
 	S3Client: class {
-		config: { endpoint?: string };
-		constructor(config: { endpoint?: string }) {
+		config: {
+			endpoint?: string;
+			requestChecksumCalculation?: string;
+			responseChecksumValidation?: string;
+		};
+		constructor(config: {
+			endpoint?: string;
+			requestChecksumCalculation?: string;
+			responseChecksumValidation?: string;
+		}) {
 			this.config = config;
 			mocks.clients.push(this);
 		}
@@ -169,6 +183,15 @@ describe("presigning", () => {
 		expect(mocks.clients).toHaveLength(2);
 		expect(mocks.clients[0].config.endpoint).toBe(PUBLIC_ENDPOINT);
 		expect(mocks.clients[1].config.endpoint).toBe(INTERNAL_ENDPOINT);
+	});
+
+	it("disables default request and response checksums on both clients", () => {
+		for (const client of mocks.clients) {
+			expect(client.config).toMatchObject({
+				requestChecksumCalculation: "WHEN_REQUIRED",
+				responseChecksumValidation: "WHEN_REQUIRED",
+			});
+		}
 	});
 
 	it("signs presigned URLs with the browser-facing endpoint", async () => {
@@ -310,6 +333,32 @@ describe("presigning", () => {
 			deleteObject("user-b", "users/user-a/photos/x.jpg"),
 		).rejects.toThrow("Not found");
 		expect(mocks.send).not.toHaveBeenCalled();
+	});
+
+	it("generates real presigned PUT URLs without checksum params", async () => {
+		// Use the real AWS SDK signer so we catch SDK defaults leaking into the URL.
+		vi.resetModules();
+		vi.doUnmock("@aws-sdk/s3-request-presigner");
+		vi.doUnmock("@aws-sdk/client-s3");
+		try {
+			const { presignPut: realPresignPut } = await import("./s3");
+			const { url } = await realPresignPut("user-a", {
+				contentType: "image/jpeg",
+				sizeBytes: 1000,
+			});
+
+			const parsed = new URL(url);
+			expect(parsed.host).toBe(new URL(PUBLIC_ENDPOINT).host);
+			for (const param of parsed.searchParams.keys()) {
+				expect(param.toLowerCase()).not.toContain("checksum");
+			}
+			const signedHeaders = parsed.searchParams
+				.get("X-Amz-SignedHeaders")
+				?.split(";");
+			expect(signedHeaders).toContain("content-length");
+		} finally {
+			vi.resetModules();
+		}
 	});
 
 	it("deletes every object under the user's prefix", async () => {

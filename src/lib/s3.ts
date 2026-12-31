@@ -54,6 +54,11 @@ function createS3Client(endpoint: string): S3Client {
 			accessKeyId: env.S3_ACCESS_KEY,
 			secretAccessKey: env.S3_SECRET_KEY,
 		},
+		// The SDK defaults to WHEN_SUPPORTED, which adds an empty-body CRC32
+		// checksum to presigned URLs. Garage rejects that checksum and the extra
+		// query/headers break browser uploads and CORS preflights.
+		requestChecksumCalculation: "WHEN_REQUIRED",
+		responseChecksumValidation: "WHEN_REQUIRED",
 	});
 }
 

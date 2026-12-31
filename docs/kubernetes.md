@@ -136,7 +136,7 @@ the bucket needs CORS rules whose origin is the `BETTER_AUTH_URL` origin:
     {
       "AllowedOrigins": ["https://weight-tracker.taild5c52.ts.net"],
       "AllowedMethods": ["GET", "PUT", "HEAD"],
-      "AllowedHeaders": ["Content-Type"],
+      "AllowedHeaders": ["*"],
       "ExposeHeaders": ["ETag"],
       "MaxAgeSeconds": 3000
     }
@@ -146,6 +146,16 @@ the bucket needs CORS rules whose origin is the `BETTER_AUTH_URL` origin:
 
 `AllowedOrigins` must be the bare origin (scheme + host, no path). `ExposeHeaders`
 must include `ETag` because the upload flow reads it after the presigned PUT.
+`AllowedHeaders` should be `["*"]`: the browser sends `Content-Type` and other
+headers the S3 SDK signs, and Garage rejects the preflight unless they are
+allowed.
+
+The S3 client sets `requestChecksumCalculation: "WHEN_REQUIRED"` and
+`responseChecksumValidation: "WHEN_REQUIRED"` so the AWS SDK does not add its
+default `x-amz-checksum-crc32` (computed over an empty body) and
+`x-amz-sdk-checksum-algorithm` parameters to presigned URLs. Garage rejects
+those checksums, and the extra signed headers/query parameters also break
+browser uploads.
 
 ## Health endpoint
 
