@@ -195,6 +195,9 @@ describe("WeightChart", () => {
 				"Weight went from 80.0 kg to 75.0 kg over the selected range.",
 			),
 		).toBeInTheDocument();
+		expect(
+			screen.getByText("Change over the selected range: -5.0 kg."),
+		).toBeInTheDocument();
 	});
 
 	it("draws a moving average line when there are enough recent points", () => {
@@ -267,6 +270,40 @@ describe("WeightChart", () => {
 		expect(
 			screen.queryByRole("switch", { name: "7-day average" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("disables line animation when reduced motion is preferred", () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("prefers-reduced-motion"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			const { container } = render(
+				<WeightChart
+					entries={averageEntries}
+					photos={[]}
+					goal={null}
+					unit="KG"
+				/>,
+			);
+			fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+			const curves = container.querySelectorAll(".recharts-line-curve");
+			expect(curves).toHaveLength(2);
+			for (const curve of curves) {
+				expect(curve.getAttribute("stroke-dasharray")).toBeNull();
+			}
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
 	});
 
 	it("renders an accessible chart with range controls", () => {

@@ -130,6 +130,8 @@ export function PhotoPicker({
 						multiple={multiple}
 						className="sr-only"
 						disabled={disabled}
+						aria-invalid={Boolean(error)}
+						aria-describedby={error ? `${id}-error` : undefined}
 						onChange={(event) => {
 							accept(event.target.files);
 							event.target.value = "";
@@ -150,6 +152,8 @@ export function PhotoPicker({
 							capture="environment"
 							className="sr-only"
 							disabled={disabled}
+							aria-invalid={Boolean(error)}
+							aria-describedby={error ? `${id}-error` : undefined}
 							onChange={(event) => {
 								accept(event.target.files);
 								event.target.value = "";
@@ -160,7 +164,7 @@ export function PhotoPicker({
 			) : null}
 
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p id={`${id}-error`} role="alert" className="text-sm text-destructive">
 					{error}
 				</p>
 			) : null}

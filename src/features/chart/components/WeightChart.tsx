@@ -26,6 +26,7 @@ import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
+import { useMediaQuery } from "#/hooks/use-media-query";
 import { todayIso } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
@@ -155,6 +156,9 @@ export function WeightChart({
 }: WeightChartProps) {
 	const [range, setRange] = useState<RangeKey>("90");
 	const [showAverage, setShowAverage] = useState(true);
+	const prefersReducedMotion = useMediaQuery(
+		"(prefers-reduced-motion: reduce)",
+	);
 
 	useEffect(() => {
 		try {
@@ -230,6 +234,14 @@ export function WeightChart({
 	);
 	const firstWeight = weightedPoints[0]?.weight;
 	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
+	const weightChange =
+		firstWeight !== undefined && lastWeight !== undefined
+			? lastWeight - firstWeight
+			: null;
+	const weightChangeText =
+		weightChange === null
+			? null
+			: `${weightChange > 0 ? "+" : weightChange < 0 ? "-" : ""}${formatNumber(Math.abs(weightChange))} ${symbol}`;
 	const photoPoints = data.filter((point) => point.photos.length > 0);
 	const averagePoints = data.filter(
 		(point): point is typeof point & { avg: number } => point.avg !== null,
@@ -280,21 +292,26 @@ export function WeightChart({
 			</div>
 
 			<figure aria-label={m.weight_trend()} className="m-0">
-				{firstWeight !== undefined && lastWeight !== undefined ? (
-					<p className="sr-only">
-						{m.chart_summary({
-							from: `${formatNumber(firstWeight)} ${symbol}`,
-							to: `${formatNumber(lastWeight)} ${symbol}`,
-						})}
-					</p>
-				) : null}
-				{showAverage && lastAverage !== undefined ? (
-					<p className="sr-only">
-						{m.chart_summary_average({
-							average: `${formatNumber(lastAverage)} ${symbol}`,
-						})}
-					</p>
-				) : null}
+				<figcaption className="sr-only">
+					{firstWeight !== undefined && lastWeight !== undefined ? (
+						<p>
+							{m.chart_summary({
+								from: `${formatNumber(firstWeight)} ${symbol}`,
+								to: `${formatNumber(lastWeight)} ${symbol}`,
+							})}
+						</p>
+					) : null}
+					{weightChangeText !== null ? (
+						<p>{m.chart_summary_change({ change: weightChangeText })}</p>
+					) : null}
+					{showAverage && lastAverage !== undefined ? (
+						<p>
+							{m.chart_summary_average({
+								average: `${formatNumber(lastAverage)} ${symbol}`,
+							})}
+						</p>
+					) : null}
+				</figcaption>
 				<ChartContainer
 					config={config}
 					className="h-[220px] w-full sm:h-[320px]"
@@ -315,6 +332,7 @@ export function WeightChart({
 						/>
 						<ChartTooltip
 							cursor={false}
+							isAnimationActive={!prefersReducedMotion}
 							content={
 								<WeightTooltipContent unit={symbol} showAverage={showAverage} />
 							}
@@ -351,6 +369,7 @@ export function WeightChart({
 							type="monotone"
 							stroke="var(--color-weight)"
 							strokeWidth={2}
+							isAnimationActive={!prefersReducedMotion}
 							dot={(props) => {
 								const point = props.payload as ChartPoint;
 								if (point?.photos?.length && onPhotoDayClick) {
@@ -398,6 +417,7 @@ export function WeightChart({
 								strokeWidth={3}
 								dot={false}
 								activeDot={false}
+								isAnimationActive={!prefersReducedMotion}
 							/>
 						) : null}
 					</LineChart>

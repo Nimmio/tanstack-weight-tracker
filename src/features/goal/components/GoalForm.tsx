@@ -82,6 +82,9 @@ export function GoalForm({
 			: "",
 	);
 	const [error, setError] = useState<string | null>(null);
+	const [errorField, setErrorField] = useState<
+		"target" | "start" | "band" | "form" | null
+	>(null);
 
 	const target = Number(targetWeight.replace(",", "."));
 	const days = targetDate
@@ -103,8 +106,10 @@ export function GoalForm({
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		setError(null);
+		setErrorField(null);
 
 		if (!targetWeight.trim() || !Number.isFinite(target)) {
+			setErrorField("target");
 			setError(m.target_required({ unit: unitSymbol(unit) }));
 			return;
 		}
@@ -113,6 +118,7 @@ export function GoalForm({
 		if (startWeight.trim()) {
 			start = Number(startWeight.replace(",", "."));
 			if (!Number.isFinite(start)) {
+				setErrorField("start");
 				setError(m.invalid_start({ unit: unitSymbol(unit) }));
 				return;
 			}
@@ -122,6 +128,7 @@ export function GoalForm({
 		if (type === "MAINTAIN" && band.trim()) {
 			const bandValue = Number(band.replace(",", "."));
 			if (!Number.isFinite(bandValue)) {
+				setErrorField("band");
 				setError(m.band_min());
 				return;
 			}
@@ -137,17 +144,25 @@ export function GoalForm({
 		});
 
 		if (!parsed.success) {
-			setError(
-				localizeValidationMessage(
-					parsed.error.issues[0]?.message ?? m.check_goal(),
-				),
+			const issue = parsed.error.issues[0];
+			const field = issue?.path[0];
+			setErrorField(
+				field === "targetWeightKg"
+					? "target"
+					: field === "startWeightKg"
+						? "start"
+						: field === "bandKg"
+							? "band"
+							: "form",
 			);
+			setError(localizeValidationMessage(issue?.message ?? m.check_goal()));
 			return;
 		}
 
 		try {
 			await onSubmit(parsed.data);
 		} catch (submitError) {
+			setErrorField("form");
 			setError(
 				submitError instanceof Error
 					? localizeValidationMessage(submitError.message)
@@ -191,6 +206,8 @@ export function GoalForm({
 					autoFocus
 					value={targetWeight}
 					onChange={(event) => setTargetWeight(event.target.value)}
+					aria-invalid={errorField === "target"}
+					aria-describedby={errorField === "target" ? "goal-error" : undefined}
 				/>
 			</div>
 
@@ -206,7 +223,12 @@ export function GoalForm({
 						step="0.1"
 						value={band}
 						onChange={(event) => setBand(event.target.value)}
-						aria-describedby="goal-band-hint"
+						aria-invalid={errorField === "band"}
+						aria-describedby={
+							errorField === "band"
+								? "goal-band-hint goal-error"
+								: "goal-band-hint"
+						}
 					/>
 					<p id="goal-band-hint" className="text-xs text-muted-foreground">
 						{m.goal_band_hint()}
@@ -225,7 +247,12 @@ export function GoalForm({
 					step="0.1"
 					value={startWeight}
 					onChange={(event) => setStartWeight(event.target.value)}
-					aria-describedby="goal-start-hint"
+					aria-invalid={errorField === "start"}
+					aria-describedby={
+						errorField === "start"
+							? "goal-start-hint goal-error"
+							: "goal-start-hint"
+					}
 				/>
 				<p id="goal-start-hint" className="text-xs text-muted-foreground">
 					{m.goal_start_helper()}
@@ -271,7 +298,7 @@ export function GoalForm({
 			) : null}
 
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
+				<p id="goal-error" role="alert" className="text-sm text-destructive">
 					{error}
 				</p>
 			) : null}

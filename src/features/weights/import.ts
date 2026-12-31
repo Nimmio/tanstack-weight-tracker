@@ -2,6 +2,7 @@ import type { WeightUnit } from "#/features/settings/schemas";
 import { parseCsv } from "#/lib/csv";
 import { isValidIsoDate } from "#/lib/dates";
 import { fromDisplay } from "#/lib/units";
+import { m } from "#/paraglide/messages";
 import {
 	type CreateWeightInput,
 	createWeightSchema,
@@ -202,7 +203,7 @@ export function parseWeightImportCsv(
 		if (!parsed.success) {
 			errors.push({
 				line,
-				reason: parsed.error.issues[0]?.message ?? "Check the form values",
+				reason: parsed.error.issues[0]?.message ?? m.check_values(),
 			});
 			continue;
 		}

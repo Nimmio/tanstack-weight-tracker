@@ -1,3 +1,5 @@
+import type { Locale } from "date-fns";
+import { de, enUS } from "date-fns/locale";
 import { parseIsoDate } from "#/lib/dates";
 import { getLocale } from "#/paraglide/runtime";
 
@@ -36,4 +38,14 @@ export function formatNumber(value: number, digits = 1): string {
 		minimumFractionDigits: digits,
 		maximumFractionDigits: digits,
 	}).format(value);
+}
+
+/**
+ * Returns the date-fns locale that matches the active app language, for
+ * libraries such as react-day-picker that format dates themselves.
+ *
+ * @returns The date-fns locale for the current Paraglide locale.
+ */
+export function getDateLocale(): Locale {
+	return getLocale() === "de" ? de : enUS;
 }

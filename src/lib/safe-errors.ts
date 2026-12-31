@@ -1,4 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { m } from "#/paraglide/messages";
 import { isAppError } from "./errors";
 
 /**
@@ -12,7 +13,9 @@ export const safeErrors = createMiddleware({ type: "function" }).server(
 		} catch (error) {
 			if (isAppError(error)) throw error;
 			console.error("[server-fn]", error);
-			throw new Error("Something went wrong");
+			// Localized here so the client shows a translated generic error
+			// without leaking server details.
+			throw new Error(m.error_generic());
 		}
 	},
 );

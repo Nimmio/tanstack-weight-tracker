@@ -45,6 +45,7 @@
   "update_entry": "Update entry",
   "save_goal": "Save goal",
   "cancel": "Cancel",
+  "close": "Close",
   "delete": "Delete",
   "date": "Date",
   "note_optional": "Note (optional)",
@@ -67,8 +68,17 @@
   "weekly_trend": "Weekly trend",
   "streak": "Streak",
   "streak_day": "1 day",
-  "streak_days": "{count} days",
-  "streak_fresh_start": "Fresh start",
+  "streak_days": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day",
+        "countPlural=*": "{count} days"
+      }
+    }
+  ],
+  "streak_fresh_start": "No streak yet",
   "weekly_consistency": "{count} of 7 days logged",
   "bmi": "BMI",
   "bmi_underweight": "Underweight",
@@ -81,9 +91,27 @@
   "week_summary_change": "Change {change}",
   "week_summary_average": "Average {average}",
   "week_summary_entry": "1 entry",
-  "week_summary_entries": "{count} entries",
+  "week_summary_entries": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} entry",
+        "countPlural=*": "{count} entries"
+      }
+    }
+  ],
   "week_summary_streak_one": "1 day in a row",
-  "week_summary_streak": "{count} days in a row",
+  "week_summary_streak": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day in a row",
+        "countPlural=*": "{count} days in a row"
+      }
+    }
+  ],
   "week_summary_goal_progress": "Goal progress {percent}%",
   "week_summary_dismiss": "Dismiss",
   "weekly_summary_setting_title": "Weekly summary",
@@ -93,12 +121,24 @@
   "progress": "Progress",
   "not_set": "Not set",
   "not_enough_data": "Not enough data",
+  "trend_stable": "Stable",
   "add_first_weight": "Add your first weight",
   "by_date": "by {date}",
-  "days_left": "{count} days left",
+  "days_left": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day left",
+        "countPlural=*": "{count} days left"
+      }
+    }
+  ],
   "since_previous": "{change} since the previous entry",
   "start": "Start",
   "target": "Target",
+  "progress_start_label": "Start {value} {unit}",
+  "progress_target_label": "Target {value} {unit}",
   "per_week": "{value}/week",
   "range_30d": "30D",
   "range_90d": "90D",
@@ -116,7 +156,17 @@
   "chart_average_series": "7-day average ({unit})",
   "chart_average_tooltip": "7-day average: {value} {unit}",
   "chart_summary_average": "The 7-day average ended at {average}.",
-  "n_photo_days": "{count} photo days",
+  "chart_summary_change": "Change over the selected range: {change}.",
+  "n_photo_days": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} photo day",
+        "countPlural=*": "{count} photo days"
+      }
+    }
+  ],
   "greeting": "Hi {name}, here's your progress",
   "set_goal_banner_body": "Set a target weight to see remaining weight and completion.",
   "showing_count": "Showing {shown} of {total}",
@@ -198,7 +248,16 @@
   "check_goal": "Check the goal values",
   "invalid_start": "Enter a valid start weight in {unit}",
   "target_required": "Enter a target weight in {unit}",
-  "photo_count": "{count} photos",
+  "photo_count": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} photo",
+        "countPlural=*": "{count} photos"
+      }
+    }
+  ],
   "add_photo_empty_hint": "Add a progress photo to start your gallery.",
   "previous": "Previous",
   "next": "Next",
@@ -213,7 +272,7 @@
   "new_date": "New date",
   "save_date": "Save date",
   "auth_brand_tagline": "Track your progress privately",
-  "auth_password_rule": "At least 6 characters",
+  "auth_password_rule": "At least 8 characters",
   "auth_unit_hint": "You can change this later in the account menu.",
   "show_password": "Show password",
   "hide_password": "Hide password",
@@ -248,10 +307,20 @@
   "weight_photo_failed": "Weight saved, but the photo failed: {message}",
   "weight_photo_failed_generic": "Weight saved, but the photo failed",
   "unable_update": "Unable to update",
-  "photos_on_day": "{count} photos on this day",
+  "photos_on_day": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} photo on this day",
+        "countPlural=*": "{count} photos on this day"
+      }
+    }
+  ],
   "footer_privacy": "Track your progress privately.",
   "error_title": "We couldn't load this page",
   "error_body": "An unexpected error occurred. Please try again.",
+  "error_generic": "Something went wrong",
   "try_again": "Try again",
   "go_dashboard": "Go to dashboard",
   "not_found_title": "Page not found",
@@ -271,11 +340,38 @@
   "import_too_large": "The file is too large. Use a CSV under 1 MB.",
   "import_read_error": "Couldn't read that file.",
   "import_preview_title": "Preview",
-  "import_preview_more": "…and {count} more rows",
+  "import_preview_more": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "…and {count} more row",
+        "countPlural=*": "…and {count} more rows"
+      }
+    }
+  ],
   "import_errors_title": "Rows with problems",
   "import_error_line": "Line {line}: {reason}",
-  "import_more_errors": "…and {count} more issues",
-  "import_confirm": "Import {count} entries",
+  "import_more_errors": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "…and {count} more issue",
+        "countPlural=*": "…and {count} more issues"
+      }
+    }
+  ],
+  "import_confirm": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Import {count} entry",
+        "countPlural=*": "Import {count} entries"
+      }
+    }
+  ],
   "import_result_title": "Import complete",
   "import_result_summary": "Created {created}, skipped {skipped}, updated {updated}.",
   "import_done": "Done",
@@ -332,14 +428,19 @@
   "session_revoke_error": "Unable to sign out session",
   "saved": "Saved",
   "export_data": "Export data",
-  "export_all_data": "Download all my data",
+  "export_weights_csv": "Download weights CSV",
+  "export_weights_csv_description": "CSV file with date, weight, and note for each weight entry.",
+  "export_all_data": "Download all data (ZIP)",
   "export_all_data_description": "ZIP archive with weights, goal, settings, and progress photos.",
+  "export_failed": "Export failed. Try again.",
   "reminders_title": "Reminders",
   "reminders_description": "Get an email on the days you choose if you have not logged a weight yet.",
   "reminders_enabled": "Email reminders",
   "reminders_time": "Reminder time",
   "reminders_weekdays": "Days",
   "reminders_timezone_hint": "Times use your timezone ({timezone}).",
+  "reminders_time_invalid": "Enter a time in HH:mm format",
+  "reminders_keep_one_day": "At least one day must remain selected.",
   "reminders_email_not_configured": "Email is not configured on this server, so reminders cannot be sent until the administrator sets up SMTP.",
   "weekday_monday": "Monday",
   "weekday_tuesday": "Tuesday",
@@ -354,7 +455,16 @@
   "photo_b": "Photo B",
   "compare_hint": "Choose two photos to compare.",
   "compare_need_two": "Add at least two photos to compare.",
-  "compare_days": "{count} days",
+  "compare_days": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day",
+        "countPlural=*": "{count} days"
+      }
+    }
+  ],
   "compare_view": "Compare view",
   "compare_side_by_side": "Side by side",
   "compare_slider": "Slider",
@@ -370,11 +480,16 @@
   "name_required": "Name is required",
   "name_too_long": "Name is too long",
   "unable_sign_in": "Unable to sign in",
+  "auth_error_invalid_credentials": "Invalid email or password",
+  "auth_error_email_not_verified": "Please verify your email address before signing in.",
+  "auth_error_too_many_requests": "Too many attempts. Please try again later.",
+  "auth_error_network": "Couldn't reach the server. Check your connection and try again.",
+  "resend": "Send again",
   "unable_create_account": "Unable to create account",
   "email_required": "Email is required",
   "email_invalid": "Enter a valid email",
   "password_required": "Password is required",
-  "password_min": "Use at least 6 characters",
+  "password_min": "Use at least 8 characters",
   "confirm_password_required": "Confirm your password",
   "password_compromised": "The password you entered has been compromised. Please choose a different password.",
   "photos_uploaded": "Photos uploaded",
@@ -397,6 +512,7 @@
   "reset_password": "Reset password",
   "reset_password_success": "Your password was reset. You can sign in now.",
   "reset_password_error": "The reset link is invalid or has expired.",
+  "reset_password_request_new": "Request a new reset link",
   "back_to_sign_in": "Back to sign in",
   "danger_zone": "Danger zone",
   "delete_account": "Delete account",
@@ -412,5 +528,22 @@
   "title_sign_in": "Sign in · Weight Tracker",
   "title_signup": "Create account · Weight Tracker",
   "title_forgot_password": "Reset password · Weight Tracker",
-  "title_reset_password": "Choose a new password · Weight Tracker"
+  "title_reset_password": "Choose a new password · Weight Tracker",
+  "open_app": "Open Weight Tracker",
+  "email_confirm_title": "Confirm your new email address",
+  "email_confirm_description": "Click the button below to confirm your new email address for Weight Tracker.",
+  "email_confirm_button": "Confirm email address",
+  "email_confirm_success": "Your email address has been updated. You can close this page.",
+  "email_confirm_taken": "That email address is already in use.",
+  "email_confirm_invalid": "This confirmation link is invalid or has expired.",
+  "email_confirm_rate_limited": "Too many requests. Try again later.",
+  "unsubscribe_invalid": "This unsubscribe link is invalid or has expired.",
+  "unsubscribe_reminders_done": "Reminders are off. You will not receive more reminder emails.",
+  "unsubscribe_summary_done": "Weekly summary emails are off. You will not receive more weekly summaries.",
+  "email_reset_subject": "Reset your Weight Tracker password",
+  "email_reset_body": "Choose a new password: {url}",
+  "email_verify_subject": "Verify your Weight Tracker email",
+  "email_verify_body": "Verify your email: {url}",
+  "email_change_subject": "Confirm your new Weight Tracker email",
+  "email_change_body": "Confirm your new email address: {url}"
 }

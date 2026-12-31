@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { format, type Locale } from "date-fns";
 import {
 	ChevronDownIcon,
 	ChevronLeftIcon,
@@ -12,6 +13,8 @@ import {
 } from "react-day-picker";
 
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
+import { formatIsoDate } from "#/lib/dates";
+import { getDateLocale } from "#/lib/format";
 
 function Calendar({
 	className,
@@ -19,6 +22,7 @@ function Calendar({
 	showOutsideDays = true,
 	captionLayout = "label",
 	buttonVariant = "ghost",
+	locale,
 	formatters,
 	components,
 	...props
@@ -26,12 +30,19 @@ function Calendar({
 	buttonVariant?: React.ComponentProps<typeof Button>["variant"];
 }) {
 	const defaultClassNames = getDefaultClassNames();
+	// DayPicker accepts a partial locale for label overrides; fall back to the
+	// app locale unless a complete date-fns locale was supplied.
+	const calendarLocale: Locale =
+		locale?.localize && locale.formatLong && locale.options
+			? (locale as Locale)
+			: getDateLocale();
 
 	return (
 		<DayPicker
 			showOutsideDays={showOutsideDays}
+			locale={calendarLocale}
 			className={cn(
-				"group/calendar bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
+				"group/calendar bg-background p-3 [--cell-size:--spacing(10)] sm:[--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
 				String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
 				String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
 				className,
@@ -39,7 +50,8 @@ function Calendar({
 			captionLayout={captionLayout}
 			formatters={{
 				formatMonthDropdown: (date) =>
-					date.toLocaleString("default", { month: "short" }),
+					format(date, "MMM", { locale: calendarLocale }),
+				formatDay: (date) => format(date, "d", { locale: calendarLocale }),
 				...formatters,
 			}}
 			classNames={{
@@ -195,7 +207,7 @@ function CalendarDayButton({
 			ref={ref}
 			variant="ghost"
 			size="icon"
-			data-day={day.date.toLocaleDateString()}
+			data-day={formatIsoDate(day.date)}
 			data-selected-single={
 				modifiers.selected &&
 				!modifiers.range_start &&

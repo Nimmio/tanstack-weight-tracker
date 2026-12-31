@@ -21,6 +21,10 @@ type DatePickerFieldProps = {
 	minDate?: string;
 	/** Latest selectable date, defaults to today. Pass `null` for no limit. */
 	maxDate?: string | null;
+	/** Marks the field as invalid for assistive technology. */
+	invalid?: boolean;
+	/** Ids of hint or error elements describing the field. */
+	describedBy?: string;
 };
 
 /**
@@ -32,6 +36,8 @@ type DatePickerFieldProps = {
  * @param props.onChange - Called with the new plain date.
  * @param props.minDate - Earliest selectable date.
  * @param props.maxDate - Latest selectable date, defaults to today. `null` allows any future date.
+ * @param props.invalid - Whether the current value failed validation.
+ * @param props.describedBy - Space-separated ids of hint or error text.
  * @returns The date picker field.
  */
 export function DatePickerField({
@@ -41,6 +47,8 @@ export function DatePickerField({
 	onChange,
 	minDate,
 	maxDate,
+	invalid = false,
+	describedBy,
 }: DatePickerFieldProps) {
 	const [open, setOpen] = useState(false);
 
@@ -62,6 +70,8 @@ export function DatePickerField({
 						type="button"
 						variant="outline"
 						className="w-full justify-start text-left font-normal"
+						aria-invalid={invalid || undefined}
+						aria-describedby={describedBy}
 					>
 						<CalendarDays className="size-4" aria-hidden="true" />
 						{value ? formatDate(value, "long") : m.pick_date()}
