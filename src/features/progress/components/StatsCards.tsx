@@ -1,7 +1,10 @@
 import {
 	Activity,
+	Check,
 	Flame,
+	Gauge,
 	type LucideIcon,
+	Minus,
 	Scale,
 	Target,
 	TrendingDown,
@@ -16,7 +19,9 @@ import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { parseIsoDate, todayIso } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages";
+import { getLocale } from "#/paraglide/runtime";
 import { bmi } from "../bmi";
 import {
 	currentWeight,
@@ -98,6 +103,7 @@ export function StatsCards({
 				obese: m.bmi_obese(),
 			}[bmiResult.category]
 		: null;
+	const showBmi = Boolean(bmiResult && bmiCategoryLabel);
 	const today = todayIso();
 	const dates = entries.map((entry) => entry.date);
 	const streak = entries.length >= 2 ? currentStreak(dates, today) : null;
@@ -142,19 +148,20 @@ export function StatsCards({
 	const etaHint = eta
 		? m.estimated_goal_date({ date: formatDate(eta, "long") })
 		: null;
-	const goalHint =
-		[bandHint, targetDateHint, etaHint].filter(Boolean).join(" · ") || null;
+	const goalHint = bandHint;
+	const progressHint =
+		[targetDateHint, etaHint].filter(Boolean).join(" · ") || undefined;
 
 	const trendMagnitude =
 		trend === null ? null : toDisplay(Math.abs(trend), unit);
-	const trendSign =
-		trend !== null && trend > 0 ? "+" : trend !== null ? "-" : "";
 	const trendText =
-		trendMagnitude === null
+		trend === null
 			? m.not_enough_data()
-			: m.per_week({
-					value: `${trendSign}${formatNumber(trendMagnitude)} ${unitSymbol(unit)}`,
-				});
+			: trend === 0
+				? m.trend_stable()
+				: m.per_week({
+						value: `${trend > 0 ? "+" : "-"}${formatNumber(trendMagnitude ?? 0)} ${unitSymbol(unit)}`,
+					});
 
 	const startWeight =
 		effectiveGoal?.startWeightKg !== null &&
@@ -164,19 +171,39 @@ export function StatsCards({
 	const targetWeight = goal ? toDisplay(goal.targetWeightKg, unit) : null;
 
 	const trendTowardGoal =
-		trend !== null && effectiveGoal && current !== null
+		trend !== null && trend !== 0 && effectiveGoal && current !== null
 			? effectiveGoal.targetWeightKg < current
 				? trend < 0
 				: trend > 0
 			: null;
 	const TrendIcon: LucideIcon | undefined =
-		trend === null ? undefined : trend < 0 ? TrendingDown : TrendingUp;
+		trend === null
+			? undefined
+			: trend < 0
+				? TrendingDown
+				: trend > 0
+					? TrendingUp
+					: Minus;
 	const trendHint =
 		trendTowardGoal === null || goal?.type === "MAINTAIN"
 			? undefined
 			: trendTowardGoal
 				? m.on_track()
 				: m.off_track();
+
+	const percentText =
+		percent === null
+			? null
+			: new Intl.NumberFormat(getLocale(), {
+					style: "percent",
+					maximumFractionDigits: 0,
+				}).format(percent / 100);
+
+	// Keep the lg grid hole-free: cards after the 4-column first row span two
+	// columns each, so an odd count makes the last card span the full row.
+	const trailingCardCount = 2 + (streak !== null ? 1 : 0) + (showBmi ? 1 : 0);
+	const lastCardClass =
+		trailingCardCount % 2 === 1 ? "col-span-2 lg:col-span-4" : "col-span-2";
 
 	return (
 		<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -212,11 +239,20 @@ export function StatsCards({
 
 			<StatCard
 				label={m.remaining()}
+				icon={Gauge}
 				muted={remaining === null}
 				value={
 					remaining === null ? "—" : formatNumber(toDisplay(remaining, unit))
 				}
 				unit={remaining === null ? undefined : unitSymbol(unit)}
+				hint={
+					reached ? (
+						<span className="inline-flex items-center gap-1 text-foreground">
+							<Check className="size-4 text-primary" aria-hidden="true" />
+							{m.goal_reached()}
+						</span>
+					) : undefined
+				}
 			/>
 
 			<StatCard
@@ -245,7 +281,7 @@ export function StatsCards({
 				/>
 			) : null}
 
-			{bmiResult && bmiCategoryLabel ? (
+			{showBmi && bmiResult && bmiCategoryLabel ? (
 				<StatCard
 					className="col-span-2"
 					label={m.bmi()}
@@ -257,9 +293,10 @@ export function StatsCards({
 
 			{goal && percent !== null ? (
 				<StatCard
-					className="col-span-2"
+					className={lastCardClass}
 					label={m.progress()}
-					value={`${percent.toFixed(0)}%`}
+					value={percentText ?? ""}
+					hint={progressHint}
 				>
 					<Progress
 						value={percent}
@@ -268,17 +305,20 @@ export function StatsCards({
 					/>
 					<div className="flex justify-between gap-2 pt-1 text-xs text-muted-foreground">
 						<span>
-							{m.start()}{" "}
-							{startWeight === null ? "—" : formatNumber(startWeight)}{" "}
-							{unitSymbol(unit)}
+							{m.progress_start_label({
+								value: startWeight === null ? "—" : formatNumber(startWeight),
+								unit: unitSymbol(unit),
+							})}
 						</span>
 						<span>
-							{m.target()} {formatNumber(targetWeight ?? 0)} {unitSymbol(unit)}
+							{m.progress_target_label({
+								value: formatNumber(targetWeight ?? 0),
+								unit: unitSymbol(unit),
+							})}
 						</span>
 					</div>
 					{reached && current !== null ? (
 						<div className="space-y-2 rounded-md border bg-muted/50 p-3 pt-3">
-							<p className="font-medium">{m.goal_reached()}</p>
 							<div className="flex flex-wrap gap-2">
 								<Button
 									type="button"
@@ -301,7 +341,7 @@ export function StatsCards({
 					) : null}
 				</StatCard>
 			) : goal ? null : (
-				<Card className="col-span-2 border-dashed">
+				<Card className={cn(lastCardClass, "border-dashed")}>
 					<CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
 						<p className="text-sm text-muted-foreground">
 							{m.set_goal_prompt()}

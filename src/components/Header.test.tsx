@@ -21,23 +21,32 @@ vi.mock("@tanstack/react-router", () => ({
 		to,
 		className,
 		activeProps,
+		activeOptions,
+		"aria-label": ariaLabel,
 	}: {
 		children: React.ReactNode;
 		to: string;
 		className?: string;
 		activeProps?: { className?: string };
-	}) => (
-		<a
-			href={to}
-			className={
-				mocks.pathname === to && activeProps?.className
-					? activeProps.className
-					: className
-			}
-		>
-			{children}
-		</a>
-	),
+		activeOptions?: { exact?: boolean };
+		"aria-label"?: string;
+	}) => {
+		const active = activeOptions?.exact
+			? mocks.pathname === to
+			: mocks.pathname === to || mocks.pathname.startsWith(`${to}/`);
+		return (
+			<a
+				href={to}
+				aria-label={ariaLabel}
+				aria-current={active ? "page" : undefined}
+				className={
+					active && activeProps?.className ? activeProps.className : className
+				}
+			>
+				{children}
+			</a>
+		);
+	},
 }));
 
 vi.mock("#/lib/auth-client", () => ({
@@ -89,6 +98,14 @@ describe("Header", () => {
 		expect(screen.queryByText("Account menu")).not.toBeInTheDocument();
 	});
 
+	it("shows a labelled brand that stays recognizable on mobile", () => {
+		render(<Header />);
+
+		const brand = screen.getByRole("link", { name: "Weight Tracker" });
+		expect(brand).toHaveAttribute("href", "/");
+		expect(brand).toHaveTextContent("Weight Tracker");
+	});
+
 	it("shows app navigation when logged in", () => {
 		render(<Header />);
 
@@ -116,6 +133,9 @@ describe("Header", () => {
 		);
 		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
 			"is-active",
+		);
+		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+			"aria-current",
 		);
 	});
 

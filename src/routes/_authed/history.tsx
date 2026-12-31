@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Select,
@@ -9,7 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
-import { MeasurementsCard } from "#/features/measurements/components/MeasurementsCard";
+import { Skeleton } from "#/components/ui/skeleton";
 import { useWeightUnit } from "#/features/settings/queries";
 import { ImportWeightsButton } from "#/features/weights/components/ImportWeightsButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
@@ -29,6 +29,12 @@ export const Route = createFileRoute("/_authed/history")({
 	head: () => ({ meta: [{ title: m.title_history() }] }),
 	component: HistoryPage,
 });
+
+const MeasurementsCard = lazy(() =>
+	import("#/features/measurements/components/MeasurementsCard").then(
+		(module) => ({ default: module.MeasurementsCard }),
+	),
+);
 
 const ALL_MONTHS = "all";
 
@@ -124,7 +130,9 @@ function HistoryPage() {
 			) : (
 				<WeightTable entries={visible as WeightEntryDto[]} unit={unit} />
 			)}
-			<MeasurementsCard />
+			<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
+				<MeasurementsCard />
+			</Suspense>
 		</main>
 	);
 }

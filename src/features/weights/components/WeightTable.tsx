@@ -296,15 +296,19 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 									</span>
 								</div>
 								<div className="mt-1 flex items-center justify-between gap-2">
-									<span className="min-w-0 truncate text-sm text-muted-foreground">
-										{entry.note ?? "—"}
+									<div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+										{entry.note ? (
+											<span className="min-w-0 truncate" title={entry.note}>
+												{entry.note}
+											</span>
+										) : null}
 										{magnitude !== null && change !== null && change !== 0 ? (
-											<span className="ml-2 tabular-nums">
+											<span className="shrink-0 tabular-nums">
 												{change > 0 ? "+" : "-"}
 												{formatNumber(magnitude)} {unitSymbol(unit)}
 											</span>
 										) : null}
-									</span>
+									</div>
 									<div className="flex shrink-0 gap-1">
 										<Button
 											type="button"

@@ -26,16 +26,18 @@ export default function Header() {
 			>
 				<Link
 					to="/"
-					className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-foreground no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4"
+					aria-label={m.app_title()}
+					className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-foreground no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4"
 				>
-					<span className="brand-dot h-2 w-2 rounded-full" />
-					<span className="hidden sm:inline">{m.app_title()}</span>
+					<span className="brand-dot h-2 w-2 shrink-0 rounded-full" />
+					<span className="truncate">{m.app_title()}</span>
 				</Link>
 
 				{isPublic ? null : (
 					<div className="hidden items-center gap-x-4 text-sm font-semibold sm:flex">
 						<Link
 							to="/"
+							activeOptions={{ exact: true }}
 							className="nav-link"
 							activeProps={{ className: "nav-link is-active" }}
 						>
@@ -59,11 +61,7 @@ export default function Header() {
 				)}
 
 				<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-					{!isPublic && session?.user ? (
-						<div className="hidden sm:block">
-							<AddMenu />
-						</div>
-					) : null}
+					{!isPublic && session?.user ? <AddMenu /> : null}
 					{!isPublic && !session?.user ? (
 						<Link
 							to="/login"

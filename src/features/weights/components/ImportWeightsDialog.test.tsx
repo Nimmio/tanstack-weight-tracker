@@ -102,10 +102,10 @@ describe("ImportWeightsDialog", () => {
 		selectFile("date,weight\n2026-01-02,150\n");
 
 		expect(
-			await screen.findByRole("button", { name: "Import 1 entries" }),
+			await screen.findByRole("button", { name: "Import 1 entry" }),
 		).toBeEnabled();
 		expect(screen.getByText("150.0 lb")).toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: "Import 1 entries" }));
+		fireEvent.click(screen.getByRole("button", { name: "Import 1 entry" }));
 
 		await waitFor(() => {
 			expect(mocks.importWeights).toHaveBeenCalledOnce();
@@ -122,7 +122,7 @@ describe("ImportWeightsDialog", () => {
 
 		selectFile("date,weight\n2026-01-02,72\n");
 		fireEvent.click(
-			await screen.findByRole("button", { name: "Import 1 entries" }),
+			await screen.findByRole("button", { name: "Import 1 entry" }),
 		);
 
 		await waitFor(() => {

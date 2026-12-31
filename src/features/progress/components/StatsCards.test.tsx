@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
+import { m } from "#/paraglide/messages";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { StatsCards } from "./StatsCards";
 
 const entries = [
@@ -81,6 +83,7 @@ const renderStats = (
 describe("StatsCards", () => {
 	afterEach(() => {
 		vi.useRealTimers();
+		overwriteGetLocale(() => "en");
 	});
 
 	it("shows current, goal, remaining, progress, and trend", () => {
@@ -90,6 +93,8 @@ describe("StatsCards", () => {
 		expect(screen.getByText("70.0")).toBeInTheDocument();
 		expect(screen.getByText("5.0")).toBeInTheDocument();
 		expect(screen.getByText("50%")).toBeInTheDocument();
+		expect(screen.getByText("Start 80.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("Target 70.0 kg")).toBeInTheDocument();
 		expect(screen.getByText("-2.5 kg/week")).toBeInTheDocument();
 		expect(screen.getByRole("progressbar")).toHaveAttribute(
 			"aria-valuenow",
@@ -184,12 +189,51 @@ describe("StatsCards", () => {
 		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
 	});
 
+	it("shows stable with a minus icon when the trend is flat", () => {
+		const flat = [
+			entry("2026-01-01", 75),
+			entry("2026-01-08", 75),
+			entry("2026-01-15", 75),
+		];
+		const { container } = render(
+			<StatsCards
+				entries={flat}
+				goal={goal}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+				onMaintainWeight={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByText("Stable")).toBeInTheDocument();
+		expect(container.querySelector(".lucide-minus")).toBeInTheDocument();
+		expect(screen.queryByText("On track")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Moving away from your goal"),
+		).not.toBeInTheDocument();
+	});
+
+	it("formats the progress percentage with the active locale", () => {
+		overwriteGetLocale(() => "de");
+
+		renderStats();
+
+		const expected = new Intl.NumberFormat("de", {
+			style: "percent",
+			maximumFractionDigits: 0,
+		})
+			.format(0.5)
+			.replace(/\u00a0/g, " ");
+		expect(screen.getByText(expected)).toBeInTheDocument();
+	});
+
 	it("shows goal reached actions", () => {
 		const { onOpenGoal, onMaintainWeight } = renderStats({
 			entries: [entry("2026-01-15", 70)],
 		});
 
 		expect(screen.getByText("Goal reached 🎉")).toBeInTheDocument();
+		expect(document.querySelector(".lucide-check")).toBeInTheDocument();
 		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Set a new goal" }));
 		expect(onOpenGoal).toHaveBeenCalledOnce();
@@ -235,8 +279,10 @@ describe("StatsCards", () => {
 			entries: [entry("2026-01-01", 80), entry("2026-01-02", 79)],
 		});
 
-		expect(screen.getByText("Fresh start")).toBeInTheDocument();
-		expect(screen.queryByText("0 days")).not.toBeInTheDocument();
+		expect(screen.getByText(m.streak_fresh_start())).toBeInTheDocument();
+		expect(
+			screen.queryByText(m.streak_days({ count: 0 })),
+		).not.toBeInTheDocument();
 	});
 
 	it("shows BMI only when a height is set", () => {

@@ -201,13 +201,23 @@ export function WeightForm({
 						label={m.date()}
 						value={date}
 						onChange={setDate}
+						invalid={Boolean(dateError)}
+						describedBy={
+							dateError
+								? "weight-date-hint weight-date-error"
+								: "weight-date-hint"
+						}
 					/>
 					<p id="weight-date-hint" className="text-xs text-muted-foreground">
 						{m.one_entry_per_day_hint()}
 					</p>
 				</div>
 				{dateError ? (
-					<p role="alert" className="text-sm text-destructive">
+					<p
+						id="weight-date-error"
+						role="alert"
+						className="text-sm text-destructive"
+					>
 						{dateError}
 					</p>
 				) : null}

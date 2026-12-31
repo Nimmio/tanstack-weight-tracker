@@ -19,6 +19,25 @@ vi.mock("sonner", () => ({
 }));
 
 describe("WelcomeCard", () => {
+	it("does not autofocus the weight input", () => {
+		render(<WelcomeCard />);
+
+		expect(screen.getByLabelText("Weight (kg)")).not.toHaveFocus();
+	});
+
+	it.each(["0", "-5"])("rejects a non-positive weight value %s", (value) => {
+		mocks.create.mockReset();
+		render(<WelcomeCard />);
+
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
+
+		expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid weight");
+		expect(mocks.create).not.toHaveBeenCalled();
+	});
+
 	it("creates the first weight entry", async () => {
 		mocks.create.mockResolvedValue({});
 		render(<WelcomeCard />);

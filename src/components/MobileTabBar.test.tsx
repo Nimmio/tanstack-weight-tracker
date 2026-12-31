@@ -12,27 +12,29 @@ vi.mock("@tanstack/react-router", () => ({
 		to,
 		className,
 		activeProps,
+		activeOptions,
 	}: {
 		children: React.ReactNode;
 		to: string;
 		className?: string;
 		activeProps?: { className?: string };
-	}) => (
-		<a
-			href={to}
-			className={
-				mocks.pathname === to && activeProps?.className
-					? activeProps.className
-					: className
-			}
-		>
-			{children}
-		</a>
-	),
-}));
-
-vi.mock("#/components/AddMenu", () => ({
-	AddMenu: () => <button type="button">Add</button>,
+		activeOptions?: { exact?: boolean };
+	}) => {
+		const active = activeOptions?.exact
+			? mocks.pathname === to
+			: mocks.pathname === to || mocks.pathname.startsWith(`${to}/`);
+		return (
+			<a
+				href={to}
+				aria-current={active ? "page" : undefined}
+				className={
+					active && activeProps?.className ? activeProps.className : className
+				}
+			>
+				{children}
+			</a>
+		);
+	},
 }));
 
 describe("MobileTabBar", () => {
@@ -44,8 +46,8 @@ describe("MobileTabBar", () => {
 		overwriteGetLocale(() => "en");
 	});
 
-	it("shows dashboard, history, add, and photos actions", () => {
-		render(<MobileTabBar />);
+	it("shows four tabs around an empty middle slot for the add FAB", () => {
+		const { container } = render(<MobileTabBar />);
 
 		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
 			"href",
@@ -55,23 +57,50 @@ describe("MobileTabBar", () => {
 			"href",
 			"/history",
 		);
-		expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Photos" })).toHaveAttribute(
 			"href",
 			"/photos",
 		);
+		expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+			"href",
+			"/settings",
+		);
+		expect(
+			screen.queryByRole("button", { name: "Add" }),
+		).not.toBeInTheDocument();
+		const grid = container.querySelector("nav > div");
+		expect(grid).toHaveClass("grid-cols-5");
+		expect(grid?.children).toHaveLength(5);
+		expect(grid?.children[2]).toHaveAttribute("aria-hidden", "true");
+		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveClass(
+			"min-h-12",
+		);
 	});
 
-	it("highlights the active History tab", () => {
+	it("highlights the active History tab with aria-current", () => {
 		mocks.pathname = "/history";
 
 		render(<MobileTabBar />);
 
 		expect(screen.getByRole("link", { name: "History" })).toHaveClass(
-			"text-foreground",
+			"text-primary",
+		);
+		expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+			"aria-current",
+			"page",
 		);
 		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveClass(
-			"text-foreground",
+			"text-primary",
+		);
+	});
+
+	it("uses exact matching for the dashboard tab", () => {
+		mocks.pathname = "/history";
+
+		render(<MobileTabBar />);
+
+		expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+			"aria-current",
 		);
 	});
 

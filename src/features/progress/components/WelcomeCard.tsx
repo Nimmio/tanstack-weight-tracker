@@ -26,9 +26,14 @@ export function WelcomeCard() {
 		event.preventDefault();
 		setError(null);
 
-		const numeric = Number(weight.replace(",", "."));
-		if (!weight.trim() || !Number.isFinite(numeric)) {
+		const trimmed = weight.trim();
+		const numeric = Number(trimmed.replace(",", "."));
+		if (!trimmed || !Number.isFinite(numeric)) {
 			setError(m.weight_required({ unit: unitSymbol(unit) }));
+			return;
+		}
+		if (numeric <= 0) {
+			setError(m.valid_weight());
 			return;
 		}
 
@@ -72,7 +77,6 @@ export function WelcomeCard() {
 								inputMode="decimal"
 								step="0.1"
 								min="0"
-								autoFocus
 								value={weight}
 								onChange={(event) => setWeight(event.target.value)}
 								onWheel={(event) => event.currentTarget.blur()}

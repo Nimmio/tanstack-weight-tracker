@@ -14,18 +14,21 @@ vi.mock("#/features/photos/components/AddPhotoDialog", () => ({
 }));
 
 describe("AddMenu", () => {
-	it("offers both add actions", async () => {
+	it("offers both add actions and exposes the shortcuts", async () => {
 		const user = userEvent.setup();
 		render(<AddMenu />);
 
-		await user.click(screen.getByRole("button", { name: "Add" }));
+		const trigger = screen.getByRole("button", { name: "Add" });
+		expect(trigger).toHaveAttribute("aria-keyshortcuts", "W P");
+		await user.click(trigger);
 
 		expect(
 			screen.getByRole("menuitem", { name: /Add weight/ }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("menuitem", { name: /Add photo/ }),
-		).toBeInTheDocument();
+		).toHaveAttribute("aria-keyshortcuts", "W");
+		expect(screen.getByRole("menuitem", { name: /Add photo/ })).toHaveAttribute(
+			"aria-keyshortcuts",
+			"P",
+		);
 	});
 
 	it("opens the weight dialog from the menu", async () => {
