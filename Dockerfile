@@ -9,7 +9,9 @@
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Skip postinstall scripts here: the i18n compile needs project.inlang and
+# messages, which are copied in the build stage.
+RUN npm ci --ignore-scripts
 
 FROM deps AS build
 WORKDIR /app
@@ -20,7 +22,7 @@ ARG DATABASE_URL=postgresql://build:build@localhost:5432/build
 ARG S3_ENDPOINT=http://localhost:3900
 ENV DATABASE_URL=$DATABASE_URL \
     S3_ENDPOINT=$S3_ENDPOINT
-RUN npx prisma generate && npm run build
+RUN npm run i18n:compile && npx prisma generate && npm run build
 
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
