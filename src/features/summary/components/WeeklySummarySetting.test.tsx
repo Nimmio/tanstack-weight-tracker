@@ -51,6 +51,9 @@ describe("WeeklySummarySetting", () => {
 		expect(
 			screen.getByText(/Email is not configured on this server/),
 		).toBeInTheDocument();
+		expect(
+			screen.getByRole("switch", { name: "Weekly summary email" }),
+		).toBeDisabled();
 	});
 
 	it("reverts the switch when saving fails", async () => {

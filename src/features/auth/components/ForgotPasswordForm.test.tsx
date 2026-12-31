@@ -58,7 +58,7 @@ describe("ForgotPasswordForm", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("shows the same confirmation when the request fails", async () => {
+	it("shows a real error on network failure instead of the confirmation", async () => {
 		mocks.requestPasswordReset.mockRejectedValue(new Error("network"));
 		render(<ForgotPasswordForm emailEnabled />);
 
@@ -67,9 +67,47 @@ describe("ForgotPasswordForm", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
 
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Couldn't reach the server. Check your connection and try again.",
+		);
 		expect(
-			await screen.findByText("If that email exists, we sent a reset link."),
-		).toBeInTheDocument();
+			screen.queryByText("If that email exists, we sent a reset link."),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows a real error on rate limiting instead of the confirmation", async () => {
+		mocks.requestPasswordReset.mockResolvedValue({
+			error: { status: 429 },
+		});
+		render(<ForgotPasswordForm emailEnabled />);
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Too many attempts. Please try again later.",
+		);
+		expect(
+			screen.queryByText("If that email exists, we sent a reset link."),
+		).not.toBeInTheDocument();
+	});
+
+	it("lets the user send the email again from the confirmation", async () => {
+		render(<ForgotPasswordForm emailEnabled />);
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+		await screen.findByText("If that email exists, we sent a reset link.");
+
+		fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+
+		await waitFor(() => {
+			expect(mocks.requestPasswordReset).toHaveBeenCalledTimes(2);
+		});
 	});
 
 	it("explains admin recovery when email is not configured", () => {

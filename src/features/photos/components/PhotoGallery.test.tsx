@@ -11,6 +11,10 @@ import { PhotoGallery } from "./PhotoGallery";
 const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	remove: vi.fn(),
+	refetch: vi.fn(),
+	query: {
+		isError: false,
+	},
 }));
 
 const photos = [
@@ -41,7 +45,12 @@ const photos = [
 ];
 
 vi.mock("../queries", () => ({
-	usePhotos: () => ({ data: photos, isLoading: false }),
+	usePhotos: () => ({
+		data: photos,
+		isLoading: false,
+		isError: mocks.query.isError,
+		refetch: mocks.refetch,
+	}),
 	useUpdatePhotoDate: () => ({
 		mutateAsync: mocks.update,
 		isPending: false,
@@ -61,6 +70,18 @@ describe("PhotoGallery", () => {
 	beforeEach(() => {
 		mocks.update.mockReset();
 		mocks.remove.mockReset();
+		mocks.refetch.mockReset();
+		mocks.query.isError = false;
+	});
+
+	it("shows a query error with retry instead of the empty state", () => {
+		mocks.query.isError = true;
+		render(<PhotoGallery />);
+
+		expect(screen.getByText("Couldn't load your data.")).toBeInTheDocument();
+		expect(screen.queryByText("No photos yet")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(mocks.refetch).toHaveBeenCalled();
 	});
 
 	it("renders lazy-loaded photos", () => {

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 	unit: "KG" as "KG" | "LB",
+	isError: false,
+	refetch: vi.fn(),
 	measurements: [
 		{
 			id: "m1",
@@ -24,8 +26,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../queries", () => ({
 	useMeasurements: () => ({
 		isLoading: false,
-		isError: false,
+		isError: mocks.isError,
 		data: mocks.measurements,
+		refetch: mocks.refetch,
 	}),
 	useSaveMeasurement: () => ({
 		mutateAsync: mocks.save,
@@ -60,6 +63,8 @@ describe("MeasurementsCard", () => {
 		mocks.toastSuccess.mockReset();
 		mocks.toastError.mockReset();
 		mocks.unit = "KG";
+		mocks.isError = false;
+		mocks.refetch.mockReset();
 	});
 
 	it("saves a waist measurement in centimeters", async () => {
@@ -128,5 +133,53 @@ describe("MeasurementsCard", () => {
 			await screen.findByText("Enter a length between 20 and 300 cm"),
 		).toBeInTheDocument();
 		expect(mocks.save).not.toHaveBeenCalled();
+	});
+
+	it("accepts a comma decimal and rejects malformed input without crashing", async () => {
+		render(<MeasurementsCard />);
+
+		const input = screen.getByLabelText("Value (cm)");
+		fireEvent.change(input, { target: { value: "79,5" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => {
+			expect(mocks.save).toHaveBeenCalledWith({
+				date: todayIso(),
+				type: "WAIST",
+				value: 79.5,
+			});
+		});
+
+		mocks.save.mockClear();
+		fireEvent.change(input, { target: { value: "1,2,3" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Enter a length between 20 and 300 cm",
+		);
+		expect(mocks.save).not.toHaveBeenCalled();
+	});
+
+	it("shows save errors inline instead of only as a toast", async () => {
+		mocks.save.mockRejectedValue(new Error("network"));
+		render(<MeasurementsCard />);
+
+		fireEvent.change(screen.getByLabelText("Value (cm)"), {
+			target: { value: "80" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Unable to save measurement",
+		);
+		expect(mocks.toastError).toHaveBeenCalledWith("Unable to save measurement");
+	});
+
+	it("shows a query error with retry instead of the empty chart", () => {
+		mocks.isError = true;
+		render(<MeasurementsCard />);
+
+		expect(screen.getByText("Couldn't load your data.")).toBeInTheDocument();
+		expect(screen.queryByText("No measurements yet.")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(mocks.refetch).toHaveBeenCalled();
 	});
 });

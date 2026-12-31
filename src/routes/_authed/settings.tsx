@@ -22,6 +22,7 @@ import { ActiveSessionsCard } from "#/features/auth/components/ActiveSessionsCar
 import { ChangeEmailForm } from "#/features/auth/components/ChangeEmailForm";
 import { ChangePasswordForm } from "#/features/auth/components/ChangePasswordForm";
 import { getAuthConfig } from "#/features/auth/server/config";
+import { downloadExportZip } from "#/features/export/download";
 import { ReminderSettingsCard } from "#/features/reminders/components/ReminderSettingsCard";
 import { HeightForm } from "#/features/settings/components/HeightForm";
 import { NameForm } from "#/features/settings/components/NameForm";
@@ -61,7 +62,8 @@ const THEMES: Array<{ value: ThemeMode; label: () => string }> = [
 function SettingsPage() {
 	const { emailConfigured } = Route.useLoaderData();
 	const { data: session } = authClient.useSession();
-	const { data: entries = [] } = useWeights();
+	const weightsQuery = useWeights();
+	const entries = weightsQuery.data ?? [];
 	const settings = useSettings();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
@@ -71,6 +73,7 @@ function SettingsPage() {
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [deletePassword, setDeletePassword] = useState("");
 	const [deleting, setDeleting] = useState(false);
+	const [exportingZip, setExportingZip] = useState(false);
 
 	useEffect(() => {
 		setMode(getInitialMode());
@@ -84,6 +87,17 @@ function SettingsPage() {
 			entry.note ?? "",
 		]);
 		downloadCsv("weight-tracker-data.csv", [header, ...rows]);
+	};
+
+	const exportZip = async () => {
+		setExportingZip(true);
+		try {
+			await downloadExportZip();
+		} catch {
+			toast.error(m.export_failed());
+		} finally {
+			setExportingZip(false);
+		}
 	};
 
 	const confirmDelete = async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -234,20 +248,33 @@ function SettingsPage() {
 				<CardHeader>
 					<CardTitle className="text-base">{m.export_data()}</CardTitle>
 				</CardHeader>
-				<CardContent className="space-y-3">
-					<p className="text-sm text-muted-foreground">
-						{m.export_all_data_description()}
-					</p>
-					<div className="flex flex-wrap gap-2">
-						<Button type="button" variant="outline" onClick={exportData}>
+				<CardContent className="space-y-4">
+					<div className="space-y-2">
+						<p className="text-sm text-muted-foreground">
+							{m.export_weights_csv_description()}
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={exportData}
+							disabled={weightsQuery.isLoading || entries.length === 0}
+						>
 							<Download className="size-4" aria-hidden="true" />
-							{m.export_csv()}
+							{m.export_weights_csv()}
 						</Button>
-						<Button asChild variant="outline">
-							<a href="/api/export" download>
-								<Download className="size-4" aria-hidden="true" />
-								{m.export_all_data()}
-							</a>
+					</div>
+					<div className="space-y-2">
+						<p className="text-sm text-muted-foreground">
+							{m.export_all_data_description()}
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => void exportZip()}
+							disabled={exportingZip}
+						>
+							<Download className="size-4" aria-hidden="true" />
+							{m.export_all_data()}
 						</Button>
 					</div>
 				</CardContent>

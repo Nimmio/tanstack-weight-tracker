@@ -59,7 +59,9 @@ export function WeeklySummarySetting({
 				) : null}
 				<label
 					htmlFor="weekly-summary-enabled"
-					className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium"
+					className={`flex min-h-10 items-center gap-2 text-sm font-medium ${
+						emailConfigured ? "cursor-pointer" : "cursor-not-allowed"
+					}`}
 				>
 					<Switch
 						id="weekly-summary-enabled"
@@ -67,7 +69,7 @@ export function WeeklySummarySetting({
 						onCheckedChange={(checked) => {
 							void toggle(checked);
 						}}
-						disabled={mutation.isPending}
+						disabled={mutation.isPending || !emailConfigured}
 					/>
 					{m.weekly_summary_label()}
 				</label>

@@ -9,6 +9,7 @@ import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { m } from "#/paraglide/messages";
 import { useReminder, useSaveReminder } from "../queries";
+import { reminderTimeSchema } from "../schemas";
 
 const WEEKDAYS = [
 	{ value: 1, label: m.weekday_monday },
@@ -41,6 +42,7 @@ export function ReminderSettingsCard({
 	const [timeOfDay, setTimeOfDay] = useState("09:00");
 	const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
 	const [initialized, setInitialized] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!reminder.data || initialized) return;
@@ -57,6 +59,11 @@ export function ReminderSettingsCard({
 
 	const submit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		setError(null);
+		if (!reminderTimeSchema.safeParse(timeOfDay).success) {
+			setError(m.reminders_time_invalid());
+			return;
+		}
 		try {
 			await saveReminder.mutateAsync({
 				enabled,
@@ -122,10 +129,23 @@ export function ReminderSettingsCard({
 								id="reminder-time"
 								type="time"
 								value={timeOfDay}
-								onChange={(event) => setTimeOfDay(event.target.value)}
-								disabled={!enabled}
+								onChange={(event) => {
+									setTimeOfDay(event.target.value);
+									setError(null);
+								}}
+								aria-invalid={Boolean(error)}
+								aria-describedby={error ? "reminder-time-error" : undefined}
 								className="min-h-10 w-36"
 							/>
+							{error ? (
+								<p
+									id="reminder-time-error"
+									role="alert"
+									className="text-sm text-destructive"
+								>
+									{error}
+								</p>
+							) : null}
 						</div>
 
 						<div className="space-y-2">
@@ -144,7 +164,6 @@ export function ReminderSettingsCard({
 									}
 								}}
 								aria-label={m.reminders_weekdays()}
-								disabled={!enabled}
 								className="flex flex-wrap gap-1"
 							>
 								{WEEKDAYS.map((day) => (
@@ -158,6 +177,11 @@ export function ReminderSettingsCard({
 									</ToggleGroupItem>
 								))}
 							</ToggleGroup>
+							{weekdays.length === 1 ? (
+								<p className="text-xs text-muted-foreground">
+									{m.reminders_keep_one_day()}
+								</p>
+							) : null}
 							<p className="text-xs text-muted-foreground">
 								{m.reminders_timezone_hint({ timezone })}
 							</p>

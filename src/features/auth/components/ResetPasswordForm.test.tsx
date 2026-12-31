@@ -46,7 +46,7 @@ describe("ResetPasswordForm", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
 
 		expect(
-			await screen.findByText("Use at least 6 characters"),
+			await screen.findByText("Use at least 8 characters"),
 		).toBeInTheDocument();
 		expect(mocks.resetPassword).not.toHaveBeenCalled();
 	});
@@ -80,8 +80,24 @@ describe("ResetPasswordForm", () => {
 		).toBeInTheDocument();
 	});
 
-	it("rejects a missing token", async () => {
+	it("shows a notice and forgot-password link without a token", () => {
 		render(<ResetPasswordForm token={undefined} />);
+
+		expect(
+			screen.getByText("The reset link is invalid or has expired."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Request a new reset link" }),
+		).toHaveAttribute("href", "/forgot-password");
+		expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+		expect(mocks.resetPassword).not.toHaveBeenCalled();
+	});
+
+	it("offers a new reset link when the token is rejected", async () => {
+		mocks.resetPassword.mockResolvedValue({
+			error: { code: "INVALID_TOKEN", message: "Invalid token" },
+		});
+		render(<ResetPasswordForm token="expired-token" />);
 
 		fillPasswords("correct-horse-battery");
 		fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
@@ -89,6 +105,8 @@ describe("ResetPasswordForm", () => {
 		expect(
 			await screen.findByText("The reset link is invalid or has expired."),
 		).toBeInTheDocument();
-		expect(mocks.resetPassword).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole("link", { name: "Request a new reset link" }),
+		).toHaveAttribute("href", "/forgot-password");
 	});
 });

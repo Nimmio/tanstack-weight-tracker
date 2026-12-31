@@ -114,6 +114,57 @@ describe("ReminderSettingsCard", () => {
 		).toBeInTheDocument();
 	});
 
+	it("keeps time and weekdays editable while reminders are off", async () => {
+		mocks.reminder.data.enabled = false;
+		render(<ReminderSettingsCard emailConfigured />);
+
+		const time = screen.getByLabelText("Reminder time");
+		expect(time).toBeEnabled();
+		fireEvent.change(time, { target: { value: "06:45" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(() => {
+			expect(mocks.save).toHaveBeenCalledWith({
+				enabled: false,
+				timeOfDay: "06:45",
+				weekdays: [1, 3, 5],
+				timezone,
+				channel: "EMAIL",
+			});
+		});
+	});
+
+	it("validates the reminder time before saving", async () => {
+		render(<ReminderSettingsCard emailConfigured />);
+
+		fireEvent.change(screen.getByLabelText("Reminder time"), {
+			target: { value: "" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(
+			await screen.findByText("Enter a time in HH:mm format"),
+		).toBeInTheDocument();
+		expect(mocks.save).not.toHaveBeenCalled();
+	});
+
+	it("explains why the last weekday cannot be deselected", () => {
+		mocks.reminder.data.weekdays = [1];
+		render(<ReminderSettingsCard emailConfigured />);
+
+		expect(
+			screen.getByText("At least one day must remain selected."),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+		expect(screen.getByRole("button", { name: "Monday" })).toHaveAttribute(
+			"data-state",
+			"on",
+		);
+		expect(
+			screen.getByText("At least one day must remain selected."),
+		).toBeInTheDocument();
+	});
+
 	it("shows an error toast when saving fails", async () => {
 		mocks.save.mockRejectedValue(new Error("network"));
 		render(<ReminderSettingsCard emailConfigured />);

@@ -154,7 +154,9 @@ export function parseCsv(text: string): string[][] {
 }
 
 /**
- * Builds a CSV document from rows and triggers a browser download.
+ * Builds a CSV document from rows and triggers a browser download. Prepends a
+ * UTF-8 BOM so spreadsheet tools detect the encoding, and revokes the object URL
+ * after a short delay so the browser can finish opening the blob.
  *
  * @param filename - Suggested download name.
  * @param rows - Rows of cells, including the header row.
@@ -162,11 +164,11 @@ export function parseCsv(text: string): string[][] {
 export function downloadCsv(filename: string, rows: string[][]): void {
 	const csv = buildCsv(rows);
 	const url = URL.createObjectURL(
-		new Blob([csv], { type: "text/csv;charset=utf-8" }),
+		new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
 	);
 	const link = document.createElement("a");
 	link.href = url;
 	link.download = filename;
 	link.click();
-	URL.revokeObjectURL(url);
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

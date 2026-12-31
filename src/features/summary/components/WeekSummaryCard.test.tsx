@@ -83,6 +83,20 @@ describe("WeekSummaryCard", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 
+	it("renders nothing initially for a week already dismissed in storage", () => {
+		window.localStorage.setItem("weight-tracker.week-summary.2026-01-05", "1");
+		const { container } = render(
+			<WeekSummaryCard
+				entries={entries}
+				goal={null}
+				unit="KG"
+				today="2026-01-12"
+			/>,
+		);
+
+		expect(container).toBeEmptyDOMElement();
+	});
+
 	it("stays dismissed for that week", () => {
 		const { rerender } = render(
 			<WeekSummaryCard

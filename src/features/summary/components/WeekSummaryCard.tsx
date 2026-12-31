@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
@@ -9,8 +9,10 @@ import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { lastWeekStart, weekSummary } from "../week";
-
-const DISMISS_KEY_PREFIX = "weight-tracker.week-summary.";
+import {
+	dismissWeekSummary,
+	useWeekSummaryDismissed,
+} from "./useWeekSummaryDismissed";
 
 type WeekSummaryCardProps = {
 	entries: WeightEntryDto[];
@@ -38,29 +40,12 @@ export function WeekSummaryCard({
 }: WeekSummaryCardProps) {
 	const weekStart = lastWeekStart(today);
 	const summary = weekSummary(entries, goal, weekStart);
-	const [dismissed, setDismissed] = useState(false);
-
-	useEffect(() => {
-		try {
-			if (
-				window.localStorage.getItem(`${DISMISS_KEY_PREFIX}${weekStart}`) === "1"
-			) {
-				setDismissed(true);
-			}
-		} catch {
-			// Storage may be unavailable; keep the card visible.
-		}
-	}, [weekStart]);
+	const dismissed = useWeekSummaryDismissed(weekStart);
 
 	if (!summary || dismissed) return null;
 
 	const dismiss = () => {
-		setDismissed(true);
-		try {
-			window.localStorage.setItem(`${DISMISS_KEY_PREFIX}${weekStart}`, "1");
-		} catch {
-			// Ignore storage failures; dismissal still applies for this session.
-		}
+		dismissWeekSummary(weekStart);
 	};
 
 	const symbol = unitSymbol(unit);
@@ -88,8 +73,14 @@ export function WeekSummaryCard({
 							{formatDate(summary.weekEnd, "medium")}
 						</p>
 					</div>
-					<Button type="button" variant="ghost" size="sm" onClick={dismiss}>
-						{m.week_summary_dismiss()}
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={m.week_summary_dismiss()}
+						onClick={dismiss}
+					>
+						<X className="size-4" aria-hidden="true" />
 					</Button>
 				</div>
 				<p className="text-sm">

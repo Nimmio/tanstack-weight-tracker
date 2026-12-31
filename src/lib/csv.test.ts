@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildCsv, parseCsv } from "./csv";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildCsv, downloadCsv, parseCsv } from "./csv";
 
 describe("buildCsv", () => {
 	it("neutralizes formulas in the note column", () => {
@@ -81,5 +81,47 @@ describe("parseCsv", () => {
 			["date", "weight (kg)", "note"],
 			["2026-01-01", "72.4", '=SUM(A1), "quoted"\nnext line'],
 		]);
+	});
+
+	it("tolerates a BOM written by downloadCsv", () => {
+		expect(parseCsv("\uFEFFdate,weight\n2026-01-01,72")).toEqual([
+			["date", "weight"],
+			["2026-01-01", "72"],
+		]);
+	});
+});
+
+describe("downloadCsv", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	it("adds a UTF-8 BOM and revokes the object URL after a delay", async () => {
+		vi.useFakeTimers();
+		let capturedBlob: Blob | undefined;
+		vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+			capturedBlob = blob as Blob;
+			return "blob:csv";
+		});
+		const revokeSpy = vi.spyOn(URL, "revokeObjectURL");
+		const clickSpy = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {});
+
+		downloadCsv("weights.csv", [["date"], ["2026-01-01"]]);
+
+		expect(clickSpy).toHaveBeenCalled();
+		if (!capturedBlob) {
+			throw new Error("blob missing");
+		}
+		const bytes = new Uint8Array(await capturedBlob.arrayBuffer());
+		expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+		expect(new TextDecoder().decode(bytes.slice(3))).toBe(
+			'"date"\n"2026-01-01"',
+		);
+		expect(revokeSpy).not.toHaveBeenCalled();
+		vi.runAllTimers();
+		expect(revokeSpy).toHaveBeenCalledWith("blob:csv");
 	});
 });

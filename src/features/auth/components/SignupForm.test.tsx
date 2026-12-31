@@ -66,7 +66,7 @@ describe("SignupForm", () => {
 		expect(mocks.signUp).not.toHaveBeenCalled();
 	});
 
-	it("requires a password with at least six characters", async () => {
+	it("requires a password with at least eight characters", async () => {
 		renderSignupForm();
 
 		fireEvent.change(screen.getByLabelText("Password"), {
@@ -74,7 +74,7 @@ describe("SignupForm", () => {
 		});
 
 		expect(
-			await screen.findByText("Use at least 6 characters"),
+			await screen.findByText("Use at least 8 characters"),
 		).toBeInTheDocument();
 	});
 
@@ -88,10 +88,10 @@ describe("SignupForm", () => {
 			target: { value: "ada@example.com" },
 		});
 		fireEvent.change(screen.getByLabelText("Password"), {
-			target: { value: "secret1" },
+			target: { value: "secret12" },
 		});
 		fireEvent.change(screen.getByLabelText("Confirm password"), {
-			target: { value: "secret2" },
+			target: { value: "secret34" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
@@ -111,7 +111,7 @@ describe("SignupForm", () => {
 			target: { value: "ada@example.com" },
 		});
 		fireEvent.change(screen.getByLabelText("Password"), {
-			target: { value: "secret1" },
+			target: { value: "secret12" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
@@ -167,10 +167,10 @@ describe("SignupForm", () => {
 			target: { value: "ada@example.com" },
 		});
 		fireEvent.change(screen.getByLabelText("Password"), {
-			target: { value: "secret1" },
+			target: { value: "secret12" },
 		});
 		fireEvent.change(screen.getByLabelText("Confirm password"), {
-			target: { value: "secret1" },
+			target: { value: "secret12" },
 		});
 		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
 		fireEvent.click(screen.getByRole("button", { name: "Create account" }));

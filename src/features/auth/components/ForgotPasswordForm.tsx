@@ -7,6 +7,7 @@ import { authClient } from "#/lib/auth-client";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { loginSchema } from "../schemas";
+import { isRateLimitError } from "./auth-error";
 
 type ForgotPasswordFormProps = {
 	/** Whether the server has an outbound email provider configured. */
@@ -15,8 +16,10 @@ type ForgotPasswordFormProps = {
 
 /**
  * Requests a password-reset link. The confirmation is always the same so the
- * form does not reveal whether an account exists. When email delivery is not
- * configured, it instead explains how an administrator can generate a link.
+ * form does not reveal whether an account exists. Network and rate-limit
+ * failures are shown explicitly because they are not account information.
+ * When email delivery is not configured, it instead explains how an
+ * administrator can generate a link.
  *
  * @param props.emailEnabled - Whether reset emails can be delivered.
  * @returns The forgot-password form.
@@ -29,8 +32,14 @@ export function ForgotPasswordForm({
 	const [sent, setSent] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
-	const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
+	const validateEmail = (value: string): string | null => {
+		const parsed = loginSchema.shape.email.safeParse(value);
+		return parsed.success
+			? null
+			: localizeValidationMessage(parsed.error.issues[0]?.message ?? "");
+	};
+
+	const send = async () => {
 		setError(null);
 
 		const parsed = loginSchema.shape.email.safeParse(email);
@@ -43,16 +52,29 @@ export function ForgotPasswordForm({
 
 		setSubmitting(true);
 		try {
-			await authClient.requestPasswordReset({
+			const result = await authClient.requestPasswordReset({
 				email: parsed.data,
 				redirectTo: `${window.location.origin}/reset-password`,
 			});
+			if (result.error && isRateLimitError(result.error)) {
+				setSent(false);
+				setError(m.auth_error_too_many_requests());
+				return;
+			}
+			// Other server errors keep the neutral confirmation to avoid
+			// revealing whether an account exists.
+			setSent(true);
 		} catch {
-			// Show the same confirmation even when the request fails.
+			setSent(false);
+			setError(m.auth_error_network());
 		} finally {
 			setSubmitting(false);
-			setSent(true);
 		}
+	};
+
+	const submit = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		void send();
 	};
 
 	if (!emailEnabled) {
@@ -72,6 +94,15 @@ export function ForgotPasswordForm({
 		return (
 			<div className="space-y-4 text-center">
 				<p className="text-sm text-muted-foreground">{m.reset_link_sent()}</p>
+				<Button
+					type="button"
+					variant="outline"
+					className="w-full"
+					disabled={submitting}
+					onClick={() => void send()}
+				>
+					{submitting ? m.sending() : m.resend()}
+				</Button>
 				<Button asChild variant="outline" className="w-full">
 					<Link to="/login">{m.back_to_sign_in()}</Link>
 				</Button>
@@ -87,14 +118,22 @@ export function ForgotPasswordForm({
 					id="forgot-email"
 					type="email"
 					autoComplete="email"
-					autoFocus
 					value={email}
 					onChange={(event) => setEmail(event.target.value)}
+					onBlur={() => {
+						if (email.trim()) {
+							setError(validateEmail(email));
+						}
+					}}
 					aria-invalid={Boolean(error)}
 					aria-describedby={error ? "forgot-email-error" : undefined}
 				/>
 				{error ? (
-					<p id="forgot-email-error" className="text-sm text-destructive">
+					<p
+						id="forgot-email-error"
+						role="alert"
+						className="text-sm text-destructive"
+					>
 						{error}
 					</p>
 				) : null}

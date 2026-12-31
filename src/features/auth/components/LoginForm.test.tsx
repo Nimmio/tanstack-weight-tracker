@@ -94,8 +94,13 @@ describe("LoginForm", () => {
 		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
 	});
 
-	it("shows a server error without navigating", async () => {
-		mocks.signIn.mockResolvedValue({ error: { message: "Bad credentials" } });
+	it("maps better-auth error codes to localized messages without navigating", async () => {
+		mocks.signIn.mockResolvedValue({
+			error: {
+				code: "INVALID_EMAIL_OR_PASSWORD",
+				message: "Invalid email or password",
+			},
+		});
 		renderLoginForm();
 
 		fireEvent.change(screen.getByLabelText("Email"), {
@@ -107,9 +112,37 @@ describe("LoginForm", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
 		expect(await screen.findByRole("alert")).toHaveTextContent(
-			"Bad credentials",
+			"Invalid email or password",
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	it("shows a localized network error when the request throws", async () => {
+		mocks.signIn.mockRejectedValue(new TypeError("Failed to fetch"));
+		renderLoginForm();
+
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "a@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "password123" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Couldn't reach the server. Check your connection and try again.",
+		);
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	it("does not show an email error while typing, only on blur", async () => {
+		renderLoginForm();
+
+		const email = screen.getByLabelText("Email");
+		fireEvent.change(email, { target: { value: "not-an-email" } });
+		expect(screen.queryByText("Enter a valid email")).not.toBeInTheDocument();
+		fireEvent.blur(email);
+		expect(await screen.findByText("Enter a valid email")).toBeInTheDocument();
 	});
 
 	it("uses a translated fallback error when the server gives no message", async () => {

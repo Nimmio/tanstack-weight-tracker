@@ -7,13 +7,37 @@ import { authClient } from "#/lib/auth-client";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { signupSchema } from "../schemas";
+import { isInvalidResetToken } from "./auth-error";
 
 type ResetPasswordFormProps = {
 	token: string | undefined;
 };
 
 /**
- * Sets a new password from a reset token.
+ * Invalid-link notice with a way to request a fresh reset email.
+ *
+ * @returns The invalid-token state.
+ */
+function InvalidResetLink() {
+	return (
+		<div className="space-y-4">
+			<p role="alert" className="text-sm text-destructive">
+				{m.reset_password_error()}
+			</p>
+			<Button asChild variant="outline" className="w-full">
+				<Link to="/forgot-password">{m.reset_password_request_new()}</Link>
+			</Button>
+			<Button asChild variant="ghost" className="w-full">
+				<Link to="/login">{m.back_to_sign_in()}</Link>
+			</Button>
+		</div>
+	);
+}
+
+/**
+ * Sets a new password from a reset token. Without a usable token it shows the
+ * invalid-link notice and a link to request a new reset email instead of the
+ * form.
  *
  * @param props.token - The token from the reset link.
  * @returns The reset-password form.
@@ -22,6 +46,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 	const [password, setPassword] = useState("");
 	const [confirmation, setConfirmation] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const [tokenRejected, setTokenRejected] = useState(false);
 	const [success, setSuccess] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
@@ -30,7 +55,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 		setError(null);
 
 		if (!token) {
-			setError(m.reset_password_error());
 			return;
 		}
 
@@ -54,11 +78,14 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 			});
 			if (result.error) {
 				setError(m.reset_password_error());
+				if (isInvalidResetToken(result.error)) {
+					setTokenRejected(true);
+				}
 				return;
 			}
 			setSuccess(true);
 		} catch {
-			setError(m.reset_password_error());
+			setError(m.auth_error_network());
 		} finally {
 			setSubmitting(false);
 		}
@@ -77,6 +104,10 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 		);
 	}
 
+	if (!token || tokenRejected) {
+		return <InvalidResetLink />;
+	}
+
 	return (
 		<form noValidate className="space-y-4" onSubmit={submit}>
 			<div className="space-y-2">
@@ -84,7 +115,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 				<PasswordInput
 					id="new-password"
 					autoComplete="new-password"
-					autoFocus
 					value={password}
 					onChange={(event) => setPassword(event.target.value)}
 					aria-invalid={Boolean(error)}

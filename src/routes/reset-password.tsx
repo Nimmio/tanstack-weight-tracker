@@ -37,7 +37,9 @@ function ResetPasswordPage() {
 			<Card className="w-full max-w-md">
 				<CardHeader>
 					<CardTitle>{m.reset_password_title()}</CardTitle>
-					<CardDescription>{m.reset_password_description()}</CardDescription>
+					{token ? (
+						<CardDescription>{m.reset_password_description()}</CardDescription>
+					) : null}
 				</CardHeader>
 				<CardContent>
 					<ResetPasswordForm token={token} />

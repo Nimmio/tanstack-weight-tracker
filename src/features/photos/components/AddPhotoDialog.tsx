@@ -56,15 +56,25 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 
 	const busy = status !== "idle";
 
+	const handleOpenChange = (nextOpen: boolean) => {
+		// Do not allow closing the dialog while an upload is in flight.
+		if (!nextOpen && busy) {
+			return;
+		}
+		onOpenChange(nextOpen);
+	};
+
 	const upload = async () => {
 		if (files.length === 0) {
 			return;
 		}
 		setError(null);
-		setStatus("preparing");
+		const batch = [...files];
+		const uploaded = new Set<File>();
 
 		try {
-			for (const [index, file] of files.entries()) {
+			setStatus("preparing");
+			for (const [index, file] of batch.entries()) {
 				setProgress(0);
 				const compressed = await compressImage(file);
 				const uploadTarget = await requestPhotoUpload({
@@ -76,7 +86,7 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 
 				setStatus("uploading");
 				await uploadFileToS3(uploadTarget.url, compressed, (value) => {
-					setProgress(Math.round(((index + value / 100) / files.length) * 100));
+					setProgress(Math.round(((index + value / 100) / batch.length) * 100));
 				});
 
 				setStatus("saving");
@@ -91,32 +101,44 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 						note: note.trim() ? note.trim() : null,
 					},
 				});
+				uploaded.add(file);
 			}
 
-			if (session?.user.id) {
-				await queryClient.invalidateQueries({
-					queryKey: photosKeys.list(session.user.id),
-				});
-			}
 			toast.success(
-				files.length > 1 ? m.photos_uploaded() : m.photo_uploaded(),
+				batch.length > 1 ? m.photos_uploaded() : m.photo_uploaded(),
 			);
 			setFiles([]);
 			setAngle("NONE");
 			setNote("");
-			setStatus("idle");
+			setTakenOn(todayIso());
 			onOpenChange(false);
 		} catch (uploadError) {
-			setStatus("idle");
+			// Keep only the files that still need uploading so a retry never
+			// uploads already-saved photos a second time.
+			if (uploaded.size > 0) {
+				setFiles((current) => current.filter((file) => !uploaded.has(file)));
+			}
 			const message =
 				uploadError instanceof Error ? uploadError.message : m.upload_failed();
 			setError(message);
 			toast.error(message);
+		} finally {
+			setStatus("idle");
+			const userId = session?.user.id;
+			if (userId) {
+				try {
+					await queryClient.invalidateQueries({
+						queryKey: photosKeys.list(userId),
+					});
+				} catch {
+					// The upload already succeeded; a refresh failure is not fatal.
+				}
+			}
 		}
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{m.add_photo()}</DialogTitle>

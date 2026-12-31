@@ -13,6 +13,7 @@ import { takePendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { loginSchema } from "../schemas";
+import { mapLoginError } from "./auth-error";
 
 type LoginFormProps = {
 	/** Show the create-account link when registration is enabled. */
@@ -43,13 +44,18 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 		},
 		onSubmit: async ({ value }) => {
 			setServerError(null);
-			const { error } = await authClient.signIn.email({
-				email: value.email,
-				password: value.password,
-			});
+			try {
+				const { error } = await authClient.signIn.email({
+					email: value.email,
+					password: value.password,
+				});
 
-			if (error) {
-				setServerError(error.message ?? m.unable_sign_in());
+				if (error) {
+					setServerError(mapLoginError(error));
+					return;
+				}
+			} catch {
+				setServerError(m.auth_error_network());
 				return;
 			}
 
@@ -81,7 +87,6 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 			<form.Field
 				name="email"
 				validators={{
-					onChange: loginSchema.shape.email,
 					onBlur: loginSchema.shape.email,
 					onSubmit: loginSchema.shape.email,
 				}}
@@ -96,7 +101,6 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 								name={field.name}
 								type="email"
 								autoComplete="email"
-								autoFocus
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}

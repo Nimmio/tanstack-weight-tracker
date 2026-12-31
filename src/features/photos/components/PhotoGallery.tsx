@@ -67,7 +67,7 @@ function angleLabel(angle: PhotoAngle | null | undefined): string {
  * @returns The photo gallery page content.
  */
 export function PhotoGallery() {
-	const { data: photos = [], isLoading } = usePhotos();
+	const { data: photos = [], isLoading, isError, refetch } = usePhotos();
 	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [editingDate, setEditingDate] = useState(false);
 	const [dateValue, setDateValue] = useState("");
@@ -165,6 +165,24 @@ export function PhotoGallery() {
 				{SKELETON_KEYS.map((key) => (
 					<Skeleton key={key} className="aspect-[3/4] w-full" />
 				))}
+			</div>
+		);
+	}
+
+	if (isError) {
+		return (
+			<div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-8 text-sm">
+				<p className="text-muted-foreground">{m.query_error()}</p>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onClick={() => {
+						void refetch();
+					}}
+				>
+					{m.retry()}
+				</Button>
 			</div>
 		);
 	}
