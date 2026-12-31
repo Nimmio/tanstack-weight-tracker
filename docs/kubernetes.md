@@ -160,7 +160,9 @@ browser uploads.
 ## Health endpoint
 
 `GET /api/healthz` returns `200` with body `ok`. It does not query PostgreSQL or
-S3, so use it for liveness and readiness probes:
+S3, so it is a cheap liveness probe. For a readiness check that also verifies
+the database, use `GET /api/healthz?deep=1`, which runs `SELECT 1` and returns
+`503` when PostgreSQL is unreachable:
 
 ```yaml
 livenessProbe:
@@ -171,7 +173,7 @@ livenessProbe:
   periodSeconds: 10
 readinessProbe:
   httpGet:
-    path: /api/healthz
+    path: /api/healthz?deep=1
     port: 3000
   periodSeconds: 10
 ```

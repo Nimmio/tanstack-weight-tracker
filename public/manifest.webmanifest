@@ -1,13 +1,24 @@
 {
+  "id": "/",
   "name": "Weight Tracker",
   "short_name": "Weight Tracker",
   "description": "Track weight, goals, and progress photos.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
+  "categories": ["health", "fitness", "lifestyle"],
   "background_color": "#e7f3ec",
   "theme_color": "#e7f3ec",
   "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",

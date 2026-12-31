@@ -143,21 +143,29 @@ production.
 
 ## Installable PWA and offline behavior
 
-The app ships a web manifest (`public/manifest.webmanifest`), 192/512 px icons,
-a maskable icon, and an offline fallback page (`public/offline.html`). The
-service worker (`public/sw.js`) is registered in production builds only.
+The app ships a web manifest (`public/manifest.webmanifest` with an SVG icon,
+192/512 px PNG icons, and a maskable icon), an offline fallback page
+(`public/offline.html`), and two `theme-color` metas for light and dark system
+themes. The service worker (`public/sw.js`) is registered in production builds
+only.
 
 - **Install:** on Android/Chrome use the browser's Install app action; on iOS
   use Share → Add to Home Screen. Installation requires HTTPS (or localhost).
-- **Cache rules:** same-origin static assets are cached cache-first. Navigations
-  are network-first and are never stored in the cache, so signed-in and signed-out
-  users cannot see each other's pages. `/api/*`, `/_serverFn/*`, signed photo
-  URLs (`X-Amz-*`), and `/users/` photo paths are never cached. When a navigation
-  fails offline, the service worker returns `/offline.html`.
-- **Deploying an update:** bump `CACHE_NAME` in `public/sw.js` when changing the
-  precache list or static assets; old caches are deleted on `activate`.
+- **Cache rules:** only content-hashed build assets under `/assets/*` and the
+  icons are cached cache-first. `/manifest.webmanifest` and `/offline.html` are
+  network-first with a cached fallback. Navigations are network-first and are
+  never stored in the cache, so signed-in and signed-out users cannot see each
+  other's pages; when a navigation fails offline, the service worker returns
+  `/offline.html`. `/sw.js`, `/api/*`, `/_serverFn/*`, signed photo URLs
+  (`X-Amz-*`), and `/users/` photo paths are never cached.
+- **Deploying an update:** no manual `CACHE_NAME` bump is needed. Hashed asset
+  URLs change with each build, and the worker always calls `skipWaiting()` and
+  `clients.claim()` and deletes old cache buckets on `activate`.
 - **Rollback:** ship a `public/sw.js` that calls
   `self.registration.unregister()` (and clears caches), then deploy.
+- **Non-goal:** offline data access, offline editing, and background sync are
+  not supported. Without a connection the app shows only the offline fallback
+  page; all data requires the server.
 
 ## Admin recovery
 
@@ -244,12 +252,20 @@ authenticated `userId` as its first argument.
 
 ## Data model
 
-- `User`, `Session`, `Account`, `Verification` — Better Auth tables.
-- `UserSettings` — per-user `weightUnit` (`KG` or `LB`, default `KG`).
+- `User`, `Session`, `Account`, `Verification` — Better Auth tables (session and
+  verification rows also carry an `expiresAt` index for cleanup).
+- `UserSettings` — per-user `weightUnit` (`KG` or `LB`, default `KG`), optional
+  height, and weekly-summary preference.
 - `WeightEntry` — `date` (`@db.Date`), `weightKg` (`Decimal(5,2)`), note, unique
   per user and date.
-- `Goal` — one per user, target/start weight in kg and optional target date.
-- `Photo` — private S3 key, `takenOn` date, optional link to a weight entry.
+- `Goal` — goal phases per user (type, status, band and target weights,
+  optional target date), with at most one active phase.
+- `Photo` — private S3 key, `takenOn` date, angle/note, optional link to a
+  weight entry (indexed by `weightEntryId`).
+- `Measurement` — waist/chest/hip/neck/body-fat readings, unique per user, date
+  and type.
+- `PendingUpload`, `ReminderSetting`, `RateLimit` — unfinished uploads,
+  reminder preferences, and Better Auth rate-limit buckets.
 
 The database always stores kilograms. Conversion happens only in
 `src/lib/units.ts` at the UI edge.
@@ -273,20 +289,24 @@ The database always stores kilograms. Conversion happens only in
   delete, or sign URLs for A's rows. Playwright repeats this with two browser
   contexts.
 
-Production S3 CORS setup is documented in [docs/s3-cors.md](docs/s3-cors.md).
-The deployment checklist is in [docs/deployment.md](docs/deployment.md).
-For a home NAS such as Unraid (LAN / Tailscale, Docker Compose), see
-[docs/unraid.md](docs/unraid.md).
-For a Tailscale-only Kubernetes (k3s) deployment, including the split
-browser/server S3 endpoints, see [docs/kubernetes.md](docs/kubernetes.md).
+For a home NAS such as Unraid (LAN / Tailscale, Docker Compose), use
+[docker-compose.unraid.yml](docker-compose.unraid.yml) with
+[.env.unraid.example](.env.unraid.example). For a Tailscale-only Kubernetes
+(k3s) deployment, including the split browser/server S3 endpoints, see
+[docs/kubernetes.md](docs/kubernetes.md).
 
 ## Deployment notes
 
 - Set all environment variables from `.env.example` in the host environment.
-- Use a private S3 bucket, `S3_FORCE_PATH_STYLE=false`, and the CORS origin of
-  the deployed app.
+- Use a private S3 bucket, `S3_FORCE_PATH_STYLE=false` (except for
+  Garage/MinIO), and CORS rules whose `AllowedOrigins` is the app origin and
+  whose `ExposeHeaders` includes `ETag`. See the S3 CORS section of
+  [docs/kubernetes.md](docs/kubernetes.md) for an example.
 - Run `npm run db:migrate` (or `prisma migrate deploy`) before starting the app.
+  The container entrypoint applies migrations automatically when
+  `RUN_MIGRATIONS=true` (the default).
 - Garage is used for local development and the self-hosted stack. Any
   S3-compatible service works; the S3 code uses the standard AWS SDK.
-- Migrating an existing MinIO install: see
-  [docs/garage-migration.md](docs/garage-migration.md).
+- Switching from another S3-compatible store such as MinIO is a configuration
+  change (endpoint, region, credentials, CORS); there is no built-in data
+  migration tool.

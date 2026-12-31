@@ -11,7 +11,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 # Skip postinstall scripts here: the i18n compile needs project.inlang and
 # messages, which are copied in the build stage.
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,id=npm,sharing=locked,target=/root/.npm npm ci --ignore-scripts
 
 FROM deps AS build
 WORKDIR /app
@@ -24,23 +24,39 @@ ENV DATABASE_URL=$DATABASE_URL \
     S3_ENDPOINT=$S3_ENDPOINT
 RUN npm run i18n:compile && npx prisma generate && npm run build
 
+# Runtime dependencies only. `prisma` is a production dependency because the
+# entrypoint runs `prisma migrate deploy` before starting the server.
+FROM node:24-bookworm-slim AS prod-deps
+WORKDIR /app
+# Prisma detects the libssl version from the openssl CLI and its schema engine
+# links against libssl3; the slim image ships neither.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+# The root postinstall needs dev dependencies, so the Prisma engine is
+# downloaded explicitly after skipping lifecycle scripts.
+RUN --mount=type=cache,id=npm,sharing=locked,target=/root/.npm npm ci --omit=dev --ignore-scripts \
+    && node node_modules/@prisma/engines/scripts/postinstall.js
+
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0
+# Required by the Prisma schema engine used by `prisma migrate deploy`.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
 
-# The Prisma CLI is a dev dependency, so keep node_modules in the runtime image
-# to allow `prisma migrate deploy` on start. The application itself only needs
-# .output.
-COPY --from=build /app/package.json /app/package-lock.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/prisma ./prisma
-COPY --from=build /app/prisma.config.ts ./prisma.config.ts
-COPY --from=build /app/.output ./.output
-COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/package.json ./package.json
+# Needed by `prisma migrate deploy` from docker/entrypoint.sh.
+COPY --from=build --chown=node:node /app/prisma ./prisma
+COPY --from=build --chown=node:node /app/prisma.config.ts ./prisma.config.ts
+COPY --from=build --chown=node:node /app/.output ./.output
+COPY --chmod=755 --chown=node:node docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-RUN chmod +x /usr/local/bin/entrypoint.sh && chown -R node:node /app
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

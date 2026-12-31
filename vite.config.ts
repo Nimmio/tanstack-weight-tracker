@@ -43,6 +43,22 @@ const securityHeaders: Record<string, string> = {
 		: {}),
 };
 
+// Content-hashed build output never changes for a given URL, so it can be cached
+// indefinitely. Unhashed static files stay revalidated/day-cached, and HTML plus
+// server functions are the only responses marked `no-store`.
+const staticFileCacheRules = Object.fromEntries(
+	[
+		"/favicon.svg",
+		"/apple-touch-icon.png",
+		"/icon-192.png",
+		"/icon-512.png",
+		"/icon-maskable-512.png",
+	].map((path) => [
+		path,
+		{ headers: { "Cache-Control": "public, max-age=86400" } },
+	]),
+);
+
 const config = defineConfig({
 	resolve: { tsconfigPaths: true },
 	plugins: [
@@ -54,12 +70,27 @@ const config = defineConfig({
 		}),
 		nitro({
 			rollupConfig: { external: [/^@sentry\//] },
+			// Nitro matches route rules from least to most specific and shallow-merges
+			// their options. Every rule here contributes to the single `headers`
+			// option, so a more specific Cache-Control replaces the broader one.
+			// `/**` supplies the hardening headers; `/*` only matches single-segment
+			// paths (HTML pages), so the explicit static-file rules below override its
+			// `no-store` for files like `/manifest.webmanifest` and `/sw.js`.
 			routeRules: {
 				"/**": { headers: securityHeaders },
 				"/_serverFn/**": { headers: { "Cache-Control": "no-store" } },
 				"/*": { headers: { "Cache-Control": "no-store" } },
 				"/de/**": { headers: { "Cache-Control": "no-store" } },
 				"/en/**": { headers: { "Cache-Control": "no-store" } },
+				"/assets/**": {
+					headers: { "Cache-Control": "public, max-age=31536000, immutable" },
+				},
+				"/sw.js": { headers: { "Cache-Control": "no-cache" } },
+				"/manifest.webmanifest": {
+					headers: { "Cache-Control": "no-cache" },
+				},
+				"/offline.html": { headers: { "Cache-Control": "no-cache" } },
+				...staticFileCacheRules,
 			},
 		}),
 		tailwindcss(),
