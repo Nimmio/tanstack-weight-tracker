@@ -51,7 +51,8 @@ every port to `127.0.0.1`, so the services are not reachable from other machines
 | `TEST_DATABASE_URL` | Separate database used by integration tests. |
 | `BETTER_AUTH_URL` | Public app URL, for example `http://localhost:3000`. |
 | `BETTER_AUTH_SECRET` | Session signing secret. |
-| `S3_ENDPOINT` | S3 endpoint (`http://localhost:3900` for Garage). |
+| `S3_ENDPOINT` | Browser-facing S3 endpoint (`http://localhost:3900` for Garage). Presigned URLs target this host and the image CSP is built from it. |
+| `S3_INTERNAL_ENDPOINT` | Optional endpoint for server-side S3 commands. Defaults to `S3_ENDPOINT`; set it in Kubernetes to the in-cluster Garage URL. |
 | `S3_REGION` | Bucket region (`garage` for the bundled Garage config). |
 | `S3_BUCKET` | Private photo bucket. |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Upload credentials. |
@@ -276,6 +277,8 @@ Production S3 CORS setup is documented in [docs/s3-cors.md](docs/s3-cors.md).
 The deployment checklist is in [docs/deployment.md](docs/deployment.md).
 For a home NAS such as Unraid (LAN / Tailscale, Docker Compose), see
 [docs/unraid.md](docs/unraid.md).
+For a Tailscale-only Kubernetes (k3s) deployment, including the split
+browser/server S3 endpoints, see [docs/kubernetes.md](docs/kubernetes.md).
 
 ## Deployment notes
 
