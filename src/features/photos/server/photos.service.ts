@@ -55,6 +55,8 @@ export const MAX_PENDING_UPLOADS = 5;
 
 export type PhotoWithUrl = Awaited<ReturnType<typeof listPhotos>>[number] & {
 	url: string;
+	/** Small derivative for grids; absent until a photo has a generated thumbnail. */
+	thumbUrl?: string | null;
 };
 
 /**
