@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { overwriteGetLocale } from "#/paraglide/runtime";
 import { MobileTabBar } from "./MobileTabBar";
 
-const mocks = vi.hoisted(() => ({ pathname: "/" }));
+const mocks = vi.hoisted(() => ({
+	pathname: "/",
+	session: {
+		data: { user: { id: "user-1", name: "Test User" } },
+	} as {
+		data: { user: { id: string; name: string } } | null;
+	},
+}));
 
 vi.mock("@tanstack/react-router", () => ({
 	useRouterState: () => mocks.pathname,
@@ -37,9 +44,16 @@ vi.mock("@tanstack/react-router", () => ({
 	},
 }));
 
+vi.mock("#/lib/auth-client", () => ({
+	authClient: {
+		useSession: () => mocks.session,
+	},
+}));
+
 describe("MobileTabBar", () => {
 	beforeEach(() => {
 		mocks.pathname = "/";
+		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
 	});
 
 	afterEach(() => {
@@ -75,6 +89,10 @@ describe("MobileTabBar", () => {
 		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveClass(
 			"min-h-12",
 		);
+		expect(screen.getByRole("link", { name: "Dashboard" })).toHaveClass(
+			"text-[11px]",
+		);
+		expect(screen.getByText("Settings")).not.toHaveClass("truncate");
 	});
 
 	it("highlights the active History tab with aria-current", () => {
@@ -116,6 +134,19 @@ describe("MobileTabBar", () => {
 			"href",
 			"/history",
 		);
+		expect(screen.getByRole("link", { name: "Optionen" })).toHaveAttribute(
+			"href",
+			"/settings",
+		);
+	});
+
+	it("stays hidden on non-public pages when there is no session", () => {
+		mocks.pathname = "/";
+		mocks.session = { data: null };
+
+		const { container } = render(<MobileTabBar />);
+
+		expect(container).toBeEmptyDOMElement();
 	});
 
 	it.each([

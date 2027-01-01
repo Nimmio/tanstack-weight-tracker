@@ -55,6 +55,12 @@ const mocks = vi.hoisted(() => ({
 		refetch: vi.fn(),
 	} as QueryMock,
 	upsert: vi.fn(),
+	openAddPhotoDialog: vi.fn(),
+	session: {
+		data: { user: { id: "user-1", name: "Test User" } },
+	} as {
+		data: { user: { id: string; name: string } } | null;
+	},
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -101,8 +107,13 @@ vi.mock("#/features/settings/queries", () => ({
 vi.mock("#/features/goal/components/GoalDialog", () => ({
 	GoalDialog: () => null,
 }));
-vi.mock("#/features/photos/components/AddPhotoDialog", () => ({
-	AddPhotoDialog: () => null,
+vi.mock("#/components/AddMenu", () => ({
+	openAddPhotoDialog: mocks.openAddPhotoDialog,
+}));
+vi.mock("#/lib/auth-client", () => ({
+	authClient: {
+		useSession: () => mocks.session,
+	},
 }));
 vi.mock("#/features/weights/components/AddWeightButton", () => ({
 	AddWeightButton: () => <button type="button">Add weight</button>,
@@ -178,6 +189,8 @@ describe("Dashboard", () => {
 		mocks.settings = emptyQuery();
 		mocks.photos = emptyQuery();
 		mocks.upsert.mockReset();
+		mocks.openAddPhotoDialog.mockReset();
+		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
 	});
 
 	it("shows a layout skeleton while the core queries load", () => {
@@ -318,6 +331,87 @@ describe("Dashboard", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Maintain weight" }));
 		expect(mocks.goals.refetch).not.toHaveBeenCalled();
+	});
+
+	it("keeps the welcome card usable when only the goal query fails", () => {
+		mocks.weights = emptyQuery();
+		mocks.goal = {
+			isLoading: false,
+			isError: true,
+			isFetching: false,
+			data: null,
+			refetch: vi.fn(),
+		};
+
+		render(<Dashboard />);
+
+		expect(screen.getByText("Welcome card")).toBeInTheDocument();
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Couldn't load your data.",
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(mocks.goal.refetch).toHaveBeenCalledOnce();
+		expect(mocks.goals.refetch).toHaveBeenCalledOnce();
+	});
+
+	it("provides an h1 and h2 section headings", async () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+
+		render(<Dashboard />);
+
+		expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Progress" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Weight trend" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Recent entries" }),
+		).toBeInTheDocument();
+		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
+	});
+
+	it("greets with a short full name including a title and falls back to the first token", () => {
+		mocks.session = { data: { user: { id: "user-1", name: "Dr. Anna" } } };
+
+		const first = render(<Dashboard />);
+		expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+			"Hi Dr. Anna",
+		);
+		first.unmount();
+
+		mocks.session = {
+			data: {
+				user: { id: "user-1", name: "Dr. Anna Katharina Müller-Lüdenscheidt" },
+			},
+		};
+		render(<Dashboard />);
+		expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+			"Hi Dr.",
+		);
+	});
+
+	it("opens the shared add-photo action from recent photos", () => {
+		mocks.photos = {
+			...emptyQuery(),
+			data: [
+				{
+					id: "photo-1",
+					takenOn: "2026-01-01",
+					url: "https://signed.example/p",
+				},
+			],
+		};
+
+		render(<Dashboard />);
+		fireEvent.click(screen.getByRole("button", { name: "Add more photos" }));
+
+		expect(mocks.openAddPhotoDialog).toHaveBeenCalledOnce();
+		expect(mocks.openAddPhotoDialog.mock.calls[0]?.[0]).toBeInstanceOf(
+			HTMLButtonElement,
+		);
 	});
 
 	it("updates the goal target to the current weight for maintenance", async () => {

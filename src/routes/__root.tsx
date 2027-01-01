@@ -99,7 +99,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
 				<HeadContent />
 			</head>
-			<body className="pb-[calc(5rem+env(safe-area-inset-bottom))] font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)] sm:pb-0">
+			<body className="pb-[calc(6.5rem+env(safe-area-inset-bottom))] font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)] sm:pb-0">
 				<a
 					href="#main"
 					className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
@@ -114,7 +114,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 					richColors
 					position="bottom-center"
 					offset={16}
-					mobileOffset={{ bottom: 88 }}
+					mobileOffset={{
+						bottom: "calc(6.5rem + env(safe-area-inset-bottom))",
+					}}
 				/>
 				{import.meta.env.DEV ? (
 					<TanStackDevtools

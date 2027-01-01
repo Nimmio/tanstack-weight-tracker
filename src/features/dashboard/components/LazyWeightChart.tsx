@@ -1,4 +1,5 @@
 import { type ComponentProps, lazy, Suspense } from "react";
+import { ChunkErrorBoundary } from "#/components/ChunkErrorBoundary";
 import { Skeleton } from "#/components/ui/skeleton";
 
 const WeightChart = lazy(() =>
@@ -20,15 +21,17 @@ type LazyWeightChartProps = ComponentProps<WeightChartComponent>;
  */
 export function LazyWeightChart(props: LazyWeightChartProps) {
 	return (
-		<Suspense
-			fallback={
-				<div className="space-y-3">
-					<Skeleton className="h-5 w-32" />
-					<Skeleton className="h-[220px] w-full sm:h-[320px]" />
-				</div>
-			}
-		>
-			<WeightChart {...props} />
-		</Suspense>
+		<ChunkErrorBoundary>
+			<Suspense
+				fallback={
+					<div className="space-y-3">
+						<Skeleton className="h-5 w-32" />
+						<Skeleton className="h-[220px] w-full sm:h-[320px]" />
+					</div>
+				}
+			>
+				<WeightChart {...props} />
+			</Suspense>
+		</ChunkErrorBoundary>
 	);
 }

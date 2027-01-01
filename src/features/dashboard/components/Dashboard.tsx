@@ -2,14 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { Target } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { openAddPhotoDialog } from "#/components/AddMenu";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
 import { useGoal, useGoals, useUpsertGoal } from "#/features/goal/queries";
-import { AddPhotoDialog } from "#/features/photos/components/AddPhotoDialog";
 import { usePhotos } from "#/features/photos/queries";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
+import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
 import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
@@ -18,6 +19,7 @@ import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
+import { greetingName } from "../greeting";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { LazyWeightChart } from "./LazyWeightChart";
 import { QueryErrorAlert } from "./QueryErrorAlert";
@@ -41,7 +43,6 @@ export function Dashboard() {
 	const { data: session } = authClient.useSession();
 	const [goalOpen, setGoalOpen] = useState(false);
 	const [goalStartNew, setGoalStartNew] = useState(false);
-	const [photoAddOpen, setPhotoAddOpen] = useState(false);
 	const [photoDay, setPhotoDay] = useState<{
 		date: string;
 		photos: PhotoWithUrl[];
@@ -65,13 +66,14 @@ export function Dashboard() {
 		]);
 	};
 
-	// Only the core weight and goal queries block the dashboard; photos and
-	// secondary data render their own states so one failure cannot blank the page.
-	if (weights.isError || goal.isError) {
+	// Only the core weight query blocks the dashboard; goal, goal history,
+	// photos, and settings render inline states so one failure cannot hide the
+	// welcome card or the add-weight flow.
+	if (weights.isError) {
 		return <QueryErrorAlert onRetry={refetchAll} retrying={isRetrying} />;
 	}
 
-	if (weights.isLoading || goal.isLoading) {
+	if (weights.isLoading) {
 		return <DashboardSkeleton />;
 	}
 
@@ -80,12 +82,20 @@ export function Dashboard() {
 	const goalData = goal.data ?? null;
 	const goalHistory = goals.data ?? [];
 	const visibleEntries = entries.slice(0, MAX_RECENT_ENTRIES);
-	const secondaryError = goals.isError || settings.isError;
-	const secondaryFetching = Boolean(goals.isFetching || settings.isFetching);
+	const secondaryError = goal.isError || goals.isError || settings.isError;
+	const secondaryFetching = Boolean(
+		goal.isFetching || goals.isFetching || settings.isFetching,
+	);
 
 	const retrySecondary = () => {
-		void Promise.allSettled([goals.refetch(), settings.refetch()]);
+		void Promise.allSettled([
+			goal.refetch(),
+			goals.refetch(),
+			settings.refetch(),
+		]);
 	};
+
+	const greeting = greetingName(session?.user.name);
 
 	const openDay = (date: string) => {
 		setPhotoDay({
@@ -114,9 +124,7 @@ export function Dashboard() {
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h1 className="display-title text-3xl font-bold text-foreground">
-					{session?.user.name
-						? m.greeting({ name: session.user.name.split(" ")[0] })
-						: m.your_progress()}
+					{greeting ? m.greeting({ name: greeting }) : m.your_progress()}
 				</h1>
 				<Button
 					type="button"
@@ -143,34 +151,54 @@ export function Dashboard() {
 			{entries.length === 0 ? (
 				<WelcomeCard />
 			) : (
-				<StatsCards
-					entries={entries}
-					goal={goalData}
-					unit={unit}
-					onOpenGoal={(startNew) => {
-						setGoalStartNew(Boolean(startNew));
-						setGoalOpen(true);
-					}}
-					onMaintainWeight={maintainWeight}
-					maintaining={upsertGoal.isPending}
-					heightCm={settings.data?.heightCm ?? null}
-				/>
+				<>
+					<NextStepsCard
+						entryCount={entries.length}
+						hasGoal={Boolean(goalData)}
+						onOpenGoal={() => {
+							setGoalStartNew(false);
+							setGoalOpen(true);
+						}}
+					/>
+					<section aria-labelledby="dashboard-stats-heading">
+						<h2 id="dashboard-stats-heading" className="sr-only">
+							{m.progress()}
+						</h2>
+						<StatsCards
+							entries={entries}
+							goal={goalData}
+							unit={unit}
+							onOpenGoal={(startNew) => {
+								setGoalStartNew(Boolean(startNew));
+								setGoalOpen(true);
+							}}
+							onMaintainWeight={maintainWeight}
+							maintaining={upsertGoal.isPending}
+							heightCm={settings.data?.heightCm ?? null}
+						/>
+					</section>
+				</>
 			)}
 
-			<Card>
-				<CardContent className="pt-6">
-					<LazyWeightChart
-						entries={entries}
-						photos={photoList}
-						goal={goalData}
-						goals={goalHistory}
-						unit={unit}
-						onPhotoDayClick={(date, dayPhotos) =>
-							setPhotoDay({ date, photos: dayPhotos })
-						}
-					/>
-				</CardContent>
-			</Card>
+			<section aria-labelledby="dashboard-chart-heading">
+				<h2 id="dashboard-chart-heading" className="sr-only">
+					{m.weight_trend()}
+				</h2>
+				<Card>
+					<CardContent className="pt-6">
+						<LazyWeightChart
+							entries={entries}
+							photos={photoList}
+							goal={goalData}
+							goals={goalHistory}
+							unit={unit}
+							onPhotoDayClick={(date, dayPhotos) =>
+								setPhotoDay({ date, photos: dayPhotos })
+							}
+						/>
+					</CardContent>
+				</Card>
+			</section>
 
 			<WeekSummaryCard entries={entries} goal={goalData} unit={unit} />
 
@@ -201,7 +229,7 @@ export function Dashboard() {
 				isFetching={Boolean(photos.isFetching)}
 				onRetry={() => void photos.refetch()}
 				onOpenDay={openDay}
-				onAddPhoto={() => setPhotoAddOpen(true)}
+				onAddPhoto={openAddPhotoDialog}
 			/>
 
 			<GoalDialog
@@ -214,7 +242,6 @@ export function Dashboard() {
 				photos={photoDay?.photos ?? []}
 				onOpenChange={(open) => !open && setPhotoDay(null)}
 			/>
-			<AddPhotoDialog open={photoAddOpen} onOpenChange={setPhotoAddOpen} />
 		</div>
 	);
 }

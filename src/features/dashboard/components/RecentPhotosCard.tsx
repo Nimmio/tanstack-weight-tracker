@@ -21,7 +21,7 @@ type RecentPhotosCardProps = {
 	isFetching: boolean;
 	onRetry: () => void;
 	onOpenDay: (date: string) => void;
-	onAddPhoto: () => void;
+	onAddPhoto: (trigger?: HTMLElement | null) => void;
 };
 
 /**
@@ -105,11 +105,14 @@ export function RecentPhotosCard({
 								alt={m.photo_alt({
 									date: formatDate(photo.takenOn, "long"),
 								})}
+								width={96}
+								height={96}
 								loading="lazy"
+								decoding="async"
 								className="size-24 object-cover transition group-hover:scale-105"
 							/>
 							{/* Visible on touch; revealed by hover or keyboard focus where hover exists. */}
-							<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pt-4 pb-1 text-[11px] text-white transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+							<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-1.5 pt-4 pb-1 text-xs text-white transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
 								{formatDate(photo.takenOn, "medium")}
 							</span>
 						</button>
@@ -123,7 +126,7 @@ export function RecentPhotosCard({
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={onAddPhoto}
+							onClick={(event) => onAddPhoto(event.currentTarget)}
 						>
 							{m.add_more_photos()}
 						</Button>
