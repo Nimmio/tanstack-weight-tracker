@@ -432,6 +432,8 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 								const updated = await updateWeight.mutateAsync({
 									id: editing.id,
 									...entryValues,
+									// The dialog shows the stored note, so empty means clear it.
+									note: entryValues.note ?? null,
 								});
 								toast.success(m.weight_updated());
 								setEditing(null);

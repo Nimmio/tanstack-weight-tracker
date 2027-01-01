@@ -117,6 +117,7 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		}
 
 		const { photoFile, ...entryValues } = pendingValues;
+		// An omitted note stays undefined, which keeps the entry's stored note.
 		const updated = await updateWeight.mutateAsync({
 			id: pendingId,
 			...entryValues,

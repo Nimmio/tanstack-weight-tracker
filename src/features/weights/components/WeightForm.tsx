@@ -9,6 +9,7 @@ import { Textarea } from "#/components/ui/textarea";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { todayIso } from "#/lib/dates";
+import { formatDecimalInput, parseDecimalInput } from "#/lib/decimal-input";
 import { formatWeight, fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
@@ -66,7 +67,9 @@ export function WeightForm({
 	const [date, setDate] = useState(initialValues?.date ?? todayIso());
 	const [weight, setWeight] = useState(() => {
 		const initialKg = initialValues?.weightKg ?? defaultWeightKg;
-		return initialKg === undefined ? "" : String(toDisplay(initialKg, unit));
+		return initialKg === undefined
+			? ""
+			: formatDecimalInput(toDisplay(initialKg, unit));
 	});
 	const [note, setNote] = useState(initialValues?.note ?? "");
 	const [showNote, setShowNote] = useState(Boolean(initialValues?.note));
@@ -101,10 +104,8 @@ export function WeightForm({
 	const stepSize = 0.1;
 	const stepLabel = `${stepSize} ${unitSymbol(unit)}`;
 	const step = (direction: 1 | -1) => {
-		const current = Number(weight.replace(",", "."));
-		const next =
-			(Number.isFinite(current) ? current : 0) + direction * stepSize;
-		setWeight(String(Math.max(0, Math.round(next * 10) / 10)));
+		const next = (parseDecimalInput(weight) ?? 0) + direction * stepSize;
+		setWeight(formatDecimalInput(Math.max(0, Math.round(next * 10) / 10)));
 	};
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -113,8 +114,8 @@ export function WeightForm({
 		setDateError(null);
 		setGeneralError(null);
 
-		const numericWeight = Number(weight.replace(",", "."));
-		if (!weight.trim() || !Number.isFinite(numericWeight)) {
+		const numericWeight = parseDecimalInput(weight);
+		if (numericWeight === null) {
 			setWeightError(m.weight_required({ unit: unitSymbol(unit) }));
 			focusInvalidField("weight");
 			return;
@@ -189,13 +190,10 @@ export function WeightForm({
 							<Input
 								ref={weightInputRef}
 								id="weight-value"
-								type="number"
+								type="text"
 								inputMode="decimal"
-								step="0.1"
-								min="0"
 								value={weight}
 								onFocus={(event) => event.currentTarget.select()}
-								onWheel={(event) => event.currentTarget.blur()}
 								onChange={(event) => setWeight(event.target.value)}
 								aria-invalid={Boolean(weightError)}
 								aria-describedby={weightError ? "weight-error" : undefined}

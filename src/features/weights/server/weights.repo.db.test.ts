@@ -88,6 +88,30 @@ describe("weights repository", () => {
 		expect(await listWeightEntries(userB.id)).toHaveLength(1);
 	});
 
+	it("clears the note on null and keeps it on undefined", async () => {
+		const user = await createTestUser();
+		const created = await createWeightEntry(user.id, entry);
+		const change = { id: created.id, date: entry.date, weightKg: 71 };
+
+		const kept = await updateWeightEntry(user.id, change);
+		expect(kept).toMatchObject({ weightKg: 71, note: "Morning" });
+
+		const cleared = await updateWeightEntry(user.id, { ...change, note: null });
+		expect(cleared.note).toBeNull();
+		expect((await listWeightEntries(user.id))[0].note).toBeNull();
+	});
+
+	it("does not let user B clear user A's note", async () => {
+		const userA = await createTestUser({ email: "a@example.com" });
+		const userB = await createTestUser({ email: "b@example.com" });
+		const created = await createWeightEntry(userA.id, entry);
+
+		await expect(
+			updateWeightEntry(userB.id, { ...entry, id: created.id, note: null }),
+		).rejects.toThrow("Not found");
+		expect((await listWeightEntries(userA.id))[0].note).toBe("Morning");
+	});
+
 	it("does not let user B update user A's entry", async () => {
 		const userA = await createTestUser({ email: "a@example.com" });
 		const userB = await createTestUser({ email: "b@example.com" });

@@ -177,6 +177,8 @@ export async function createWeightEntry(
 /**
  * Updates a user's weight entry. Scoped by `id` and `userId`.
  *
+ * An `undefined` note keeps the stored note, `null` clears it.
+ *
  * @param userId - The authenticated user's ID.
  * @param input - Validated entry data including the entry ID.
  * @returns The updated entry.

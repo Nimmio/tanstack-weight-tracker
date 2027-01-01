@@ -18,6 +18,7 @@ import {
 } from "#/features/settings/queries";
 import { useCreateWeight } from "#/features/weights/queries";
 import { todayIso } from "#/lib/dates";
+import { parseDecimalInput } from "#/lib/decimal-input";
 import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { fromDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
@@ -38,9 +39,8 @@ export function WelcomeCard() {
 		event.preventDefault();
 		setError(null);
 
-		const trimmed = weight.trim();
-		const numeric = Number(trimmed.replace(",", "."));
-		if (!trimmed || !Number.isFinite(numeric)) {
+		const numeric = parseDecimalInput(weight);
+		if (numeric === null) {
 			setError(m.weight_required({ unit: unitSymbol(unit) }));
 			return;
 		}
@@ -90,13 +90,10 @@ export function WelcomeCard() {
 						<div className="relative">
 							<Input
 								id="welcome-weight"
-								type="number"
+								type="text"
 								inputMode="decimal"
-								step="0.1"
-								min="0"
 								value={weight}
 								onChange={(event) => setWeight(event.target.value)}
-								onWheel={(event) => event.currentTarget.blur()}
 								aria-invalid={Boolean(error)}
 								aria-describedby={error ? "welcome-error" : undefined}
 								className="h-12 pr-10 text-center text-xl"

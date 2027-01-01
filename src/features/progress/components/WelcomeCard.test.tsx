@@ -47,12 +47,15 @@ describe("WelcomeCard", () => {
 		expect(mocks.create).not.toHaveBeenCalled();
 	});
 
-	it("creates the first weight entry", async () => {
+	it.each([
+		"72.4",
+		"72,4",
+	])("creates the first entry from %s", async (value) => {
 		mocks.create.mockResolvedValue({});
 		render(<WelcomeCard />);
 
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
-			target: { value: "72.4" },
+			target: { value },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
 

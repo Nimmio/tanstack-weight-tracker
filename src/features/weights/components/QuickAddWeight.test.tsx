@@ -111,6 +111,33 @@ describe("QuickAddWeight", () => {
 		});
 	});
 
+	it("does not clear the stored note when replacing an entry", async () => {
+		mocks.entries = [
+			{
+				id: "entry-1",
+				date: todayIso(),
+				weightKg: 70,
+				note: "Morning",
+				createdAt: "2026-01-01T00:00:00.000Z",
+				updatedAt: "2026-01-01T00:00:00.000Z",
+			},
+		];
+		mocks.update.mockReset().mockResolvedValue({});
+		renderOpen();
+
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "71" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: m.update_entry() }),
+		);
+
+		await waitFor(() => expect(mocks.update).toHaveBeenCalledOnce());
+		// undefined keeps the note on the server; null would delete it.
+		expect(mocks.update.mock.calls[0][0].note).toBeUndefined();
+	});
+
 	it("keeps the weight and offers retry when the photo fails", async () => {
 		mocks.entries = [];
 		mocks.create.mockResolvedValue({ id: "entry-new" });

@@ -51,6 +51,8 @@ export const createWeightSchema = z.object(weightFields);
 export const updateWeightSchema = z.object({
 	id: idSchema,
 	...weightFields,
+	/** `undefined` keeps the stored note, `null` clears it. */
+	note: z.string().trim().max(500).nullish(),
 });
 
 /** Server input for importing validated CSV rows. */

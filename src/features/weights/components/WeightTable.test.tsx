@@ -135,6 +135,34 @@ describe("WeightTable", () => {
 		});
 	});
 
+	it("sends null when the note is cleared", async () => {
+		mocks.update.mockResolvedValue({});
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		fireEvent.click(
+			screen.getAllByRole("button", { name: /Edit entry from/ })[0],
+		);
+		fireEvent.change(screen.getByLabelText("Note (optional)"), {
+			target: { value: "" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
+
+		await waitFor(() => {
+			expect(mocks.update).toHaveBeenCalledWith({
+				id: "entry-1",
+				date: "2026-01-02",
+				weightKg: 72.4,
+				note: null,
+			});
+		});
+	});
+
 	it("translates the edit submit label in German", async () => {
 		overwriteGetLocale(() => "de");
 		render(

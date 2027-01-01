@@ -25,6 +25,50 @@ describe("WeightForm", () => {
 		});
 	});
 
+	it.each(["80,7", "80.7"])("accepts %s as a decimal weight", async (value) => {
+		const onSubmit = vi.fn().mockResolvedValue(undefined);
+		render(<WeightForm unit="KG" onSubmit={onSubmit} />);
+		const input = screen.getByLabelText("Weight (kg)");
+
+		expect(input).toHaveAttribute("type", "text");
+		expect(input).toHaveAttribute("inputmode", "decimal");
+		fireEvent.change(input, { target: { value } });
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		await waitFor(() =>
+			expect(onSubmit).toHaveBeenCalledWith({
+				date: todayIso(),
+				weightKg: 80.7,
+			}),
+		);
+	});
+
+	it.each(["", "abc", "1,2,3"])("rejects %j as a weight", async (value) => {
+		const onSubmit = vi.fn();
+		render(<WeightForm unit="KG" onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("steps from a comma value and keeps the German format", () => {
+		overwriteGetLocale(() => "de");
+		render(<WeightForm unit="KG" defaultWeightKg={80.7} onSubmit={vi.fn()} />);
+		const input = screen.getByLabelText("Gewicht (kg)");
+		expect(input).toHaveValue("80,7");
+
+		fireEvent.change(input, { target: { value: "80,9" } });
+		fireEvent.click(screen.getByRole("button", { name: /erhöhen/ }));
+		expect(input).toHaveValue("81");
+		fireEvent.click(screen.getByRole("button", { name: /verringern/ }));
+		expect(input).toHaveValue("80,9");
+	});
+
 	it("converts pounds before submitting", async () => {
 		const onSubmit = vi.fn().mockResolvedValue(undefined);
 		render(<WeightForm unit="LB" onSubmit={onSubmit} />);
@@ -195,7 +239,7 @@ describe("WeightForm", () => {
 			/>,
 		);
 
-		expect(screen.getByLabelText("Weight (lb)")).toHaveValue(159.6);
+		expect(screen.getByLabelText("Weight (lb)")).toHaveValue("159.6");
 		expect(screen.getByLabelText("Note (optional)")).toHaveValue("Morning");
 		expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
 	});

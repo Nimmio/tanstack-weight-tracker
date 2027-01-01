@@ -38,7 +38,14 @@ export function WeightChartAxes({
 				tickMargin={8}
 				minTickGap={24}
 			/>
-			<YAxis width={compact ? 40 : 44} domain={yDomain} tickMargin={4} />
+			<YAxis
+				width={compact ? 40 : 44}
+				domain={yDomain}
+				tickFormatter={(value: number) =>
+					formatNumber(value, Number.isInteger(value) ? 0 : 1)
+				}
+				tickMargin={4}
+			/>
 			{goal && goalValue !== null ? (
 				<ReferenceLine
 					y={goalValue}

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
@@ -386,6 +387,35 @@ describe("WeightChart", () => {
 		expect(ticks.length).toBeGreaterThan(0);
 		for (const tick of ticks) {
 			expect(tick.textContent ?? "").not.toContain("kg");
+		}
+	});
+
+	it("uses the app language for decimal y-axis ticks", () => {
+		overwriteGetLocale(() => "de");
+		try {
+			const { container } = render(
+				<WeightChart
+					entries={[
+						chartEntry("e1", "2026-01-01", 70),
+						chartEntry("e2", "2026-01-02", 71),
+						chartEntry("e3", "2026-01-03", 72),
+					]}
+					photoDays={[]}
+					goal={null}
+					unit="KG"
+				/>,
+			);
+			fireEvent.click(screen.getByRole("radio", { name: "Alle" }));
+
+			const ticks = [
+				...container.querySelectorAll(
+					".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value",
+				),
+			].map((tick) => tick.textContent ?? "");
+			expect(ticks.some((tick) => /^\d+,\d$/.test(tick))).toBe(true);
+			expect(ticks.join(" ")).not.toContain(".");
+		} finally {
+			overwriteGetLocale(() => "en");
 		}
 	});
 

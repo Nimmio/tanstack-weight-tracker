@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "#/lib/errors";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import {
 	PhotoCompare,
 	pickDefaultComparePair,
@@ -134,11 +135,22 @@ describe("PhotoCompare", () => {
 
 	it("labels compare options with date and angle", () => {
 		expect(photoOptionLabel({ takenOn: "2027-01-02", angle: "FRONT" })).toBe(
-			"2027-01-02 · Front",
+			"Jan 2, 2027 · Front",
 		);
 		expect(photoOptionLabel({ takenOn: "2027-01-02", angle: null })).toBe(
-			"2027-01-02 · Untagged",
+			"Jan 2, 2027 · Untagged",
 		);
+	});
+
+	it("localizes the compare option date in German", () => {
+		overwriteGetLocale(() => "de");
+		try {
+			const label = photoOptionLabel({ takenOn: "2027-01-02", angle: null });
+			expect(label).toContain("2. Jan. 2027");
+			expect(label).not.toContain("2027-01-02");
+		} finally {
+			overwriteGetLocale(() => "en");
+		}
 	});
 
 	it("disables the photo already selected on the other side", async () => {
@@ -152,7 +164,7 @@ describe("PhotoCompare", () => {
 		});
 
 		const option = await screen.findByRole("option", {
-			name: "2026-02-01 · Untagged",
+			name: "Feb 1, 2026 · Untagged",
 		});
 		expect(option).toHaveAttribute("aria-disabled", "true");
 	});
