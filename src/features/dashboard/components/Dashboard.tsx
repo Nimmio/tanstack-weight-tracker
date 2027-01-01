@@ -15,6 +15,7 @@ import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
 import { WeekSummaryCard } from "#/features/summary/components/WeekSummaryCard";
+import { computeChanges } from "#/features/weights/changes";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
 import { authClient } from "#/lib/auth-client";
@@ -218,7 +219,11 @@ export function Dashboard() {
 							</Link>
 						</div>
 					</div>
-					<WeightTable entries={visibleEntries} unit={unit} />
+					<WeightTable
+						entries={visibleEntries}
+						unit={unit}
+						changes={computeChanges(entries)}
+					/>
 				</section>
 			) : null}
 

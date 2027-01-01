@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { m } from "#/paraglide/messages";
 import { overwriteGetLocale } from "#/paraglide/runtime";
+import { computeChanges } from "../changes";
 import { WeightTable } from "./WeightTable";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
 	relink: vi.fn(),
 	toastSuccess: vi.fn(),
+	toastError: vi.fn(),
 	photos: [] as Array<{ id: string; weightEntryId: string | null }>,
 }));
 
@@ -44,7 +46,7 @@ vi.mock("#/features/photos/upload-photo", () => ({
 }));
 
 vi.mock("sonner", () => ({
-	toast: { success: mocks.toastSuccess, error: vi.fn() },
+	toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
 const entries = [
@@ -73,6 +75,7 @@ describe("WeightTable", () => {
 		mocks.create.mockReset();
 		mocks.relink.mockReset();
 		mocks.toastSuccess.mockReset();
+		mocks.toastError.mockReset();
 		mocks.photos = [];
 	});
 
@@ -81,7 +84,13 @@ describe("WeightTable", () => {
 	});
 
 	it("renders entries in the user's unit", () => {
-		render(<WeightTable entries={entries} unit="LB" />);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="LB"
+				changes={computeChanges(entries)}
+			/>,
+		);
 
 		expect(screen.getAllByText("159.6 lb").length).toBeGreaterThan(0);
 		expect(screen.getAllByText("160.9 lb").length).toBeGreaterThan(0);
@@ -89,7 +98,13 @@ describe("WeightTable", () => {
 
 	it("edits an entry", async () => {
 		mocks.update.mockResolvedValue({});
-		render(<WeightTable entries={entries} unit="KG" />);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
@@ -113,7 +128,13 @@ describe("WeightTable", () => {
 
 	it("translates the edit submit label in German", async () => {
 		overwriteGetLocale(() => "de");
-		render(<WeightTable entries={entries} unit="KG" />);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
@@ -129,7 +150,13 @@ describe("WeightTable", () => {
 	it("deletes immediately and offers an undo", async () => {
 		mocks.remove.mockResolvedValue({ removed: true });
 		mocks.create.mockResolvedValue({});
-		render(<WeightTable entries={entries} unit="KG" />);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
@@ -143,8 +170,10 @@ describe("WeightTable", () => {
 		expect(screen.queryByText("Delete this entry?")).not.toBeInTheDocument();
 
 		const options = mocks.toastSuccess.mock.calls.at(-1)?.[1] as {
+			duration: number;
 			action: { label: string; onClick: () => void };
 		};
+		expect(options.duration).toBe(8000);
 		expect(options.action.label).toBe("Undo");
 		options.action.onClick();
 
@@ -162,13 +191,23 @@ describe("WeightTable", () => {
 		mocks.create.mockResolvedValue({ id: "entry-restored" });
 		mocks.relink.mockResolvedValue({ linked: 1 });
 		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
-		render(<WeightTable entries={entries} unit="KG" />);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
 
 		fireEvent.click(
 			screen.getAllByRole("button", {
 				name: /Delete entry from/,
 			})[0],
 		);
+		await waitFor(() => {
+			expect(mocks.remove).not.toHaveBeenCalled();
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 		await waitFor(() => {
 			expect(mocks.remove).toHaveBeenCalledWith("entry-1");
 		});
@@ -188,10 +227,142 @@ describe("WeightTable", () => {
 		});
 	});
 
+	it("asks for confirmation before deleting an entry with photos", async () => {
+		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		fireEvent.click(
+			screen.getAllByRole("button", {
+				name: /Delete entry from/,
+			})[0],
+		);
+
+		expect(
+			await screen.findByText("Delete entry with photos?"),
+		).toBeInTheDocument();
+		expect(mocks.remove).not.toHaveBeenCalled();
+	});
+
+	it("reports when photos cannot be re-linked after undo", async () => {
+		mocks.remove.mockResolvedValue({ removed: true });
+		mocks.create.mockResolvedValue({ id: "entry-restored" });
+		mocks.relink.mockRejectedValue(new Error("relink failed"));
+		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		fireEvent.click(
+			screen.getAllByRole("button", {
+				name: /Delete entry from/,
+			})[0],
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+		await waitFor(() => {
+			expect(mocks.remove).toHaveBeenCalledWith("entry-1");
+		});
+
+		const options = mocks.toastSuccess.mock.calls.at(-1)?.[1] as {
+			action: { onClick: () => void };
+		};
+		options.action.onClick();
+
+		await waitFor(() => {
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				"Weight restored, but the photos could not be linked to it",
+			);
+		});
+	});
+
+	it("computes the same deltas for newest-first and oldest-first order", () => {
+		const ascending = [entries[1], entries[0]];
+		const newestFirst = computeChanges(entries);
+		const oldestFirst = computeChanges(ascending);
+
+		expect(newestFirst.get("entry-1")).toBeCloseTo(-0.6);
+		expect(newestFirst.get("entry-2")).toBeNull();
+		expect(oldestFirst.get("entry-1")).toBeCloseTo(-0.6);
+		expect(oldestFirst.get("entry-2")).toBeNull();
+	});
+
+	it("renders the same delta in newest-first and oldest-first rows", () => {
+		const { unmount } = render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+		expect(screen.getAllByText("-0.6 kg").length).toBeGreaterThan(0);
+		unmount();
+
+		render(
+			<WeightTable
+				entries={[entries[1], entries[0]]}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+		expect(screen.getAllByText("-0.6 kg").length).toBeGreaterThan(0);
+	});
+
+	it("keeps the delta for the first entry of a filtered month", () => {
+		const december = {
+			id: "entry-dec",
+			date: "2025-12-20",
+			weightKg: 74,
+			note: null,
+			createdAt: "2025-12-20T00:00:00.000Z",
+			updatedAt: "2025-12-20T00:00:00.000Z",
+		};
+		const full = [...entries, december];
+		const january = entries
+			.filter((entry) => entry.date.startsWith("2026-01"))
+			.map((entry) => ({ ...entry, note: entry.note ?? "Logged" }));
+		render(
+			<WeightTable
+				entries={january}
+				unit="KG"
+				changes={computeChanges(full)}
+			/>,
+		);
+
+		// entry-2 (Jan 1) changed by -1.0 kg from the December entry, not "—".
+		expect(screen.getAllByText("-1.0 kg").length).toBeGreaterThan(0);
+		expect(screen.queryByText("—")).not.toBeInTheDocument();
+	});
+
+	it("shows ±0 kg and a screen-reader label on mobile cards", () => {
+		const { container } = render(
+			<WeightTable
+				entries={[{ ...entries[0], weightKg: 72.4 }]}
+				unit="KG"
+				changes={new Map([["entry-1", 0]])}
+			/>,
+		);
+
+		expect(screen.getAllByText(/±0\.0 kg/).length).toBeGreaterThan(0);
+		expect(container.querySelectorAll(".sr-only").length).toBeGreaterThan(0);
+	});
+
 	it("truncates long notes with a tooltip", () => {
 		const longNote = "a".repeat(200);
 		render(
-			<WeightTable entries={[{ ...entries[0], note: longNote }]} unit="KG" />,
+			<WeightTable
+				entries={[{ ...entries[0], note: longNote }]}
+				unit="KG"
+				changes={computeChanges([entries[0]])}
+			/>,
 		);
 
 		const note = screen
@@ -202,7 +373,7 @@ describe("WeightTable", () => {
 	});
 
 	it("shows an empty state", () => {
-		render(<WeightTable entries={[]} unit="KG" />);
+		render(<WeightTable entries={[]} unit="KG" changes={new Map()} />);
 
 		expect(
 			screen.getAllByText("No weight entries yet.").length,

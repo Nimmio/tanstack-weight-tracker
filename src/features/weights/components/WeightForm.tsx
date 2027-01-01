@@ -1,5 +1,5 @@
 import { Loader2, Minus, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DatePickerField } from "#/components/DatePickerField";
 import { PhotoPicker } from "#/components/PhotoPicker";
 import { Button } from "#/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Textarea } from "#/components/ui/textarea";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { useMediaQuery } from "#/hooks/use-media-query";
 import { todayIso } from "#/lib/dates";
 import { formatWeight, fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
@@ -73,6 +74,28 @@ export function WeightForm({
 	const [dateError, setDateError] = useState<string | null>(null);
 	const [generalError, setGeneralError] = useState<string | null>(null);
 	const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+	const weightInputRef = useRef<HTMLInputElement>(null);
+	const dateFieldRef = useRef<HTMLDivElement>(null);
+	const focusApplied = useRef(false);
+	// Touch and coarse pointers would open the keyboard immediately, so only
+	// autofocus on precise pointers. useMediaQuery starts false during SSR.
+	const finePointer = useMediaQuery("(pointer: fine)");
+
+	useEffect(() => {
+		if (!finePointer || focusApplied.current) {
+			return;
+		}
+		focusApplied.current = true;
+		weightInputRef.current?.focus();
+	}, [finePointer]);
+
+	const focusInvalidField = (field: "weight" | "date") => {
+		if (field === "weight") {
+			weightInputRef.current?.focus();
+			return;
+		}
+		dateFieldRef.current?.querySelector<HTMLElement>("#weight-date")?.focus();
+	};
 
 	const existing = existingEntries.find((entry) => entry.date === date);
 	const stepSize = 0.1;
@@ -93,6 +116,7 @@ export function WeightForm({
 		const numericWeight = Number(weight.replace(",", "."));
 		if (!weight.trim() || !Number.isFinite(numericWeight)) {
 			setWeightError(m.weight_required({ unit: unitSymbol(unit) }));
+			focusInvalidField("weight");
 			return;
 		}
 
@@ -105,6 +129,7 @@ export function WeightForm({
 					? conversionError.message
 					: m.valid_weight(),
 			);
+			focusInvalidField("weight");
 			return;
 		}
 
@@ -118,11 +143,14 @@ export function WeightForm({
 			const issue = parsed.error.issues[0];
 			const message = localizeValidationMessage(
 				issue?.message ?? m.check_values(),
+				unit,
 			);
 			if (issue?.path[0] === "date") {
 				setDateError(message);
+				focusInvalidField("date");
 			} else if (issue?.path[0] === "weightKg") {
 				setWeightError(message);
+				focusInvalidField("weight");
 			} else {
 				setGeneralError(message);
 			}
@@ -134,7 +162,7 @@ export function WeightForm({
 		} catch (submitError) {
 			setGeneralError(
 				submitError instanceof Error
-					? localizeValidationMessage(submitError.message)
+					? localizeValidationMessage(submitError.message, unit)
 					: m.unable_save(),
 			);
 		}
@@ -142,7 +170,7 @@ export function WeightForm({
 
 	return (
 		<form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-			<div className="max-h-[65vh] space-y-4 overflow-y-auto px-1">
+			<div className="max-h-[65dvh] space-y-4 overflow-y-auto px-1">
 				<div className="space-y-2">
 					<Label htmlFor="weight-value">
 						{m.weight()} ({unitSymbol(unit)})
@@ -159,12 +187,12 @@ export function WeightForm({
 						</Button>
 						<div className="relative flex-1">
 							<Input
+								ref={weightInputRef}
 								id="weight-value"
 								type="number"
 								inputMode="decimal"
 								step="0.1"
 								min="0"
-								autoFocus
 								value={weight}
 								onFocus={(event) => event.currentTarget.select()}
 								onWheel={(event) => event.currentTarget.blur()}
@@ -198,7 +226,7 @@ export function WeightForm({
 					) : null}
 				</div>
 
-				<div className="space-y-1">
+				<div ref={dateFieldRef} className="space-y-1">
 					<DatePickerField
 						id="weight-date"
 						label={m.date()}

@@ -4,9 +4,19 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "#/components/ui/alert-dialog";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -35,12 +45,13 @@ import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
-import { formatDate, formatNumber } from "#/lib/format";
-import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
+import { formatDate } from "#/lib/format";
+import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { useCreateWeight, useRemoveWeight, useUpdateWeight } from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
+import { WeightTableChange } from "./WeightTableChange";
 
 const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, WeightEntryDto>();
@@ -48,18 +59,28 @@ const helper = createColumnHelper<typeof features, WeightEntryDto>();
 type WeightTableProps = {
 	entries: WeightEntryDto[];
 	unit: WeightUnit;
+	/**
+	 * Deltas computed from the unfiltered, chronologically sorted history so
+	 * filtered or sorted views still show the real change per entry.
+	 */
+	changes: Map<string, number | null>;
 };
 
 /**
  * Table of weight entries with edit and confirmed delete actions. All weights
  * are rendered in the user's chosen unit.
  *
- * @param props.entries - The signed-in user's entries.
+ * @param props.entries - The entries to display.
  * @param props.unit - The unit used for display and input.
+ * @param props.changes - Per-entry deltas from the full history.
  * @returns The weight history table.
  */
-export function WeightTable({ entries, unit }: WeightTableProps) {
+export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
+	const [pendingDelete, setPendingDelete] = useState<{
+		entry: WeightEntryDto;
+		photoIds: string[];
+	} | null>(null);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const updateWeight = useUpdateWeight();
@@ -68,24 +89,13 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 	const photos = usePhotos().data ?? [];
 	const { onCloseAutoFocus } = useFocusReturn(Boolean(editing));
 
-	const changeFor = useCallback(
-		(entry: WeightEntryDto) => {
-			const index = entries.findIndex((item) => item.id === entry.id);
-			const previous = entries[index + 1];
-			return previous ? entry.weightKg - previous.weightKg : null;
-		},
-		[entries],
-	);
-
-	const handleDelete = useCallback(
-		(entry: WeightEntryDto) => {
-			const photoIds = photos
-				.filter((photo) => photo.weightEntryId === entry.id)
-				.map((photo) => photo.id);
+	const performDelete = useCallback(
+		(entry: WeightEntryDto, photoIds: string[]) => {
 			void removeWeight
 				.mutateAsync(entry.id)
 				.then(() => {
 					toast.success(m.weight_deleted(), {
+						duration: 8000,
 						action: {
 							label: m.undo(),
 							onClick: () => {
@@ -97,13 +107,20 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 									})
 									.then(async (created) => {
 										if (photoIds.length > 0) {
-											await relinkPhotos({
-												data: { photoIds, weightEntryId: created.id },
-											});
-											if (session?.user.id) {
-												await queryClient.invalidateQueries({
-													queryKey: photosKeys.list(session.user.id),
+											try {
+												await relinkPhotos({
+													data: { photoIds, weightEntryId: created.id },
 												});
+												if (session?.user.id) {
+													await queryClient.invalidateQueries({
+														queryKey: photosKeys.list(session.user.id),
+													});
+												}
+											} catch {
+												// The entry itself is restored; tell the user the photos
+												// still need manual attention instead of reporting a failed undo.
+												toast.error(m.weight_restored_photos_failed());
+												return;
 											}
 										}
 										toast.success(m.weight_added());
@@ -123,7 +140,21 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					);
 				});
 		},
-		[removeWeight, createWeight, photos, queryClient, session?.user.id],
+		[removeWeight, createWeight, queryClient, session?.user.id],
+	);
+
+	const requestDelete = useCallback(
+		(entry: WeightEntryDto) => {
+			const photoIds = photos
+				.filter((photo) => photo.weightEntryId === entry.id)
+				.map((photo) => photo.id);
+			if (photoIds.length > 0) {
+				setPendingDelete({ entry, photoIds });
+				return;
+			}
+			performDelete(entry, []);
+		},
+		[photos, performDelete],
 	);
 
 	const columns = useMemo(
@@ -140,21 +171,12 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 				helper.display({
 					id: "change",
 					header: m.change(),
-					cell: ({ row }) => {
-						const change = changeFor(row.original);
-						if (change === null) {
-							return "—";
-						}
-						const magnitude = toDisplay(Math.abs(change), unit);
-						const Arrow = change < 0 ? ArrowDown : ArrowUp;
-						return (
-							<span className="inline-flex items-center gap-1 tabular-nums">
-								<Arrow className="size-3" aria-hidden="true" />
-								{change > 0 ? "+" : change < 0 ? "-" : ""}
-								{formatNumber(magnitude)} {unitSymbol(unit)}
-							</span>
-						);
-					},
+					cell: ({ row }) => (
+						<WeightTableChange
+							change={changes.get(row.original.id) ?? null}
+							unit={unit}
+						/>
+					),
 				}),
 				helper.accessor("note", {
 					header: m.note(),
@@ -202,7 +224,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											aria-label={m.delete_entry_aria({
 												date: formatDate(row.original.date, "medium"),
 											})}
-											onClick={() => handleDelete(row.original)}
+											onClick={() => requestDelete(row.original)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
 										</Button>
@@ -214,7 +236,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					),
 				}),
 			]),
-		[unit, changeFor, handleDelete],
+		[unit, changes, requestDelete],
 	);
 
 	const table = useTable({ features, columns, data: entries });
@@ -284,9 +306,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					</div>
 				) : (
 					entries.map((entry) => {
-						const change = changeFor(entry);
-						const magnitude =
-							change === null ? null : toDisplay(Math.abs(change), unit);
+						const change = changes.get(entry.id) ?? null;
 						return (
 							<div key={entry.id} className="rounded-lg border bg-card p-3">
 								<div className="flex items-center justify-between gap-2">
@@ -300,16 +320,14 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 								<div className="mt-1 flex items-center justify-between gap-2">
 									<div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
 										{entry.note ? (
-											<span className="min-w-0 truncate" title={entry.note}>
+											<span
+												className="min-w-0 flex-1 truncate"
+												title={entry.note}
+											>
 												{entry.note}
 											</span>
 										) : null}
-										{magnitude !== null && change !== null && change !== 0 ? (
-											<span className="shrink-0 tabular-nums">
-												{change > 0 ? "+" : "-"}
-												{formatNumber(magnitude)} {unitSymbol(unit)}
-											</span>
-										) : null}
+										<WeightTableChange change={change} unit={unit} withLabel />
 									</div>
 									<div className="flex shrink-0 gap-1">
 										<Button
@@ -331,7 +349,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 											aria-label={m.delete_entry_aria({
 												date: formatDate(entry.date, "medium"),
 											})}
-											onClick={() => handleDelete(entry)}
+											onClick={() => requestDelete(entry)}
 										>
 											<Trash2 className="size-4" aria-hidden="true" />
 										</Button>
@@ -342,6 +360,39 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 					})
 				)}
 			</div>
+
+			<AlertDialog
+				open={Boolean(pendingDelete)}
+				onOpenChange={(open) => {
+					if (!open) {
+						setPendingDelete(null);
+					}
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{m.delete_entry_with_photos_title()}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{m.delete_entry_with_photos_description()}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								if (pendingDelete) {
+									performDelete(pendingDelete.entry, pendingDelete.photoIds);
+									setPendingDelete(null);
+								}
+							}}
+						>
+							{m.delete()}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			<Dialog
 				open={Boolean(editing)}

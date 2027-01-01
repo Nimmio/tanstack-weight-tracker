@@ -1,19 +1,7 @@
 import { LineChart as LineChartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-	CartesianGrid,
-	Line,
-	LineChart,
-	ReferenceLine,
-	XAxis,
-	YAxis,
-} from "recharts";
-import type { AxisDomain } from "recharts/types/util/types";
-import {
-	type ChartConfig,
-	ChartContainer,
-	ChartTooltip,
-} from "#/components/ui/chart";
+import { Line, LineChart } from "recharts";
+import { ChartContainer, ChartTooltip } from "#/components/ui/chart";
 import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
@@ -21,106 +9,24 @@ import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { useMediaQuery } from "#/hooks/use-media-query";
-import { todayIso } from "#/lib/dates";
-import { formatDate, formatNumber } from "#/lib/format";
-import { toDisplay, unitSymbol } from "#/lib/units";
+import { formatNumber } from "#/lib/format";
 import { m } from "#/paraglide/messages";
-import { buildSeries, type ChartPoint } from "../buildSeries";
+import type { ChartPoint } from "../buildSeries";
 import { ChartPhotoMarker } from "./ChartPhotoMarker";
+import { type RangeKey, useChartModel } from "./useChartModel";
+import { WeightChartAxes } from "./WeightChartAxes";
 import { WeightChartPhotoDays } from "./WeightChartPhotoDays";
 import { WeightTooltipContent } from "./WeightTooltip";
 
-export type RangeKey = "30" | "90" | "365" | "all";
+export {
+	fillNearestWeight,
+	filterByRange,
+	getYAxisDomain,
+	goalBoundaryDates,
+	type RangeKey,
+} from "./useChartModel";
 
 const AVERAGE_PREFERENCE_KEY = "weight-tracker.chart-average";
-
-/**
- * Filters a series to the selected range ending today.
- *
- * @param series - Ascending chart points.
- * @param range - Days to keep, or "all".
- * @param today - Today's plain date, injectable for tests.
- * @returns The filtered points.
- */
-export function filterByRange(
-	series: ChartPoint[],
-	range: RangeKey,
-	today = todayIso(),
-): ChartPoint[] {
-	if (range === "all") {
-		return series;
-	}
-	const cutoff = new Date(`${today}T00:00:00.000Z`);
-	cutoff.setUTCDate(cutoff.getUTCDate() - Number(range));
-	const cutoffIso = cutoff.toISOString().slice(0, 10);
-	return series.filter((point) => point.date >= cutoffIso);
-}
-
-/**
- * Fills photo-only points with the nearest recorded weight so markers sit on the
- * line. Prefers the previous weight and falls back to the next one.
- *
- * @param series - Ascending chart points.
- * @returns Points with a numeric weight wherever any weight exists.
- */
-export function fillNearestWeight(series: ChartPoint[]): ChartPoint[] {
-	const weights = series
-		.map((point, index) => ({ index, weight: point.weightKg }))
-		.filter(
-			(item): item is { index: number; weight: number } => item.weight !== null,
-		);
-
-	if (weights.length === 0) {
-		return series;
-	}
-
-	return series.map((point, index) => {
-		if (point.weightKg !== null) {
-			return point;
-		}
-		const previous = [...weights].reverse().find((item) => item.index < index);
-		const next = weights.find((item) => item.index > index);
-		return { ...point, weightKg: (previous ?? next)?.weight ?? null };
-	});
-}
-
-/**
- * Builds a padded Y-axis domain proportional to the data range, keeping the
- * goal value inside the chart when present.
- *
- * @param values - Weight values in display units.
- * @param goalValue - The goal value in display units, or null.
- * @returns Rounded lower and upper bounds, or undefined without values.
- */
-export function getYAxisDomain(
-	values: number[],
-	goalValue: number | null,
-): [number, number] | undefined {
-	const points = goalValue !== null ? [...values, goalValue] : values;
-	if (points.length === 0) {
-		return undefined;
-	}
-	const min = Math.min(...points);
-	const max = Math.max(...points);
-	const padding = Math.max(0.5, (max - min) * 0.15);
-	const round = (value: number) => Math.round(value * 10) / 10;
-	return [round(min - padding), round(max + padding)];
-}
-
-/**
- * Collects unique plain dates where goal phases start or end.
- *
- * @param goals - Goal history.
- * @returns Sorted unique boundary dates.
- */
-export function goalBoundaryDates(goals: GoalDto[]): string[] {
-	const dates = new Set<string>();
-	for (const goal of goals) {
-		dates.add(goal.createdAt.slice(0, 10));
-		if (goal.endedAt) dates.add(goal.endedAt.slice(0, 10));
-	}
-	return [...dates].sort((a, b) => a.localeCompare(b));
-}
 
 type WeightChartProps = {
 	entries: WeightEntryDto[];
@@ -155,6 +61,7 @@ export function WeightChart({
 	const prefersReducedMotion = useMediaQuery(
 		"(prefers-reduced-motion: reduce)",
 	);
+	const compact = useMediaQuery("(max-width: 480px)");
 
 	useEffect(() => {
 		try {
@@ -178,37 +85,29 @@ export function WeightChart({
 		}
 	};
 
-	const series = fillNearestWeight(
-		filterByRange(buildSeries(entries, photos), range),
-	);
-	const dataDates = new Set(series.map((point) => point.date));
-	const boundaryDates = goalBoundaryDates(goals).filter((date) =>
-		dataDates.has(date),
-	);
-	const symbol = unitSymbol(unit);
-	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
-	const data = series.map((point) => ({
-		...point,
-		weight: point.weightKg === null ? null : toDisplay(point.weightKg, unit),
-		avg: point.avgKg === null ? null : toDisplay(point.avgKg, unit),
-	}));
-	const displayWeights = data
-		.map((point) => point.weight)
-		.filter((weight): weight is number => weight !== null);
-	const yDomain = getYAxisDomain(displayWeights, goalValue) as
-		| AxisDomain
-		| undefined;
-
-	const config = {
-		weight: {
-			label: m.weight_series_label({ unit: symbol }),
-			color: "var(--chart-1)",
-		},
-		average: {
-			label: m.chart_average_series({ unit: symbol }),
-			color: "var(--chart-2)",
-		},
-	} satisfies ChartConfig;
+	const {
+		boundaryDates,
+		symbol,
+		goalValue,
+		data,
+		yDomain,
+		config,
+		weightedPoints,
+		firstWeight,
+		lastWeight,
+		weightChangeText,
+		photoPoints,
+		lastAverage,
+		hasAverage,
+	} = useChartModel({
+		entries,
+		photos,
+		goal,
+		goals,
+		unit,
+		range,
+		showAverage,
+	});
 
 	if (entries.length === 0 && photos.length === 0) {
 		return (
@@ -223,27 +122,6 @@ export function WeightChart({
 			</div>
 		);
 	}
-
-	const weightedPoints = data.filter(
-		(point): point is typeof point & { weight: number } =>
-			point.weight !== null,
-	);
-	const firstWeight = weightedPoints[0]?.weight;
-	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
-	const weightChange =
-		firstWeight !== undefined && lastWeight !== undefined
-			? lastWeight - firstWeight
-			: null;
-	const weightChangeText =
-		weightChange === null
-			? null
-			: `${weightChange > 0 ? "+" : weightChange < 0 ? "-" : ""}${formatNumber(Math.abs(weightChange))} ${symbol}`;
-	const photoPoints = data.filter((point) => point.photos.length > 0);
-	const averagePoints = data.filter(
-		(point): point is typeof point & { avg: number } => point.avg !== null,
-	);
-	const lastAverage = averagePoints[averagePoints.length - 1]?.avg;
-	const hasAverage = averagePoints.length > 0;
 
 	const openPhotoDay = (point: ChartPoint) => {
 		onPhotoDayClick?.(point.date, point.photos as PhotoWithUrl[]);
@@ -312,19 +190,21 @@ export function WeightChart({
 					config={config}
 					className="h-[220px] w-full sm:h-[320px]"
 				>
-					<LineChart data={data} margin={{ left: 8, right: 16, top: 8 }}>
-						<CartesianGrid vertical={false} />
-						<XAxis
-							dataKey="date"
-							tickFormatter={(value: string) => formatDate(value, "short")}
-							tickMargin={8}
-							minTickGap={24}
-						/>
-						<YAxis
-							unit={` ${symbol}`}
-							width={64}
-							domain={yDomain}
-							tickMargin={4}
+					<LineChart
+						data={data}
+						margin={{
+							left: compact ? 0 : 8,
+							right: compact ? 8 : 16,
+							top: 8,
+						}}
+					>
+						<WeightChartAxes
+							boundaryDates={boundaryDates}
+							goal={goal}
+							goalValue={goalValue}
+							yDomain={yDomain}
+							symbol={symbol}
+							compact={compact}
 						/>
 						<ChartTooltip
 							cursor={false}
@@ -333,33 +213,6 @@ export function WeightChart({
 								<WeightTooltipContent unit={symbol} showAverage={showAverage} />
 							}
 						/>
-						{goal && goalValue !== null ? (
-							<ReferenceLine
-								y={goalValue}
-								stroke="var(--muted-foreground)"
-								strokeWidth={1.5}
-								strokeDasharray="4 4"
-								label={{
-									value: m.goal_line_label({
-										value: formatNumber(goalValue),
-										unit: symbol,
-									}),
-									position: "insideTopRight",
-									fill: "var(--foreground)",
-									fontSize: 12,
-								}}
-							/>
-						) : null}
-						{boundaryDates.map((date) => (
-							<ReferenceLine
-								key={date}
-								x={date}
-								stroke="var(--muted-foreground)"
-								strokeWidth={1}
-								strokeDasharray="2 4"
-								strokeOpacity={0.6}
-							/>
-						))}
 						<Line
 							dataKey="weight"
 							type="monotone"

@@ -306,6 +306,69 @@ describe("WeightChart", () => {
 		}
 	});
 
+	it("keeps the unit out of the y-axis tick labels", () => {
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photos={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		const ticks = container.querySelectorAll(
+			".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value",
+		);
+		expect(ticks.length).toBeGreaterThan(0);
+		for (const tick of ticks) {
+			expect(tick.textContent ?? "").not.toContain("kg");
+		}
+	});
+
+	it("uses a short goal label below the line on narrow viewports", () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("max-width: 480px"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			const goal = {
+				id: "goal-1",
+				targetWeightKg: 70,
+				startWeightKg: 80,
+				targetDate: null,
+				type: "CUT" as const,
+				status: "ACTIVE" as const,
+				bandKg: null,
+				endedAt: null,
+				createdAt: "2025-12-01T00:00:00.000Z",
+				updatedAt: "2025-12-01T00:00:00.000Z",
+			};
+			render(
+				<WeightChart
+					entries={averageEntries}
+					photos={[]}
+					goal={goal}
+					unit="KG"
+				/>,
+			);
+			fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+			expect(screen.getByText("Goal 70.0")).toBeInTheDocument();
+			expect(screen.queryByText("Goal 70.0 kg")).not.toBeInTheDocument();
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
+
 	it("renders an accessible chart with range controls", () => {
 		render(
 			<WeightChart

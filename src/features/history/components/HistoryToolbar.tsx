@@ -11,9 +11,9 @@ import {
 import { ImportWeightsButton } from "#/features/weights/components/ImportWeightsButton";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
+import { ALL_MONTHS } from "../monthFilter";
 
-/** Sentinel value for the "all months" filter option. */
-export const ALL_MONTHS = "all";
+export { ALL_MONTHS };
 
 type HistoryToolbarProps = {
 	month: string;

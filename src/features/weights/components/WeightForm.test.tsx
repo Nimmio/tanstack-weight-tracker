@@ -125,6 +125,66 @@ describe("WeightForm", () => {
 		).toBeInTheDocument();
 	});
 
+	it("autofocuses the weight field on fine pointers only", async () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("pointer: fine"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+			await waitFor(() =>
+				expect(screen.getByLabelText("Weight (kg)")).toHaveFocus(),
+			);
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
+
+	it("does not autofocus the weight field on coarse pointers", () => {
+		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+
+		expect(screen.getByLabelText("Weight (kg)")).not.toHaveFocus();
+	});
+
+	it("focuses the invalid weight field after validation fails", async () => {
+		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+		const input = screen.getByLabelText("Weight (kg)");
+
+		fireEvent.change(input, { target: { value: "10" } });
+		input.blur();
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"at least 20 kg",
+		);
+		expect(input).toHaveFocus();
+	});
+
+	it("focuses the date field when the date is invalid", async () => {
+		render(
+			<WeightForm
+				unit="KG"
+				initialValues={{ date: "2999-01-01", weightKg: 70 }}
+				onSubmit={vi.fn()}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Date cannot be in the future",
+		);
+		expect(screen.getByRole("button", { name: "Date" })).toHaveFocus();
+	});
+
 	it("shows initial values in the selected unit", () => {
 		render(
 			<WeightForm

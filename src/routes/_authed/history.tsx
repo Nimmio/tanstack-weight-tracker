@@ -4,11 +4,14 @@ import { ChunkErrorBoundary } from "#/components/ChunkErrorBoundary";
 import { Skeleton } from "#/components/ui/skeleton";
 import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
 import { HistoryEmptyState } from "#/features/history/components/HistoryEmptyState";
+import { HistoryToolbar } from "#/features/history/components/HistoryToolbar";
 import {
 	ALL_MONTHS,
-	HistoryToolbar,
-} from "#/features/history/components/HistoryToolbar";
+	filterByMonth,
+	resolveEffectiveMonth,
+} from "#/features/history/monthFilter";
 import { useWeightUnit } from "#/features/settings/queries";
+import { computeChanges } from "#/features/weights/changes";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights, weightsQueryOptions } from "#/features/weights/queries";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
@@ -51,15 +54,18 @@ function HistoryPage() {
 		[entries],
 	);
 
+	// Deleting the last entry of a month removes it from the options; derive a
+	// valid selection so the select never points at a missing option.
+	const effectiveMonth = resolveEffectiveMonth(month, months);
+
 	const visible = useMemo(() => {
-		const filtered =
-			month === ALL_MONTHS
-				? entries
-				: entries.filter((entry) => entry.date.startsWith(month));
+		const filtered = filterByMonth(entries, effectiveMonth);
 		return [...filtered].sort((a, b) =>
 			newestFirst ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date),
 		);
-	}, [entries, month, newestFirst]);
+	}, [entries, effectiveMonth, newestFirst]);
+
+	const changes = useMemo(() => computeChanges(entries), [entries]);
 
 	const exportCsv = () => {
 		downloadWeightCsv("weight-history.csv", visible, unit);
@@ -72,7 +78,7 @@ function HistoryPage() {
 					{m.history()}
 				</h1>
 				<HistoryToolbar
-					month={month}
+					month={effectiveMonth}
 					onMonthChange={setMonth}
 					months={months}
 					newestFirst={newestFirst}
@@ -89,11 +95,15 @@ function HistoryPage() {
 				/>
 			) : visible.length === 0 ? (
 				<HistoryEmptyState
-					filterActive={entries.length > 0 && month !== ALL_MONTHS}
+					filterActive={entries.length > 0 && effectiveMonth !== ALL_MONTHS}
 					onResetFilter={() => setMonth(ALL_MONTHS)}
 				/>
 			) : (
-				<WeightTable entries={visible as WeightEntryDto[]} unit={unit} />
+				<WeightTable
+					entries={visible as WeightEntryDto[]}
+					unit={unit}
+					changes={changes}
+				/>
 			)}
 			<ChunkErrorBoundary>
 				<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
