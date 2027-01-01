@@ -336,6 +336,17 @@
   "oldest_first": "Älteste zuerst",
   "reset_filter": "Filter zurücksetzen",
   "export_csv": "CSV exportieren",
+  "load_more": "Mehr laden",
+  "entries_loaded": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Eintrag geladen",
+        "countPlural=*": "{count} Einträge geladen"
+      }
+    }
+  ],
   "import_csv": "CSV importieren",
   "import_title": "Gewichtsverlauf importieren",
   "import_description": "Lade eine CSV mit Spalten für Datum, Gewicht und optional Notiz hoch. Vorhandene Tage werden übersprungen.",

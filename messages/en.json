@@ -336,6 +336,17 @@
   "oldest_first": "Oldest first",
   "reset_filter": "Reset filter",
   "export_csv": "Export CSV",
+  "load_more": "Load more",
+  "entries_loaded": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} entry loaded",
+        "countPlural=*": "{count} entries loaded"
+      }
+    }
+  ],
   "import_csv": "Import CSV",
   "import_title": "Import weight history",
   "import_description": "Upload a CSV with date, weight, and optional note columns. Existing dates are skipped.",

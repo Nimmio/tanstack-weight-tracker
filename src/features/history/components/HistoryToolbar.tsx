@@ -23,6 +23,8 @@ type HistoryToolbarProps = {
 	onSortChange: (newestFirst: boolean) => void;
 	onExportCsv: () => void;
 	exportDisabled: boolean;
+	/** Shows progress feedback while the full-history export is loading. */
+	exporting?: boolean;
 };
 
 /**
@@ -40,6 +42,7 @@ export function HistoryToolbar({
 	onSortChange,
 	onExportCsv,
 	exportDisabled,
+	exporting = false,
 }: HistoryToolbarProps) {
 	return (
 		<div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
@@ -94,7 +97,7 @@ export function HistoryToolbar({
 					disabled={exportDisabled}
 				>
 					<Download className="size-4" aria-hidden="true" />
-					{m.export_csv()}
+					{exporting ? m.exporting() : m.export_csv()}
 				</Button>
 			</div>
 		</div>

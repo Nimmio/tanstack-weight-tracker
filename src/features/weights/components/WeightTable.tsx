@@ -39,7 +39,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
-import { photosKeys, usePhotos } from "#/features/photos/queries";
+import { photosKeys } from "#/features/photos/queries";
 import { relinkPhotos } from "#/features/photos/server/photos";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
@@ -48,6 +48,7 @@ import { authClient } from "#/lib/auth-client";
 import { formatDate } from "#/lib/format";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
+import { usePhotosByEntry } from "../hooks/usePhotosByEntry";
 import { useCreateWeight, useRemoveWeight, useUpdateWeight } from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
@@ -86,7 +87,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
-	const photos = usePhotos().data ?? [];
+	const photoIdsByEntry = usePhotosByEntry();
 	const { onCloseAutoFocus } = useFocusReturn(Boolean(editing));
 
 	const performDelete = useCallback(
@@ -145,16 +146,14 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 
 	const requestDelete = useCallback(
 		(entry: WeightEntryDto) => {
-			const photoIds = photos
-				.filter((photo) => photo.weightEntryId === entry.id)
-				.map((photo) => photo.id);
+			const photoIds = photoIdsByEntry.get(entry.id) ?? [];
 			if (photoIds.length > 0) {
 				setPendingDelete({ entry, photoIds });
 				return;
 			}
 			performDelete(entry, []);
 		},
-		[photos, performDelete],
+		[photoIdsByEntry, performDelete],
 	);
 
 	const columns = useMemo(

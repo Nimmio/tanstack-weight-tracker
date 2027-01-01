@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 	relink: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
-	photos: [] as Array<{ id: string; weightEntryId: string | null }>,
+	photosByEntry: new Map<string, string[]>(),
 }));
 
 vi.mock("../queries", () => ({
@@ -34,7 +34,10 @@ vi.mock("#/lib/auth-client", () => ({
 
 vi.mock("#/features/photos/queries", () => ({
 	photosKeys: { list: (userId: string) => ["photos", userId] },
-	usePhotos: () => ({ data: mocks.photos }),
+}));
+
+vi.mock("../hooks/usePhotosByEntry", () => ({
+	usePhotosByEntry: () => mocks.photosByEntry,
 }));
 
 vi.mock("#/features/photos/server/photos", () => ({
@@ -76,7 +79,7 @@ describe("WeightTable", () => {
 		mocks.relink.mockReset();
 		mocks.toastSuccess.mockReset();
 		mocks.toastError.mockReset();
-		mocks.photos = [];
+		mocks.photosByEntry = new Map();
 	});
 
 	afterEach(() => {
@@ -190,7 +193,7 @@ describe("WeightTable", () => {
 		mocks.remove.mockResolvedValue({ removed: true });
 		mocks.create.mockResolvedValue({ id: "entry-restored" });
 		mocks.relink.mockResolvedValue({ linked: 1 });
-		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		mocks.photosByEntry = new Map([["entry-1", ["photo-1"]]]);
 		render(
 			<WeightTable
 				entries={entries}
@@ -228,7 +231,7 @@ describe("WeightTable", () => {
 	});
 
 	it("asks for confirmation before deleting an entry with photos", async () => {
-		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		mocks.photosByEntry = new Map([["entry-1", ["photo-1"]]]);
 		render(
 			<WeightTable
 				entries={entries}
@@ -253,7 +256,7 @@ describe("WeightTable", () => {
 		mocks.remove.mockResolvedValue({ removed: true });
 		mocks.create.mockResolvedValue({ id: "entry-restored" });
 		mocks.relink.mockRejectedValue(new Error("relink failed"));
-		mocks.photos = [{ id: "photo-1", weightEntryId: "entry-1" }];
+		mocks.photosByEntry = new Map([["entry-1", ["photo-1"]]]);
 		render(
 			<WeightTable
 				entries={entries}
