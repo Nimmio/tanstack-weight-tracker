@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { E2E_PASSWORD, signUp } from "./helpers";
+import { E2E_PASSWORD, signUp, waitForHydration } from "./helpers";
 
 test("changes the password and signs in with the new one", async ({ page }) => {
 	const email = await signUp(page);
@@ -48,6 +48,9 @@ test("deletes the account and blocks the old credentials", async ({ page }) => {
 	await dialog.getByRole("button", { name: "Delete account" }).click();
 
 	await expect(page).toHaveURL(/\/login$/);
+	// The settings switches also match "Email" until the login page replaces them.
+	await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+	await waitForHydration(page);
 
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);

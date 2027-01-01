@@ -17,7 +17,11 @@ test("user B never sees user A's data", async ({ browser, page }) => {
 	const pageB = await contextB.newPage();
 	await signUp(pageB);
 
-	await expect(pageB.getByText("No entries yet")).toBeVisible();
+	// A new account sees the first-run card instead of user A's entry.
+	await expect(
+		pageB.getByText("Welcome! Start with your first weight"),
+	).toBeVisible();
+	await expect(pageB.getByRole("main").getByText(/\b81\b/)).toHaveCount(0);
 	await pageB.getByRole("link", { name: "Photos" }).click();
 	await expect(pageB.getByText("No photos yet")).toBeVisible();
 	await expect(pageB.getByRole("img", { name: /Progress on/ })).toHaveCount(0);

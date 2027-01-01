@@ -38,11 +38,16 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 		.click();
 	await page.getByRole("button", { name: "Change date" }).click();
 	await page.locator("#photo-date").click();
-	const now = new Date();
-	const targetDay = now.getDate() === 1 ? 2 : 1;
-	const targetDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
+	// Future days are disabled, so pick yesterday, which can be last month.
+	const target = new Date();
+	const isFirstOfMonth = target.getDate() === 1;
+	target.setDate(target.getDate() - 1);
+	if (isFirstOfMonth) {
+		await page.getByRole("button", { name: /Previous Month/ }).click();
+	}
+	const targetDate = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}-${String(target.getDate()).padStart(2, "0")}`;
 	await page.locator(`td[data-day="${targetDate}"] button`).click();
-	await page.getByRole("button", { name: "Save date" }).click();
+	await page.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(page.getByText("Photo date updated")).toBeVisible();
 
 	await page.getByRole("button", { name: "Delete photo" }).click();

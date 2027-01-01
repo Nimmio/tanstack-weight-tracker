@@ -13,7 +13,10 @@ export default defineConfig({
 	fullyParallel: false,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 2 : 0,
-	workers: 1,
+	// Every test signs up its own account, so spec files can run side by side.
+	workers: process.env.CI ? 2 : 3,
+	// The dev server compiles routes on first use, which is slow on cold starts.
+	timeout: 60_000,
 	reporter: process.env.CI ? "github" : "list",
 	use: {
 		baseURL,

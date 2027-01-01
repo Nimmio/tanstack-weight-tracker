@@ -67,6 +67,18 @@ export async function getResetToken(email: string): Promise<string> {
 }
 
 /**
+ * Waits until React has hydrated the page. Filling a form earlier can lose the
+ * input or make the browser submit the form natively.
+ *
+ * @param page - The Playwright page.
+ */
+export async function waitForHydration(page: Page): Promise<void> {
+	await page.waitForFunction(
+		() => document.documentElement.dataset.hydrated === "true",
+	);
+}
+
+/**
  * Signs up through the UI, verifies the account in the database, then signs in.
  *
  * @param page - The Playwright page.
@@ -78,11 +90,7 @@ export async function signUp(
 ) {
 	const email = options.email ?? uniqueEmail("user");
 	await page.goto("/signup");
-	// Wait until React has hydrated the form, otherwise Playwright can fill
-	// inputs before hydration and the browser performs a native GET submit.
-	await page.waitForFunction(
-		() => document.documentElement.dataset.hydrated === "true",
-	);
+	await waitForHydration(page);
 	await page.getByLabel("Name").fill("Playwright User");
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
@@ -103,9 +111,7 @@ export async function signUp(
 	}
 
 	await page.goto("/login");
-	await page.waitForFunction(
-		() => document.documentElement.dataset.hydrated === "true",
-	);
+	await waitForHydration(page);
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
 	await page.getByRole("button", { name: "Sign in" }).click();

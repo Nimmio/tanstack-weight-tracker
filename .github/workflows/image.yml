@@ -7,11 +7,39 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  build-and-push:
+  require-green-ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for a successful CI run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            state="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"')"
+            case "$state" in
+              completed/success) echo "CI is green for $GITHUB_SHA."; exit 0 ;;
+              completed/*)
+                echo "::error::CI for $GITHUB_SHA ended with '$state'. Fix CI or re-run it, then re-run this workflow."
+                exit 1
+                ;;
+            esac
+            echo "CI state: ${state:-not started}; waiting."
+            sleep 30
+          done
+          echo "::error::No finished CI run for $GITHUB_SHA. Push the commit to main before its tag."
+          exit 1
+
+  build-and-push:
+    needs: require-green-ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check repository variable S3_PUBLIC_ENDPOINT
         env:
