@@ -202,3 +202,18 @@ Nicht streichen: B1–B7 und N1. Halbfertiges zurücknehmen statt einbauen.
 ## Später (nicht geplant)
 
 B11, B13, B14, N3, N4, N5, N6. N7 bleibt zurückgestellt.
+
+## Umsetzungsstand (2027-01-01)
+
+Alle geplanten Punkte sind umgesetzt: B1–B10, B12, N1, N2. Zusätzlich aus „Later“:
+
+- **B11** maßstäbliche Zeitachse im Gewichtsdiagramm
+- **B13** Trend und Zieldatum beziehen sich auf heute
+- **N5** CSV-Import kann vorhandene Tage überspringen oder ersetzen
+
+Bei der Browserprüfung gefunden und behoben: Die Knopfleiste im mobilen Bearbeiten-Dialog lag über dem Foto-Feld, und lange Knöpfe im Zieldialog sprengten die Breite.
+
+**Geprüft:** Biome, Typecheck, 914 Unit-Tests, 161 DB-Tests, Produktions-Build, Kernabläufe im Browser (Deutsch, 375 px).
+**Nicht ausgeführt:** Playwright-Tests, auch die neuen in `e2e/navigation.spec.ts` und `e2e/language.spec.ts` (kein Chromium installiert).
+
+**Offen:** B14, N3, N4, N6.
