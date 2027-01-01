@@ -15,8 +15,16 @@ import {
 	promotePhotoObject,
 	readPhotoHeader,
 } from "#/lib/s3";
+import {
+	decodePhotoCursor,
+	encodePhotoCursor,
+	PHOTO_PAGE_DEFAULT_LIMIT,
+} from "../pagination";
 import type {
 	ConfirmUploadInput,
+	ListPhotosForDayInput,
+	ListPhotosPageInput,
+	PhotoAngle,
 	RelinkPhotosInput,
 	RequestUploadInput,
 	UpdatePhotoDateInput,
@@ -32,7 +40,11 @@ import {
 	createPhotoFromPending,
 	deletePhotoRow,
 	findPhoto,
+	listPhotoDays,
+	listPhotoPickerOptions,
 	listPhotos,
+	listPhotosForDay,
+	listPhotosPage,
 	relinkPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
@@ -275,4 +287,124 @@ export async function removePhotoForUser(
 	if (!deleted) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
+}
+
+/** One page of photos with presigned URLs. */
+export type PhotoPage = {
+	items: PhotoWithUrl[];
+	nextCursor: string | null;
+};
+
+/**
+ * Lists one page of a user's photos with presigned URLs for that page only.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Cursor, page size, and optional filters.
+ * @returns The page items and the cursor for the next page, if any.
+ * @throws {AppError} With code `BAD_REQUEST` when the cursor is invalid.
+ */
+export async function listPhotosPageForUser(
+	userId: string,
+	input: ListPhotosPageInput,
+): Promise<PhotoPage> {
+	const limit = input.limit ?? PHOTO_PAGE_DEFAULT_LIMIT;
+	const cursor = input.cursor ? decodePhotoCursor(input.cursor) : undefined;
+	const rows = await listPhotosPage(userId, {
+		limit,
+		cursor,
+		angle: input.angle,
+		from: input.from,
+		to: input.to,
+	});
+	const hasMore = rows.length > limit;
+	// Drop the look-ahead row before presigning so S3 calls match the page size.
+	const pageRows = hasMore ? rows.slice(0, limit) : rows;
+	const items = await Promise.all(
+		pageRows.map(async (photo) => ({
+			...photo,
+			url: await presignGet(userId, photo.s3Key, photo.contentType),
+		})),
+	);
+	const last = pageRows.at(-1);
+	const nextCursor =
+		hasMore && last
+			? encodePhotoCursor({
+					takenOn: last.takenOn,
+					createdAt: last.createdAt,
+					id: last.id,
+				})
+			: null;
+	return { items, nextCursor };
+}
+
+/**
+ * Lists the days that contain photos for the user, without presigned URLs.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Day summaries newest first.
+ */
+export function listPhotoDaysForUser(userId: string) {
+	return listPhotoDays(userId);
+}
+
+/**
+ * Lists all photos of one calendar day with presigned URLs.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - The plain `YYYY-MM-DD` date.
+ * @returns Photos of that day with presigned URLs.
+ */
+export async function listPhotosForDayForUser(
+	userId: string,
+	input: ListPhotosForDayInput,
+): Promise<PhotoWithUrl[]> {
+	const photos = await listPhotosForDay(userId, input.date);
+	return Promise.all(
+		photos.map(async (photo) => ({
+			...photo,
+			url: await presignGet(userId, photo.s3Key, photo.contentType),
+		})),
+	);
+}
+
+/**
+ * Loads one photo owned by the user with a fresh presigned URL.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param id - The photo ID.
+ * @returns The photo with its URL.
+ * @throws {AppError} With code `NOT_FOUND` when missing or owned by another user.
+ */
+export async function getPhotoForUser(
+	userId: string,
+	id: string,
+): Promise<PhotoWithUrl> {
+	const photo = await findPhoto(userId, id);
+	if (!photo) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	return {
+		...photo,
+		url: await presignGet(userId, photo.s3Key, photo.contentType),
+	};
+}
+
+/** Lightweight photo option for compare pickers, without URLs. */
+export type PhotoPickerOption = {
+	id: string;
+	takenOn: string;
+	angle: PhotoAngle | null;
+	weightEntryId: string | null;
+};
+
+/**
+ * Lists lightweight photo metadata for pickers and "has photo" lookups.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Photo options newest first, without presigned URLs.
+ */
+export function listPhotoPickerOptionsForUser(
+	userId: string,
+): Promise<PhotoPickerOption[]> {
+	return listPhotoPickerOptions(userId);
 }

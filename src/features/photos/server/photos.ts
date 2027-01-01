@@ -6,13 +6,21 @@ import { requireUser } from "#/lib/session.server";
 import { idSchema } from "#/lib/validation";
 import {
 	confirmUploadSchema,
+	getPhotoSchema,
+	listPhotosForDaySchema,
+	listPhotosPageSchema,
 	relinkPhotosSchema,
 	requestUploadSchema,
 	updatePhotoDateSchema,
 } from "../schemas";
 import {
 	confirmUploadForUser,
+	getPhotoForUser,
+	listPhotoDaysForUser,
+	listPhotoPickerOptionsForUser,
+	listPhotosForDayForUser,
 	listPhotosForUser,
+	listPhotosPageForUser,
 	relinkPhotosForUser,
 	removePhotoForUser,
 	requestUploadForUser,
@@ -85,4 +93,47 @@ export const removePhoto = createServerFn({ method: "POST" })
 		const user = await requireUser();
 		await removePhotoForUser(user.id, data.id);
 		return { removed: true };
+	});
+
+/** Lists one page of photos ordered by taken-on date, with presigned URLs. */
+export const listPhotosPage = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.validator(listPhotosPageSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return listPhotosPageForUser(user.id, data);
+	});
+
+/** Lists photo counts per day for chart markers, without URLs. */
+export const listPhotoDays = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
+		const user = await requireUser();
+		return listPhotoDaysForUser(user.id);
+	});
+
+/** Lists all photos of one calendar day with presigned URLs. */
+export const listPhotosForDay = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.validator(listPhotosForDaySchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return listPhotosForDayForUser(user.id, data);
+	});
+
+/** Loads a single photo with a fresh presigned URL. */
+export const getPhoto = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.validator(getPhotoSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return getPhotoForUser(user.id, data.id);
+	});
+
+/** Lists lightweight photo options for compare pickers, without URLs. */
+export const listPhotoPickerOptions = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
+		const user = await requireUser();
+		return listPhotoPickerOptionsForUser(user.id);
 	});

@@ -99,10 +99,51 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		fn: photos.removePhoto as unknown as ProtectedServerFn,
 		data: { id: "photo-a" },
 	},
+	{
+		name: "photos.listPhotosPage",
+		fn: photos.listPhotosPage as unknown as ProtectedServerFn,
+		data: {},
+	},
+	{
+		name: "photos.listPhotoDays",
+		fn: photos.listPhotoDays as unknown as ProtectedServerFn,
+	},
+	{
+		name: "photos.listPhotosForDay",
+		fn: photos.listPhotosForDay as unknown as ProtectedServerFn,
+		data: { date: "2026-01-01" },
+	},
+	{
+		name: "photos.getPhoto",
+		fn: photos.getPhoto as unknown as ProtectedServerFn,
+		data: { id: "photo-a" },
+	},
+	{
+		name: "photos.listPhotoPickerOptions",
+		fn: photos.listPhotoPickerOptions as unknown as ProtectedServerFn,
+	},
 	// weights
 	{
 		name: "weights.listWeights",
 		fn: weights.listWeights as unknown as ProtectedServerFn,
+	},
+	{
+		name: "weights.listWeightsPage",
+		fn: weights.listWeightsPage as unknown as ProtectedServerFn,
+		data: {},
+	},
+	{
+		name: "weights.listWeightMonths",
+		fn: weights.listWeightMonths as unknown as ProtectedServerFn,
+	},
+	{
+		name: "weights.listWeightsRange",
+		fn: weights.listWeightsRange as unknown as ProtectedServerFn,
+		data: {},
+	},
+	{
+		name: "weights.getWeightStats",
+		fn: weights.getWeightStats as unknown as ProtectedServerFn,
 	},
 	{
 		name: "weights.createWeight",

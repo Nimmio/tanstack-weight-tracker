@@ -1,8 +1,11 @@
 import { prisma } from "#/db";
+import type { Prisma } from "#/generated/prisma/client";
 import { AppError } from "#/lib/errors";
+import type { PhotoPageCursor } from "../pagination";
 import type {
 	ConfirmUploadInput,
 	PhotoAngle,
+	PhotoAngleFilter,
 	RelinkPhotosInput,
 } from "../schemas";
 
@@ -227,4 +230,150 @@ export async function deletePhotoRow(
 
 	const result = await prisma.photo.deleteMany({ where: { id, userId } });
 	return result.count === 1 ? photo.s3Key : null;
+}
+
+/** Query for one keyset-paginated page of photos. */
+export type PhotoPageQuery = {
+	limit: number;
+	cursor?: PhotoPageCursor;
+	angle?: PhotoAngleFilter;
+	from?: string;
+	to?: string;
+};
+
+/**
+ * Lists a page of a user's photos in descending (takenOn, createdAt, id) order.
+ * Fetches one look-ahead row beyond `limit` so the caller can tell whether a
+ * next page exists without a separate count query.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param query - Page size, optional cursor, and filters.
+ * @returns Up to `limit + 1` photos in display order.
+ */
+export async function listPhotosPage(
+	userId: string,
+	query: PhotoPageQuery,
+): Promise<PhotoDto[]> {
+	const where: Prisma.PhotoWhereInput = { userId };
+	if (query.angle === "NONE") {
+		where.angle = null;
+	} else if (query.angle) {
+		where.angle = query.angle;
+	}
+	if (query.from || query.to) {
+		where.takenOn = {};
+		if (query.from) {
+			where.takenOn.gte = new Date(`${query.from}T00:00:00.000Z`);
+		}
+		if (query.to) {
+			where.takenOn.lte = new Date(`${query.to}T00:00:00.000Z`);
+		}
+	}
+	if (query.cursor) {
+		const cursorTakenOn = new Date(`${query.cursor.takenOn}T00:00:00.000Z`);
+		const cursorCreatedAt = new Date(query.cursor.createdAt);
+		// Keyset pagination over the descending tuple order: every row strictly
+		// after the cursor is either on an earlier day, earlier that same day, or
+		// on the same day and timestamp with a smaller id.
+		where.OR = [
+			{ takenOn: { lt: cursorTakenOn } },
+			{ takenOn: cursorTakenOn, createdAt: { lt: cursorCreatedAt } },
+			{
+				takenOn: cursorTakenOn,
+				createdAt: cursorCreatedAt,
+				id: { lt: query.cursor.id },
+			},
+		];
+	}
+
+	const rows = await prisma.photo.findMany({
+		where,
+		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+		take: query.limit + 1,
+	});
+	return rows.map(toDto);
+}
+
+/** One calendar day with photos, used as a chart marker. */
+export type PhotoDay = {
+	date: string;
+	count: number;
+	firstPhotoId: string;
+};
+
+/**
+ * Aggregates a user's photos by taken-on date without loading URLs.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Days newest first with count and the first photo in display order.
+ */
+export async function listPhotoDays(userId: string): Promise<PhotoDay[]> {
+	// A user holds at most MAX_PHOTOS_PER_USER rows, so one ordered scan is
+	// cheaper and simpler than a GROUP BY plus a per-day lookup for the
+	// representative photo ID, and it preserves the exact display ordering.
+	const rows = await prisma.photo.findMany({
+		where: { userId },
+		select: { id: true, takenOn: true },
+		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+	});
+	const days = new Map<string, PhotoDay>();
+	for (const row of rows) {
+		const date = row.takenOn.toISOString().slice(0, 10);
+		const existing = days.get(date);
+		if (existing) {
+			existing.count += 1;
+		} else {
+			days.set(date, { date, count: 1, firstPhotoId: row.id });
+		}
+	}
+	// Map insertion order already follows the takenOn desc scan order.
+	return [...days.values()];
+}
+
+/**
+ * Lists every photo taken on one calendar day for the user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param date - Plain `YYYY-MM-DD` date.
+ * @returns Photos of that day in display order.
+ */
+export async function listPhotosForDay(
+	userId: string,
+	date: string,
+): Promise<PhotoDto[]> {
+	const rows = await prisma.photo.findMany({
+		where: { userId, takenOn: new Date(`${date}T00:00:00.000Z`) },
+		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+	});
+	return rows.map(toDto);
+}
+
+/** Lightweight photo option for compare pickers, without URLs. */
+export type PhotoPickerOption = {
+	id: string;
+	takenOn: string;
+	angle: PhotoAngle | null;
+	weightEntryId: string | null;
+};
+
+/**
+ * Lists lightweight photo metadata for pickers and "has photo" lookups.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Photo options newest first, without presigned URLs.
+ */
+export async function listPhotoPickerOptions(
+	userId: string,
+): Promise<PhotoPickerOption[]> {
+	const rows = await prisma.photo.findMany({
+		where: { userId },
+		select: { id: true, takenOn: true, angle: true, weightEntryId: true },
+		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+	});
+	return rows.map((row) => ({
+		id: row.id,
+		takenOn: row.takenOn.toISOString().slice(0, 10),
+		angle: row.angle,
+		weightEntryId: row.weightEntryId,
+	}));
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { entryDateSchema } from "#/features/weights/schemas";
 import { MAX_PHOTO_BYTES, PHOTO_KEY_PATTERN } from "#/lib/s3";
 import { idSchema } from "#/lib/validation";
+import { PHOTO_PAGE_MAX_LIMIT } from "./pagination";
 
 export const photoContentTypeSchema = z.enum([
 	"image/jpeg",
@@ -58,3 +59,29 @@ export type RequestUploadInput = z.infer<typeof requestUploadSchema>;
 export type ConfirmUploadInput = z.infer<typeof confirmUploadSchema>;
 export type UpdatePhotoDateInput = z.infer<typeof updatePhotoDateSchema>;
 export type RelinkPhotosInput = z.infer<typeof relinkPhotosSchema>;
+
+/** Angle filter for paged photo lists; `NONE` matches photos without an angle. */
+export const photoAngleFilterSchema = z.enum(["FRONT", "SIDE", "BACK", "NONE"]);
+export type PhotoAngleFilter = z.infer<typeof photoAngleFilterSchema>;
+
+/** Input for paginated photo listing. */
+export const listPhotosPageSchema = z.object({
+	cursor: z.string().min(1).max(1024).optional(),
+	limit: z.number().int().min(1).max(PHOTO_PAGE_MAX_LIMIT).optional(),
+	angle: photoAngleFilterSchema.optional(),
+	from: entryDateSchema.optional(),
+	to: entryDateSchema.optional(),
+});
+
+/** Input for listing all photos taken on one calendar day. */
+export const listPhotosForDaySchema = z.object({
+	date: entryDateSchema,
+});
+
+/** Input for loading a single photo. */
+export const getPhotoSchema = z.object({
+	id: idSchema,
+});
+
+export type ListPhotosPageInput = z.infer<typeof listPhotosPageSchema>;
+export type ListPhotosForDayInput = z.infer<typeof listPhotosForDaySchema>;
