@@ -1,10 +1,14 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 // The default environment is jsdom. Integration tests that opt into the Node
 // environment (`// @vitest-environment node`) skip the browser-only setup.
 if (typeof window !== "undefined") {
+	// The 1 s default is too short for role queries on large jsdom trees when CI
+	// runners are busy; passing tests are not slowed down by a higher ceiling.
+	configure({ asyncUtilTimeout: 5000 });
+
 	afterEach(() => {
 		cleanup();
 	});

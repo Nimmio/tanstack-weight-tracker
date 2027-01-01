@@ -4,7 +4,9 @@ import { loadEnv } from "vite";
 const loadedEnv = loadEnv("development", process.cwd(), "");
 process.env.DATABASE_URL ??= loadedEnv.DATABASE_URL;
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+// Set E2E_PORT when another app already occupies port 3000.
+const port = process.env.E2E_PORT ?? "3000";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${port}`;
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -24,8 +26,11 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: "npm run dev",
-		url: baseURL,
+		command: `npx vite dev --port ${port} --strictPort`,
+		env: { BETTER_AUTH_URL: baseURL },
+		// The health endpoint only answers 200 for this app, so an unrelated server
+		// on the same port is never mistaken for it.
+		url: `${baseURL}/api/healthz`,
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000,
 	},
