@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../src/db";
 import { env } from "../src/env";
+import { logError } from "../src/lib/logging";
 
 /**
  * Prints a one-time password-reset link for an existing account. Run it on the
@@ -44,7 +45,7 @@ async function main() {
 
 await main()
 	.catch((error) => {
-		console.error("[reset-link] Failed", error);
+		logError("[reset-link] Failed:", error);
 		process.exitCode = 1;
 	})
 	.finally(async () => {

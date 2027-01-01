@@ -28,7 +28,7 @@ import { confirmPhotoUpload, requestPhotoUpload } from "../server/photos";
 type ContentType = "image/jpeg" | "image/png" | "image/webp" | "image/heic";
 type AngleChoice = PhotoAngle | "NONE";
 
-export type AddPhotoDialogProps = {
+type AddPhotoDialogProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 };

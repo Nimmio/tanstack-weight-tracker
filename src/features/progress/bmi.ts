@@ -2,7 +2,7 @@
 export type BmiCategory = "underweight" | "normal" | "overweight" | "obese";
 
 /** BMI estimate rounded to one decimal with its category. */
-export type BmiResult = {
+type BmiResult = {
 	value: number;
 	category: BmiCategory;
 };

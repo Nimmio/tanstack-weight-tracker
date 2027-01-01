@@ -5,7 +5,7 @@ import { env } from "../env";
 export type EmailLocale = "en" | "de";
 
 /** A plain-text email message, with optional SMTP headers. */
-export type EmailMessage = {
+type EmailMessage = {
 	to: string;
 	subject: string;
 	text: string;

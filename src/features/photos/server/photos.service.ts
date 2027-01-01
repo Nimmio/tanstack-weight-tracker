@@ -1,5 +1,6 @@
 import { AppError } from "#/lib/errors";
 import { sniffImageType } from "#/lib/image-sniff";
+import { logError } from "#/lib/logging";
 import {
 	ALLOWED_PHOTO_TYPES,
 	assertUploadablePhoto,
@@ -23,18 +24,19 @@ import type {
 import {
 	assertUploadQuota,
 	createPendingUploadWithinQuota,
-	createPhotoFromPending,
 	deleteExpiredPendingUploads,
 	deletePendingUpload,
-	deletePhotoRow,
 	findPendingUpload,
+} from "./pending-uploads.repo";
+import {
+	createPhotoFromPending,
+	deletePhotoRow,
 	findPhoto,
-	getPendingUsage,
-	getPhotoUsage,
 	listPhotos,
 	relinkPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
+import { getPendingUsage, getPhotoUsage } from "./photos.usage";
 
 /** Maximum number of unconfirmed uploads a user may have open at once. */
 export const MAX_PENDING_UPLOADS = 5;
@@ -187,10 +189,7 @@ export async function confirmUploadForUser(
 		try {
 			await deleteObject(userId, confirmedKey);
 		} catch (cleanupError) {
-			console.error(
-				"[photos] Failed to clean up promoted object",
-				cleanupError,
-			);
+			logError("[photos] Failed to clean up promoted object:", cleanupError);
 		}
 		throw error;
 	}

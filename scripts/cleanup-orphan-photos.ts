@@ -1,4 +1,5 @@
 import { prisma } from "../src/db";
+import { logError } from "../src/lib/logging";
 import { deleteObjectsByKeys, listObjects } from "../src/lib/s3";
 
 const maxAgeHours = Number(process.env.ORPHAN_PHOTO_MAX_AGE_HOURS ?? "24");
@@ -50,7 +51,7 @@ async function main() {
 
 await main()
 	.catch((error) => {
-		console.error("[cleanup] Failed", error);
+		logError("[cleanup] Failed:", error);
 		process.exitCode = 1;
 	})
 	.finally(async () => {

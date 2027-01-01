@@ -479,6 +479,43 @@ describe("photo server logic", () => {
 		).rejects.toThrow("Not found");
 	});
 
+	it("rolls back re-linking when any requested photo is not owned", async () => {
+		const userA = await createTestUser({ id: "user-a" });
+		const userB = await createTestUser({ id: "user-b" });
+		await seedPending(
+			userA.id,
+			"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+		);
+		const photoA = await confirmUploadForUser(userA.id, {
+			...uploadInput,
+			key: "users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+		});
+		const foreignPhotoKey =
+			"users/user-b/photos/33333333-3333-4333-8333-333333333333.jpg";
+		await seedPending(userB.id, foreignPhotoKey);
+		const photoB = await confirmUploadForUser(userB.id, {
+			...uploadInput,
+			key: foreignPhotoKey,
+		});
+		const entryA = await createWeightEntry(userA.id, {
+			date: "2026-01-01",
+			weightKg: 70,
+		});
+
+		await expect(
+			relinkPhotosForUser(userA.id, {
+				photoIds: [photoA.id, photoB.id],
+				weightEntryId: entryA.id,
+			}),
+		).rejects.toThrow("Not found");
+		expect((await findPhotoForUser(userA.id, photoA.id))?.weightEntryId).toBe(
+			null,
+		);
+		expect((await findPhotoForUser(userB.id, photoB.id))?.weightEntryId).toBe(
+			null,
+		);
+	});
+
 	it("counts open pending uploads against the quota", async () => {
 		const user = await createTestUser({ id: "user-a" });
 		for (let index = 0; index < 5; index += 1) {

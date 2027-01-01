@@ -1,5 +1,6 @@
 {
   "name": "tanstack-weight-tracker",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -73,7 +74,9 @@
   "overrides": {
     "@prisma/config": {
       "effect": "3.22.6"
-    }
+    },
+    "minimatch": "^11.0.33",
+    "mysql2": "^3.27.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

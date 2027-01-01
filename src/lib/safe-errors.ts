@@ -1,6 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { m } from "#/paraglide/messages";
 import { isAppError } from "./errors";
+import { logError } from "./logging";
 import { localizeValidationMessage } from "./validation";
 
 /**
@@ -13,7 +14,7 @@ export const safeErrors = createMiddleware({ type: "function" }).server(
 			return await next();
 		} catch (error) {
 			if (isAppError(error)) throw error;
-			console.error("[server-fn]", error);
+			logError("[server-fn]", error);
 			// Localized here so the client shows a translated generic error
 			// without leaking server details.
 			throw new Error(m.error_generic());

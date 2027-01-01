@@ -24,6 +24,15 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Check tag matches package.json version
+        run: |
+          package_version="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)"
+          expected_tag="v${package_version}"
+          if [ -z "${package_version}" ] || [ "${GITHUB_REF_NAME}" != "${expected_tag}" ]; then
+            echo "::error::Release tag '${GITHUB_REF_NAME}' does not match package.json version '${package_version}' (expected tag '${expected_tag}'). Bump 'version' in package.json and push the matching vX.Y.Z tag; the app footer displays this version."
+            exit 1
+          fi
+
       - name: Compute image tags
         id: meta
         run: |

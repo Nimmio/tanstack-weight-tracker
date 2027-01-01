@@ -40,6 +40,14 @@ export const confirmPhotoUpload = createServerFn({ method: "POST" })
 	.validator(confirmUploadSchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
+		// Confirmations are cheap but can hit S3; keep the ceiling generous for
+		// normal multi-file uploads while still bounding abuse per account.
+		await assertRateLimit(
+			`photo-confirm:${user.id}`,
+			3600,
+			productionLimit(120, 10_000),
+			"Too many upload confirmations. Try again later.",
+		);
 		return confirmUploadForUser(user.id, data);
 	});
 

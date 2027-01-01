@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("#/db", () => ({ prisma: {} }));
 
-import { assertUploadQuota } from "./photos.repo";
+import { assertUploadQuota } from "./pending-uploads.repo";
 
 const limits = { maxPhotos: 200, maxBytes: 1000, maxPending: 5 };
 

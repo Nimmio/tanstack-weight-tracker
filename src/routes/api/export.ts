@@ -8,7 +8,9 @@ import { createExportZipStream } from "#/features/export/export.zip";
 import { logStreamErrors } from "#/features/export/server/stream";
 import { httpStatusForErrorCode, isAppError } from "#/lib/errors";
 import { assertRateLimit, productionLimit } from "#/lib/limits";
+import { logError } from "#/lib/logging";
 import { requireUser } from "#/lib/session.server";
+import { blockedCrossSiteRequest } from "./-export-guard";
 
 const EXPORT_WINDOW_SECONDS = 60 * 60;
 const EXPORT_MAX = productionLimit(1);
@@ -21,6 +23,11 @@ const EXPORT_MAX = productionLimit(1);
 async function handleExport(): Promise<Response> {
 	try {
 		const headers = getRequestHeaders();
+		// A GET export can be triggered by a cross-site link/image. Stop those
+		// before authentication, rate-limit counters, and ZIP generation run.
+		const blocked = blockedCrossSiteRequest(headers);
+		if (blocked) return blocked;
+
 		const user = await requireUser(headers);
 		await assertRateLimit(
 			`export:${user.id}`,
@@ -54,7 +61,7 @@ async function handleExport(): Promise<Response> {
 				{ status: httpStatusForErrorCode(error.code) },
 			);
 		}
-		console.error("[export] Failed to build export", error);
+		logError("[export] Failed to build export:", error);
 		return Response.json({ error: "Export failed" }, { status: 500 });
 	}
 }
