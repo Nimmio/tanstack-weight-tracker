@@ -101,6 +101,10 @@ model UserSettings {
   timezone          String?
   weeklySummary     Boolean    @default(false)
   lastSummarySentOn DateTime?
+  showMeasurements  Boolean    @default(false)
+  showBmi           Boolean    @default(true)
+  showStreak        Boolean    @default(true)
+  showWeekSummary   Boolean    @default(true)
   createdAt         DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
