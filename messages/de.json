@@ -532,6 +532,7 @@
   "name_required": "Name ist erforderlich",
   "name_too_long": "Der Name ist zu lang",
   "unable_sign_in": "Anmeldung nicht möglich",
+  "unable_sign_out": "Abmelden nicht möglich. Bitte versuche es erneut.",
   "auth_error_invalid_credentials": "E-Mail oder Passwort ist falsch",
   "auth_error_email_not_verified": "Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest.",
   "auth_error_too_many_requests": "Zu viele Versuche. Bitte versuche es später erneut.",

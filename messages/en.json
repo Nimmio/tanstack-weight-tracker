@@ -532,6 +532,7 @@
   "name_required": "Name is required",
   "name_too_long": "Name is too long",
   "unable_sign_in": "Unable to sign in",
+  "unable_sign_out": "Unable to sign out. Please try again.",
   "auth_error_invalid_credentials": "Invalid email or password",
   "auth_error_email_not_verified": "Please verify your email address before signing in.",
   "auth_error_too_many_requests": "Too many attempts. Please try again later.",
