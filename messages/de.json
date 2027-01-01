@@ -214,7 +214,7 @@
   "photo_filter_empty": "Keine Fotos für diesen Filter.",
   "add_note": "Notiz hinzufügen",
   "hide_note": "Notiz ausblenden",
-  "already_logged": "Du hast am diesem Datum bereits {weight} eingetragen. Speichern ersetzt den Eintrag.",
+  "already_logged": "Du hast an diesem Datum bereits {weight} eingetragen. Speichern ersetzt den Eintrag.",
   "decrease_weight": "Gewicht um {step} verringern",
   "increase_weight": "Gewicht um {step} erhöhen",
   "weight_required": "Gib ein Gewicht in {unit} ein",
@@ -634,5 +634,16 @@
   ],
   "email_summary_goal_progress": "Zielfortschritt: {percent}%",
   "email_summary_log_link": "Diese Woche eintragen: {url}",
-  "email_summary_unsubscribe": "Abmelden: {url}"
+  "email_summary_unsubscribe": "Abmelden: {url}",
+  "goal_in_band": "Im Zielband",
+  "goal_new_phase": "Neue Phase beginnen",
+  "goal_direction_hint_bulk": "Dieses Ziel liegt über deinem Ausgangsgewicht.",
+  "goal_direction_hint_cut": "Dieses Ziel liegt unter deinem Ausgangsgewicht.",
+  "goal_direction_switch": "Zu „{type}“ wechseln",
+  "measurements_list_title": "Erfasste Werte",
+  "measurement_already_logged": "An diesem Datum ist bereits {value} gespeichert. Speichern ersetzt den Wert.",
+  "measurement_delete_aria": "{type} vom {date} löschen",
+  "measurement_deleted": "Messung gelöscht",
+  "measurement_delete_error": "Messung konnte nicht gelöscht werden",
+  "import_unit_from_header": "Einheit aus der Kopfzeile übernommen. Du kannst sie ändern."
 }

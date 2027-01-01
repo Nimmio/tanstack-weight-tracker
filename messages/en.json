@@ -634,5 +634,16 @@
   ],
   "email_summary_goal_progress": "Goal progress: {percent}%",
   "email_summary_log_link": "Log this week: {url}",
-  "email_summary_unsubscribe": "Unsubscribe: {url}"
+  "email_summary_unsubscribe": "Unsubscribe: {url}",
+  "goal_in_band": "Within target band",
+  "goal_new_phase": "Start a new phase",
+  "goal_direction_hint_bulk": "This target is above your starting weight.",
+  "goal_direction_hint_cut": "This target is below your starting weight.",
+  "goal_direction_switch": "Switch to \"{type}\"",
+  "measurements_list_title": "Recorded values",
+  "measurement_already_logged": "You already saved {value} on this date. Saving will replace it.",
+  "measurement_delete_aria": "Delete {type} from {date}",
+  "measurement_deleted": "Measurement deleted",
+  "measurement_delete_error": "Unable to delete measurement",
+  "import_unit_from_header": "Unit taken from the column header. You can change it."
 }
