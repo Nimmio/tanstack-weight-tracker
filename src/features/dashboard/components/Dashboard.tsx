@@ -73,12 +73,18 @@ function RecentEntries({
 	);
 }
 
+type DashboardProps = {
+	/** Whether the server can send email, which reminders depend on. */
+	emailConfigured?: boolean;
+};
+
 /**
  * Authenticated dashboard with stats, chart, recent entries, and recent photos.
  *
+ * @param props.emailConfigured - Whether the server can send email.
  * @returns The dashboard content.
  */
-export function Dashboard() {
+export function Dashboard({ emailConfigured = false }: DashboardProps) {
 	const weights = useWeights();
 	const goal = useGoal();
 	const goals = useGoals();
@@ -205,6 +211,7 @@ export function Dashboard() {
 						entryCount={entries.length}
 						hasGoal={goalResolved ? Boolean(goalData) : true}
 						showHeightStep={sections.showBmi}
+						showReminderStep={emailConfigured}
 						onOpenGoal={() => openGoal()}
 					/>
 					<section aria-labelledby="dashboard-stats-heading">

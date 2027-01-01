@@ -279,6 +279,16 @@ describe("Dashboard", () => {
 		expect(screen.queryByText("Week summary")).not.toBeInTheDocument();
 	});
 
+	it("suggests email reminders only when the server can send email", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		const { rerender } = render(<Dashboard emailConfigured />);
+		expect(screen.getByText(/email reminders/)).toBeInTheDocument();
+
+		rerender(<Dashboard emailConfigured={false} />);
+		expect(screen.getByText("Next steps")).toBeInTheDocument();
+		expect(screen.queryByText(/email reminders/)).not.toBeInTheDocument();
+	});
+
 	it("shows a layout skeleton while the core queries load", () => {
 		mocks.weights = { ...emptyQuery(), isLoading: true, data: undefined };
 		mocks.goal = {
