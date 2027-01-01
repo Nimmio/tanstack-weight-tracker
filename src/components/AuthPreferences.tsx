@@ -8,9 +8,10 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { chooseLocale } from "#/lib/locale-preference";
 import { getInitialMode, setThemeMode, type ThemeMode } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
-import { getLocale, setLocale } from "#/paraglide/runtime";
+import { getLocale } from "#/paraglide/runtime";
 
 const THEME_LABELS: Record<ThemeMode, () => string> = {
 	auto: m.theme_system,
@@ -49,7 +50,7 @@ export function AuthPreferences() {
 					<DropdownMenuRadioGroup
 						value={getLocale()}
 						onValueChange={(value) => {
-							void setLocale(value as "en" | "de");
+							chooseLocale(value as "en" | "de");
 						}}
 					>
 						<DropdownMenuRadioItem value="en">

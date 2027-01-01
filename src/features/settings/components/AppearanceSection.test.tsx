@@ -100,6 +100,10 @@ describe("AppearanceSection", () => {
 
 		expect(mocks.setLocale).toHaveBeenCalledWith("de");
 		expect(mocks.updateLocale).toHaveBeenCalledWith({ locale: "de" });
+		// Switching reloads the page, so the save has to start first.
+		expect(mocks.updateLocale.mock.invocationCallOrder[0]).toBeLessThan(
+			mocks.setLocale.mock.invocationCallOrder[0],
+		);
 		expect(german).toHaveAttribute("aria-checked", "true");
 		expect(english).toHaveAttribute("aria-checked", "false");
 	});

@@ -19,6 +19,7 @@ import {
 } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { authClient } from "#/lib/auth-client";
+import { chooseLocale } from "#/lib/locale-preference";
 import {
 	applyThemeMode,
 	getInitialMode,
@@ -26,7 +27,7 @@ import {
 	type ThemeMode,
 } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
-import { getLocale, setLocale } from "#/paraglide/runtime";
+import { getLocale } from "#/paraglide/runtime";
 
 /**
  * Avatar dropdown with the account's preferences: unit, language, theme, and
@@ -127,13 +128,14 @@ export function AccountMenu() {
 					value={getLocale()}
 					onValueChange={(value) => {
 						if (value !== "en" && value !== "de") return;
-						void setLocale(value);
-						// Best effort persistence: a failed save must not undo the switch.
+						// Save first because switching reloads the page. Best effort: a
+						// failed save must not prevent the switch.
 						try {
 							updateLocale.mutate({ locale: value });
 						} catch {
 							// Keep the immediate language switch even if persistence fails.
 						}
+						chooseLocale(value);
 					}}
 				>
 					<DropdownMenuRadioItem value="en">

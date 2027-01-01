@@ -19,7 +19,13 @@ export default function Header() {
 	const isPublic = isPublicPath(pathname);
 
 	return (
-		<header className="sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
+		<header className="sticky top-0 z-50 border-b border-[var(--line)] px-4">
+			{/* The blur needs its own layer: a backdrop-filter on the header itself
+			    would become the containing block of the fixed mobile add button. */}
+			<div
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-0 -z-10 bg-[var(--header-bg)] backdrop-blur-lg"
+			/>
 			<nav
 				aria-label={m.nav_primary()}
 				className="page-wrap flex items-center gap-x-2 py-2 sm:gap-x-4"

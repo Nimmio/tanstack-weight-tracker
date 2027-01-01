@@ -7,9 +7,10 @@ import {
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
+import { chooseLocale } from "#/lib/locale-preference";
 import { getInitialMode, setThemeMode, type ThemeMode } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
-import { getLocale, setLocale } from "#/paraglide/runtime";
+import { getLocale } from "#/paraglide/runtime";
 import { HeightForm } from "./HeightForm";
 import { SettingsSection } from "./SettingsSection";
 import { UnitToggle } from "./UnitToggle";
@@ -45,13 +46,14 @@ export function AppearanceSection() {
 	const changeLocale = (next: string) => {
 		if (next !== "en" && next !== "de") return;
 		setLocaleState(next);
-		void Promise.resolve(setLocale(next));
-		// Best effort persistence: a failed save must not undo the locale switch.
+		// Save first because switching reloads the page. Best effort: a failed save
+		// must not prevent the switch.
 		try {
 			updateLocale.mutate({ locale: next });
 		} catch {
 			// Keep the immediate language switch even if persistence fails.
 		}
+		chooseLocale(next);
 	};
 
 	const changeTheme = (next: string) => {
