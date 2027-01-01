@@ -5,7 +5,6 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle,
 } from "#/components/ui/card";
 import { LoginForm } from "#/features/auth/components/LoginForm";
 import { getAuthConfig } from "#/features/auth/server/config";
@@ -41,7 +40,7 @@ function LoginPage() {
 			</div>
 			<Card className="w-full max-w-md">
 				<CardHeader>
-					<CardTitle>{m.sign_in_title()}</CardTitle>
+					<h1 className="leading-none font-semibold">{m.sign_in_title()}</h1>
 					<CardDescription>{m.signin_description()}</CardDescription>
 				</CardHeader>
 				<CardContent>

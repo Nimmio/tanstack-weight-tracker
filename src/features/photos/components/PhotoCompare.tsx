@@ -19,6 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
+import { useFocusReturn } from "#/hooks/use-focus-return";
 import { parseIsoDate } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
@@ -128,6 +129,7 @@ export function PhotoCompare() {
 	const [rightId, setRightId] = useState("");
 	const [view, setView] = useState<"side" | "slider">("side");
 	const [slider, setSlider] = useState(50);
+	const { onCloseAutoFocus } = useFocusReturn(open);
 
 	useEffect(() => {
 		if (!open || photos.length < 2) {
@@ -182,7 +184,10 @@ export function PhotoCompare() {
 			</Button>
 
 			<Dialog open={open} onOpenChange={setOpen}>
-				<DialogContent className="max-w-3xl">
+				<DialogContent
+					className="max-w-3xl"
+					onCloseAutoFocus={onCloseAutoFocus}
+				>
 					<DialogHeader>
 						<DialogTitle>{m.compare()}</DialogTitle>
 						<DialogDescription>{m.compare_hint()}</DialogDescription>
@@ -244,6 +249,8 @@ export function PhotoCompare() {
 											alt={m.photo_alt({
 												date: formatDate(left.takenOn, "long"),
 											})}
+											loading="lazy"
+											decoding="async"
 											className="aspect-[3/4] w-full rounded-lg border object-cover"
 										/>
 										<PhotoMeta
@@ -265,6 +272,8 @@ export function PhotoCompare() {
 											alt={m.photo_alt({
 												date: formatDate(right.takenOn, "long"),
 											})}
+											loading="lazy"
+											decoding="async"
 											className="aspect-[3/4] w-full rounded-lg border object-cover"
 										/>
 										<PhotoMeta
@@ -285,6 +294,8 @@ export function PhotoCompare() {
 										alt={m.photo_alt({
 											date: formatDate(right.takenOn, "long"),
 										})}
+										loading="lazy"
+										decoding="async"
 										className="aspect-[3/4] w-full object-cover"
 									/>
 								) : null}
@@ -294,6 +305,8 @@ export function PhotoCompare() {
 										alt={m.photo_alt({
 											date: formatDate(left.takenOn, "long"),
 										})}
+										loading="lazy"
+										decoding="async"
 										className="pointer-events-none absolute inset-0 h-full w-full object-cover"
 										style={{
 											clipPath: `inset(0 ${100 - slider}% 0 0)`,

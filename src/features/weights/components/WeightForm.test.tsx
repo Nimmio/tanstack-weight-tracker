@@ -103,6 +103,28 @@ describe("WeightForm", () => {
 		).toBeInTheDocument();
 	});
 
+	it("localizes the stepper labels with the display unit", () => {
+		const { unmount } = render(<WeightForm unit="LB" onSubmit={vi.fn()} />);
+
+		expect(
+			screen.getByRole("button", { name: "Decrease weight by 0.1 lb" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Increase weight by 0.1 lb" }),
+		).toBeInTheDocument();
+		unmount();
+
+		overwriteGetLocale(() => "de");
+		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+
+		expect(
+			screen.getByRole("button", { name: "Gewicht um 0.1 kg verringern" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Gewicht um 0.1 kg erhöhen" }),
+		).toBeInTheDocument();
+	});
+
 	it("shows initial values in the selected unit", () => {
 		render(
 			<WeightForm

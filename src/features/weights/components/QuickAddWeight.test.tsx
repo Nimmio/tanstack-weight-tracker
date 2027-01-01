@@ -139,6 +139,29 @@ describe("QuickAddWeight", () => {
 		);
 	});
 
+	it("returns focus to the form when the replace prompt is cancelled", async () => {
+		mocks.entries = [
+			{
+				id: "entry-1",
+				date: todayIso(),
+				weightKg: 70,
+				note: null,
+				createdAt: "2026-01-01T00:00:00.000Z",
+				updatedAt: "2026-01-01T00:00:00.000Z",
+			},
+		];
+		renderOpen();
+
+		const save = screen.getByRole("button", { name: "Save weight" });
+		save.focus();
+		fireEvent.click(save);
+		expect(await screen.findByText("Update instead?")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		await waitFor(() => expect(save).toHaveFocus());
+	});
+
 	it("renders the form when opened", async () => {
 		mocks.entries = [];
 		renderOpen();

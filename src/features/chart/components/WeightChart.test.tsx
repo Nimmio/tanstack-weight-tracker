@@ -332,6 +332,48 @@ describe("WeightChart", () => {
 		expect(screen.getByRole("radio", { name: "All" })).toBeInTheDocument();
 	});
 
+	it("renders photo markers as focusable buttons with a focus style", () => {
+		const onPhotoDayClick = vi.fn();
+		render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 75),
+					chartEntry("e2", "2026-01-08", 74),
+					chartEntry("e3", "2026-01-15", 73),
+				]}
+				photos={[
+					{
+						id: "p1",
+						s3Key: "users/user-a/photos/p1.jpg",
+						takenOn: "2026-01-08",
+						weightEntryId: null,
+						angle: null,
+						note: null,
+						contentType: "image/jpeg",
+						sizeBytes: 100,
+						createdAt: "2026-01-08T00:00:00.000Z",
+						url: "https://signed.example/p1",
+					},
+				]}
+				goal={null}
+				unit="KG"
+				onPhotoDayClick={onPhotoDayClick}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		const marker = screen.getByRole("button", {
+			name: "Show photos from January 8, 2026",
+		});
+		expect(marker).toHaveAttribute("tabindex", "0");
+		expect(marker).toHaveClass("chart-photo-marker");
+		fireEvent.keyDown(marker, { key: "Enter" });
+		expect(onPhotoDayClick).toHaveBeenCalledWith(
+			"2026-01-08",
+			expect.any(Array),
+		);
+	});
+
 	it("shows an empty state without data", () => {
 		render(<WeightChart entries={[]} photos={[]} goal={null} unit="KG" />);
 		expect(

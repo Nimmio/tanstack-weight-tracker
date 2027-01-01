@@ -4,7 +4,6 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle,
 } from "#/components/ui/card";
 import { ForgotPasswordForm } from "#/features/auth/components/ForgotPasswordForm";
 import { getAuthConfig } from "#/features/auth/server/config";
@@ -34,7 +33,9 @@ function ForgotPasswordPage() {
 		>
 			<Card className="w-full max-w-md">
 				<CardHeader>
-					<CardTitle>{m.forgot_password_title()}</CardTitle>
+					<h1 className="leading-none font-semibold">
+						{m.forgot_password_title()}
+					</h1>
 					<CardDescription>
 						{emailEnabled
 							? m.forgot_password_description()

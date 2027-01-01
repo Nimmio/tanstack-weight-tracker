@@ -91,7 +91,8 @@ export function PhotoPicker({
 							<img
 								src={previewUrls[index]}
 								alt={m.photo_preview_alt()}
-								className="max-h-56 w-full rounded-lg border object-cover"
+								decoding="async"
+								className="aspect-[3/4] max-h-56 w-full rounded-lg border object-cover"
 							/>
 							<Button
 								type="button"

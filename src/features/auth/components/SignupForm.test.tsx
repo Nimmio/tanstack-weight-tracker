@@ -147,7 +147,10 @@ describe("SignupForm", () => {
 			});
 		});
 		expect(
-			await screen.findByRole("heading", { name: "Check your email" }),
+			await screen.findByRole("heading", {
+				level: 1,
+				name: "Check your email",
+			}),
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(/We sent a verification link to ada@example.com/),

@@ -24,7 +24,8 @@ export function photosQueryOptions(userId: string) {
 	return queryOptions({
 		queryKey: photosKeys.list(userId),
 		queryFn: () => listPhotos(),
-		staleTime: 4 * 60 * 1000,
+		// Presigned GET URLs live for 300s; keep data stale well before they expire.
+		staleTime: 2 * 60 * 1000,
 	});
 }
 

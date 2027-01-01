@@ -125,7 +125,9 @@ describe("GoalDialog", () => {
 		expect(
 			screen.getByRole("heading", { name: "Start a new goal" }),
 		).toBeInTheDocument();
-		expect(screen.getByText("Goal history")).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Goal history" }),
+		).toBeInTheDocument();
 		expect(screen.getAllByText("Maintain").length).toBeGreaterThan(1);
 		expect(screen.getByText("75.0 kg ± 1.0 kg")).toBeInTheDocument();
 

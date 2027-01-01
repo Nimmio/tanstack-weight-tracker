@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PhotoDayDialog } from "./PhotoDayDialog";
 
@@ -38,5 +38,45 @@ describe("PhotoDayDialog", () => {
 		render(<PhotoDayDialog date={null} photos={[]} onOpenChange={vi.fn()} />);
 
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("decodes images asynchronously and reserves their aspect ratio", () => {
+		render(
+			<PhotoDayDialog
+				date="2026-01-01"
+				photos={[photo]}
+				onOpenChange={vi.fn()}
+			/>,
+		);
+
+		const image = screen.getByRole("img", {
+			name: "Progress on January 1, 2026",
+		});
+		expect(image).toHaveAttribute("decoding", "async");
+		expect(image).toHaveAttribute("width", "300");
+		expect(image).toHaveAttribute("height", "400");
+	});
+
+	it("returns focus to the chart trigger after closing", async () => {
+		const trigger = document.createElement("button");
+		document.body.append(trigger);
+		const { rerender } = render(
+			<PhotoDayDialog date={null} photos={[]} onOpenChange={vi.fn()} />,
+		);
+		trigger.focus();
+
+		rerender(
+			<PhotoDayDialog
+				date="2026-01-01"
+				photos={[photo]}
+				onOpenChange={vi.fn()}
+			/>,
+		);
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+		rerender(<PhotoDayDialog date={null} photos={[]} onOpenChange={vi.fn()} />);
+
+		await waitFor(() => expect(trigger).toHaveFocus());
+		trigger.remove();
 	});
 });

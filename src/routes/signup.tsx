@@ -5,7 +5,6 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle,
 } from "#/components/ui/card";
 import { SignupForm } from "#/features/auth/components/SignupForm";
 import { getAuthConfig } from "#/features/auth/server/config";
@@ -32,7 +31,7 @@ function SignupPage() {
 			>
 				<Card className="w-full max-w-md">
 					<CardHeader>
-						<CardTitle>{m.signup_title()}</CardTitle>
+						<h1 className="leading-none font-semibold">{m.signup_title()}</h1>
 						<CardDescription>{m.signup_disabled_description()}</CardDescription>
 					</CardHeader>
 				</Card>
@@ -56,7 +55,7 @@ function SignupPage() {
 			</div>
 			<Card className="w-full max-w-md">
 				<CardHeader>
-					<CardTitle>{m.signup_title()}</CardTitle>
+					<h1 className="leading-none font-semibold">{m.signup_title()}</h1>
 					<CardDescription>{m.signup_description()}</CardDescription>
 				</CardHeader>
 				<CardContent>

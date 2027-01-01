@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoCompare, pickDefaultComparePair } from "./PhotoCompare";
 
@@ -128,6 +128,21 @@ describe("PhotoCompare", () => {
 				{ id: "old", angle: undefined },
 			]),
 		).toEqual({ leftId: "old", rightId: "new" });
+	});
+
+	it("returns focus to the compare button after closing the dialog", async () => {
+		render(<PhotoCompare />);
+		const trigger = screen.getByRole("button", { name: "Compare" });
+		trigger.focus();
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+
+		fireEvent.keyDown(dialog, { key: "Escape" });
+
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 
 	it("is disabled with fewer than two photos", () => {

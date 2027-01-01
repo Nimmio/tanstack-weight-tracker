@@ -4,7 +4,6 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle,
 } from "#/components/ui/card";
 import { ResetPasswordForm } from "#/features/auth/components/ResetPasswordForm";
 import { m } from "#/paraglide/messages";
@@ -36,7 +35,9 @@ function ResetPasswordPage() {
 		>
 			<Card className="w-full max-w-md">
 				<CardHeader>
-					<CardTitle>{m.reset_password_title()}</CardTitle>
+					<h1 className="leading-none font-semibold">
+						{m.reset_password_title()}
+					</h1>
 					{token ? (
 						<CardDescription>{m.reset_password_description()}</CardDescription>
 					) : null}

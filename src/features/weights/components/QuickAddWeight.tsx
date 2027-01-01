@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "#/components/ResponsiveDialog";
 import {
@@ -15,6 +15,7 @@ import {
 import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
+import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
@@ -46,6 +47,8 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	const createWeight = useCreateWeight();
 	const updateWeight = useUpdateWeight();
 	const isSubmitting = createWeight.isPending || updateWeight.isPending;
+	const confirmFocus = useFocusReturn(confirmOpen);
+	const confirmedRef = useRef(false);
 
 	const resetFlow = () => {
 		onOpenChange(false);
@@ -88,6 +91,12 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		const existing = entries.find((entry) => entry.date === entryValues.date);
 
 		if (existing) {
+			confirmFocus.remember(
+				document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: null,
+			);
+			confirmedRef.current = false;
 			setPendingValues(values);
 			setPendingId(existing.id);
 			setConfirmOpen(true);
@@ -113,6 +122,7 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 			...entryValues,
 		});
 		toast.success(m.weight_updated());
+		confirmedRef.current = true;
 		resetFlow();
 		if (photoFile) {
 			await uploadPhotoWithRetry(photoFile, entryValues.date, updated.id);
@@ -143,7 +153,16 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 			</ResponsiveDialog>
 
 			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-				<AlertDialogContent>
+				<AlertDialogContent
+					onCloseAutoFocus={(event) => {
+						if (confirmedRef.current) {
+							// The whole flow closes; the outer dialog restores focus.
+							event.preventDefault();
+							return;
+						}
+						confirmFocus.onCloseAutoFocus(event);
+					}}
+				>
 					<AlertDialogHeader>
 						<AlertDialogTitle>{m.update_instead()}</AlertDialogTitle>
 						<AlertDialogDescription>

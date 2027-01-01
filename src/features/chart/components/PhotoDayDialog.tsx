@@ -6,6 +6,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
+import { useFocusReturn } from "#/hooks/use-focus-return";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 
@@ -28,9 +29,11 @@ export function PhotoDayDialog({
 	photos,
 	onOpenChange,
 }: PhotoDayDialogProps) {
+	const { onCloseAutoFocus } = useFocusReturn(Boolean(date));
+
 	return (
 		<Dialog open={Boolean(date)} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-2xl">
+			<DialogContent className="max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
 				<DialogHeader>
 					<DialogTitle>
 						{date ? formatDate(date, "long") : m.photos()}
@@ -47,7 +50,10 @@ export function PhotoDayDialog({
 							key={photo.id}
 							src={photo.url}
 							alt={m.photo_alt({ date: formatDate(photo.takenOn, "long") })}
+							width={300}
+							height={400}
 							loading="lazy"
+							decoding="async"
 							className="aspect-[3/4] w-full rounded-lg object-cover"
 						/>
 					))}

@@ -59,8 +59,59 @@ const staticFileCacheRules = Object.fromEntries(
 	]),
 );
 
+/**
+ * Splits large, rarely changing vendor groups into long-cached chunks. Radix,
+ * TanStack, the calendar/date picker, and Paraglide messages stay on automatic
+ * chunking: grouping all Radix primitives pulled route-only dialogs/selects
+ * into the initial chunk, grouping TanStack made Rolldown inline the other
+ * vendor groups back into the entry, the lazy calendar must keep its chunk, and
+ * each route already imports only the Paraglide message modules it renders.
+ *
+ * @param id - Absolute module id.
+ * @returns Chunk name for grouped vendor modules, otherwise undefined.
+ */
+function manualChunks(id: string): string | undefined {
+	if (!id.includes("node_modules")) {
+		return undefined;
+	}
+	if (
+		id.includes("/node_modules/react/") ||
+		id.includes("/node_modules/react-dom/") ||
+		id.includes("/node_modules/scheduler/")
+	) {
+		return "vendor-react";
+	}
+	if (id.includes("/node_modules/zod/")) {
+		return "vendor-zod";
+	}
+	if (
+		id.includes("/node_modules/better-auth/") ||
+		id.includes("/node_modules/@better-auth/") ||
+		id.includes("/node_modules/better-call/") ||
+		id.includes("/node_modules/@better-fetch/")
+	) {
+		return "vendor-auth";
+	}
+	if (
+		id.includes("/node_modules/sonner/") ||
+		id.includes("/node_modules/tailwind-merge/") ||
+		id.includes("/node_modules/cn/") ||
+		id.includes("/node_modules/clsx/")
+	) {
+		return "vendor-ui";
+	}
+	return undefined;
+}
+
 const config = defineConfig({
 	resolve: { tsconfigPaths: true },
+	build: {
+		rollupOptions: {
+			output: {
+				manualChunks,
+			},
+		},
+	},
 	plugins: [
 		devtools(),
 		paraglideVitePlugin({

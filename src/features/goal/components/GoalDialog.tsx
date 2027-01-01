@@ -10,6 +10,7 @@ import {
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
+import { useFocusReturn } from "#/hooks/use-focus-return";
 import { formatDate } from "#/lib/format";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
@@ -72,10 +73,14 @@ export function GoalDialog({
 	const oldestWeight = entries[entries.length - 1]?.weightKg;
 	const currentWeight = entries[0]?.weightKg;
 	const submitting = upsert.isPending || startNewGoal.isPending;
+	const { onCloseAutoFocus } = useFocusReturn(open);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[85vh] overflow-y-auto">
+			<DialogContent
+				className="max-h-[85vh] overflow-y-auto"
+				onCloseAutoFocus={onCloseAutoFocus}
+			>
 				<DialogHeader>
 					<DialogTitle>
 						{startNew
@@ -113,7 +118,7 @@ export function GoalDialog({
 
 				{goals.length > 0 ? (
 					<section className="space-y-2 border-t pt-4">
-						<h3 className="text-sm font-medium">{m.goal_history_title()}</h3>
+						<h2 className="text-sm font-medium">{m.goal_history_title()}</h2>
 						<ul className="space-y-2">
 							{goals.map((item) => (
 								<li

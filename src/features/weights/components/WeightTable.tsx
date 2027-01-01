@@ -33,6 +33,7 @@ import { photosKeys, usePhotos } from "#/features/photos/queries";
 import { relinkPhotos } from "#/features/photos/server/photos";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
 import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
@@ -65,6 +66,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
 	const photos = usePhotos().data ?? [];
+	const { onCloseAutoFocus } = useFocusReturn(Boolean(editing));
 
 	const changeFor = useCallback(
 		(entry: WeightEntryDto) => {
@@ -345,7 +347,7 @@ export function WeightTable({ entries, unit }: WeightTableProps) {
 				open={Boolean(editing)}
 				onOpenChange={(open) => !open && setEditing(null)}
 			>
-				<DialogContent>
+				<DialogContent onCloseAutoFocus={onCloseAutoFocus}>
 					<DialogHeader>
 						<DialogTitle>{m.edit_weight()}</DialogTitle>
 						<DialogDescription>{m.edit_weight_description()}</DialogDescription>

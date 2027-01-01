@@ -1,17 +1,25 @@
 import { CalendarDays } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { Matcher } from "react-day-picker";
 import { Button } from "#/components/ui/button";
-import { Calendar } from "#/components/ui/calendar";
 import { Label } from "#/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "#/components/ui/popover";
+import { Skeleton } from "#/components/ui/skeleton";
 import { formatIsoDate, parseIsoDate, todayIso } from "#/lib/dates";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
+
+// react-day-picker and date-fns formatting are sizeable; load them on the
+// first calendar open instead of with every page that renders a date field.
+const Calendar = lazy(() =>
+	import("#/components/ui/calendar").then((module) => ({
+		default: module.Calendar,
+	})),
+);
 
 type DatePickerFieldProps = {
 	id: string;
@@ -78,19 +86,21 @@ export function DatePickerField({
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent className="z-[60] w-auto p-0" align="start">
-					<Calendar
-						mode="single"
-						defaultMonth={value ? parseIsoDate(value) : undefined}
-						selected={value ? parseIsoDate(value) : undefined}
-						onSelect={(next) => {
-							if (next) {
-								onChange(formatIsoDate(next));
-								setOpen(false);
-							}
-						}}
-						disabled={disabled}
-						autoFocus
-					/>
+					<Suspense fallback={<Skeleton className="h-[280px] w-[280px]" />}>
+						<Calendar
+							mode="single"
+							defaultMonth={value ? parseIsoDate(value) : undefined}
+							selected={value ? parseIsoDate(value) : undefined}
+							onSelect={(next) => {
+								if (next) {
+									onChange(formatIsoDate(next));
+									setOpen(false);
+								}
+							}}
+							disabled={disabled}
+							autoFocus
+						/>
+					</Suspense>
 				</PopoverContent>
 			</Popover>
 		</div>

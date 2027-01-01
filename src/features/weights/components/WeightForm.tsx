@@ -75,9 +75,12 @@ export function WeightForm({
 	const [photoFiles, setPhotoFiles] = useState<File[]>([]);
 
 	const existing = existingEntries.find((entry) => entry.date === date);
+	const stepSize = 0.1;
+	const stepLabel = `${stepSize} ${unitSymbol(unit)}`;
 	const step = (direction: 1 | -1) => {
 		const current = Number(weight.replace(",", "."));
-		const next = (Number.isFinite(current) ? current : 0) + direction * 0.1;
+		const next =
+			(Number.isFinite(current) ? current : 0) + direction * stepSize;
 		setWeight(String(Math.max(0, Math.round(next * 10) / 10)));
 	};
 
@@ -150,7 +153,7 @@ export function WeightForm({
 							variant="outline"
 							size="icon"
 							onClick={() => step(-1)}
-							aria-label="-0.1"
+							aria-label={m.decrease_weight({ step: stepLabel })}
 						>
 							<Minus className="size-4" aria-hidden="true" />
 						</Button>
@@ -179,7 +182,7 @@ export function WeightForm({
 							variant="outline"
 							size="icon"
 							onClick={() => step(1)}
-							aria-label="+0.1"
+							aria-label={m.increase_weight({ step: stepLabel })}
 						>
 							<Plus className="size-4" aria-hidden="true" />
 						</Button>

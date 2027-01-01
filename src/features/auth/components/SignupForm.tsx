@@ -114,9 +114,9 @@ export function SignupForm({
 	if (submittedEmail) {
 		return (
 			<div className="space-y-4 text-center">
-				<h2 className="text-xl font-semibold text-foreground">
+				<h1 className="text-xl font-semibold text-foreground">
 					{m.check_email_title()}
-				</h2>
+				</h1>
 				<p className="text-sm text-muted-foreground">
 					{m.check_email_body({ email: submittedEmail })}
 				</p>

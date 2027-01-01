@@ -9,17 +9,11 @@ import {
 	YAxis,
 } from "recharts";
 import type { AxisDomain } from "recharts/types/util/types";
-import { Button } from "#/components/ui/button";
 import {
 	type ChartConfig,
 	ChartContainer,
 	ChartTooltip,
 } from "#/components/ui/chart";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "#/components/ui/popover";
 import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
@@ -32,6 +26,8 @@ import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { buildSeries, type ChartPoint } from "../buildSeries";
+import { ChartPhotoMarker } from "./ChartPhotoMarker";
+import { WeightChartPhotoDays } from "./WeightChartPhotoDays";
 import { WeightTooltipContent } from "./WeightTooltip";
 
 export type RangeKey = "30" | "90" | "365" | "all";
@@ -374,27 +370,11 @@ export function WeightChart({
 								const point = props.payload as ChartPoint;
 								if (point?.photos?.length && onPhotoDayClick) {
 									return (
-										// biome-ignore lint/a11y/useSemanticElements: SVG chart markers cannot be button elements
-										<circle
+										<ChartPhotoMarker
+											point={point}
 											cx={props.cx}
 											cy={props.cy}
-											r={7}
-											fill="var(--chart-2)"
-											stroke="var(--background)"
-											strokeWidth={2}
-											role="button"
-											tabIndex={0}
-											aria-label={m.photo_marker({
-												date: formatDate(point.date, "long"),
-											})}
-											className="cursor-pointer"
-											onClick={() => openPhotoDay(point)}
-											onKeyDown={(event) => {
-												if (event.key === "Enter" || event.key === " ") {
-													event.preventDefault();
-													openPhotoDay(point);
-												}
-											}}
+											onActivate={openPhotoDay}
 										/>
 									);
 								}
@@ -431,52 +411,7 @@ export function WeightChart({
 			) : null}
 
 			{onPhotoDayClick && photoPoints.length > 0 ? (
-				<div className="flex flex-wrap items-center gap-2 text-sm">
-					<span className="text-muted-foreground">{m.photo_days()}</span>
-					{photoPoints.length <= 4 ? (
-						photoPoints.map((point) => (
-							<Button
-								key={point.date}
-								type="button"
-								variant="outline"
-								size="sm"
-								aria-label={m.open_photos_from({
-									date: formatDate(point.date, "long"),
-								})}
-								onClick={() => openPhotoDay(point)}
-							>
-								{formatDate(point.date, "medium")}
-							</Button>
-						))
-					) : (
-						<Popover>
-							<PopoverTrigger asChild>
-								<Button type="button" variant="outline" size="sm">
-									{m.n_photo_days({ count: photoPoints.length })}
-								</Button>
-							</PopoverTrigger>
-							<PopoverContent align="start" className="w-60 p-1">
-								<div className="flex flex-col">
-									{photoPoints.map((point) => (
-										<Button
-											key={point.date}
-											type="button"
-											variant="ghost"
-											size="sm"
-											className="justify-start"
-											aria-label={m.open_photos_from({
-												date: formatDate(point.date, "long"),
-											})}
-											onClick={() => openPhotoDay(point)}
-										>
-											{formatDate(point.date, "medium")}
-										</Button>
-									))}
-								</div>
-							</PopoverContent>
-						</Popover>
-					)}
-				</div>
+				<WeightChartPhotoDays photoPoints={photoPoints} onOpen={openPhotoDay} />
 			) : null}
 		</div>
 	);

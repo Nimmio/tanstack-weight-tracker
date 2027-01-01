@@ -91,7 +91,49 @@ describe("PhotoGallery", () => {
 			name: "Progress on January 1, 2026",
 		});
 		expect(image).toHaveAttribute("loading", "lazy");
+		expect(image).toHaveAttribute("decoding", "async");
 		expect(image).toHaveAttribute("src", "https://signed.example/photo-1");
+	});
+
+	it("announces the photo position and keeps focus on the arrow buttons", async () => {
+		render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByText("Photo 1 of 2")).toBeInTheDocument();
+
+		const next = within(dialog).getByRole("button", { name: "Next" });
+		expect(next).toHaveAttribute("aria-disabled", "false");
+		next.focus();
+		fireEvent.click(next);
+
+		expect(within(dialog).getByText("Photo 2 of 2")).toBeInTheDocument();
+		expect(next).toHaveAttribute("aria-disabled", "true");
+		expect(next).not.toBeDisabled();
+		expect(next).toHaveFocus();
+
+		// Clicking the disabled edge is a no-op instead of wrapping around.
+		fireEvent.click(next);
+		expect(within(dialog).getByText("Photo 2 of 2")).toBeInTheDocument();
+	});
+
+	it("returns focus to the photo trigger when the lightbox closes", async () => {
+		render(<PhotoGallery />);
+		const trigger = screen.getByRole("button", {
+			name: /Progress on January 1, 2026/,
+		});
+		trigger.focus();
+		fireEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog");
+
+		fireEvent.keyDown(dialog, { key: "Escape" });
+
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		});
+		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 
 	it("opens the lightbox and updates the date", async () => {
