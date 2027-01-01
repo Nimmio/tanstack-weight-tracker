@@ -171,7 +171,7 @@ export function WeightForm({
 
 	return (
 		<form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-			<div className="max-h-[65dvh] space-y-4 overflow-y-auto px-1">
+			<div className="max-h-[min(65dvh,calc(80dvh-12rem))] space-y-4 overflow-y-auto px-1">
 				<div className="space-y-2">
 					<Label htmlFor="weight-value">
 						{m.weight()} ({unitSymbol(unit)})
@@ -310,7 +310,7 @@ export function WeightForm({
 				) : null}
 			</div>
 
-			<div className="sticky bottom-0 -mx-1 flex justify-end gap-2 border-t bg-background/95 px-1 pt-3 pb-1 backdrop-blur">
+			<div className="-mx-1 flex justify-end gap-2 border-t px-1 pt-3 pb-1">
 				{onCancel ? (
 					<Button type="button" variant="ghost" onClick={onCancel}>
 						{m.cancel()}
