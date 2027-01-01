@@ -39,7 +39,7 @@ function DashboardPage() {
 	const { emailConfigured } = Route.useLoaderData();
 
 	return (
-		<main id="main" className="page-wrap px-4 pb-8 pt-10">
+		<main id="main" className="page-wrap pb-8 pt-6 sm:pt-8">
 			<Dashboard emailConfigured={emailConfigured} />
 		</main>
 	);

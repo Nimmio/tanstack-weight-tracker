@@ -9,13 +9,13 @@ import { Skeleton } from "#/components/ui/skeleton";
  */
 export function DashboardSkeleton() {
 	return (
-		<div className="space-y-6">
-			<div className="flex items-center justify-between gap-3">
+		<div className="space-y-3 sm:space-y-4">
+			<div className="flex items-center justify-between gap-3 pb-2">
 				<Skeleton className="h-9 w-48" />
 				<Skeleton className="h-8 w-24" />
 			</div>
 
-			<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			<div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
 				<Skeleton className="col-span-2 h-32" />
 				<Skeleton className="h-24" />
 				<Skeleton className="h-24" />
@@ -24,7 +24,7 @@ export function DashboardSkeleton() {
 			</div>
 
 			<Card>
-				<CardContent className="space-y-3 pt-6">
+				<CardContent className="space-y-3">
 					<Skeleton className="h-5 w-32" />
 					<Skeleton className="h-[220px] w-full sm:h-[320px]" />
 				</CardContent>

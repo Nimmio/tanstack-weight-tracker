@@ -68,7 +68,7 @@ export function WeekSummaryCard({
 
 	return (
 		<Card>
-			<CardContent className="space-y-3 pt-6">
+			<CardContent className="space-y-2">
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div>
 						<h2 className="font-medium">{m.week_summary_title()}</h2>
@@ -81,6 +81,7 @@ export function WeekSummaryCard({
 						type="button"
 						variant="ghost"
 						size="icon"
+						className="-mt-2 -mr-2"
 						aria-label={m.week_summary_dismiss()}
 						onClick={dismiss}
 					>

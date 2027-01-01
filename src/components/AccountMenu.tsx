@@ -87,7 +87,7 @@ export function AccountMenu() {
 				<button
 					type="button"
 					aria-label={m.account_menu()}
-					className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] text-sm font-semibold text-foreground transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card text-sm font-semibold text-foreground transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					{initial}
 				</button>
@@ -164,7 +164,7 @@ export function AccountMenu() {
 
 				<DropdownMenuSeparator />
 				<DropdownMenuItem asChild>
-					<Link to="/settings" className="cursor-pointer">
+					<Link to="/settings" className="cursor-pointer text-foreground">
 						<Settings className="size-4" aria-hidden="true" />
 						{m.settings()}
 					</Link>

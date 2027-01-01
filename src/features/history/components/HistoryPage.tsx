@@ -79,7 +79,7 @@ export function HistoryPage() {
 	const initialError = weights.isError && !hasEntries;
 
 	return (
-		<main id="main" className="page-wrap space-y-6 px-4 pt-10 pb-8">
+		<main id="main" className="page-wrap space-y-6 pt-6 sm:pt-8 pb-8">
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.history()}
 			</h1>

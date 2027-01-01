@@ -19,7 +19,7 @@ export function ErrorFallback({ error, reset }: ErrorFallbackProps) {
 	return (
 		<main
 			id="main"
-			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center"
+			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"
 		>
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.error_title()}
@@ -50,7 +50,7 @@ export function NotFound() {
 	return (
 		<main
 			id="main"
-			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center"
+			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"
 		>
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.not_found_title()}

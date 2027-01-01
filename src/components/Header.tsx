@@ -19,12 +19,12 @@ export default function Header() {
 	const isPublic = isPublicPath(pathname);
 
 	return (
-		<header className="sticky top-0 z-50 border-b border-[var(--line)] px-4">
+		<header className="sticky top-0 z-50 border-b">
 			{/* The blur needs its own layer: a backdrop-filter on the header itself
 			    would become the containing block of the fixed mobile add button. */}
 			<div
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-0 -z-10 bg-[var(--header-bg)] backdrop-blur-lg"
+				className="pointer-events-none absolute inset-0 -z-10 bg-background/85 backdrop-blur-lg"
 			/>
 			<nav
 				aria-label={m.nav_primary()}
@@ -33,9 +33,9 @@ export default function Header() {
 				<Link
 					to="/"
 					aria-label={m.app_title()}
-					className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-foreground no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-4"
+					className="inline-flex min-h-10 min-w-0 shrink-0 items-center gap-2 rounded-md text-base font-semibold text-foreground no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:mr-4"
 				>
-					<span className="brand-dot h-2 w-2 shrink-0 rounded-full" />
+					<span className="brand-dot size-2.5 shrink-0 rounded-full" />
 					<span className="truncate">{m.app_title()}</span>
 				</Link>
 
@@ -71,7 +71,7 @@ export default function Header() {
 					{!isPublic && !session?.user ? (
 						<Link
 							to="/login"
-							className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium whitespace-nowrap shadow-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							className="inline-flex h-8 items-center rounded-md border bg-card px-3 text-sm font-medium whitespace-nowrap shadow-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						>
 							{m.sign_in()}
 						</Link>

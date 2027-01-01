@@ -222,7 +222,7 @@ export function StatsCards({
 		trailingCardCount % 2 === 1 ? "col-span-2 lg:col-span-4" : "col-span-2";
 
 	return (
-		<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+		<div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
 			<StatCard
 				className="col-span-2"
 				label={m.current_weight()}
@@ -369,7 +369,7 @@ export function StatsCards({
 				/>
 			) : (
 				<Card className={cn(lastCardClass, "border-dashed")}>
-					<CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+					<CardContent className="flex flex-wrap items-center justify-between gap-3">
 						<p className="text-sm text-muted-foreground">
 							{m.set_goal_prompt()}
 						</p>

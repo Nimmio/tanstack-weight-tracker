@@ -41,14 +41,14 @@ export function StatCard({
 	children,
 }: StatCardProps) {
 	return (
-		<Card className={className}>
-			<CardHeader className="px-4 pb-1 sm:px-6">
+		<Card className={cn("gap-2 py-4", className)}>
+			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
 					{Icon ? <Icon className="size-4" aria-hidden="true" /> : null}
 					{label}
 				</CardTitle>
 			</CardHeader>
-			<CardContent className="space-y-1 px-4 sm:px-6">
+			<CardContent className="space-y-1">
 				<p
 					className={cn(
 						"font-semibold tabular-nums",

@@ -169,7 +169,8 @@ export function ReminderSettingsCard({
 									}
 								}}
 								aria-label={m.reminders_weekdays()}
-								className="flex flex-wrap gap-1"
+								spacing={1}
+								className="flex-wrap"
 							>
 								{WEEKDAYS.map((day) => (
 									<ToggleGroupItem

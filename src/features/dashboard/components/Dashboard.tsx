@@ -53,7 +53,7 @@ function RecentEntries({
 	const changes = useMemo(() => computeChanges(entries), [entries]);
 
 	return (
-		<section className="space-y-3">
+		<section className="space-y-3 pt-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
 				<div className="flex items-center gap-2">
@@ -182,8 +182,8 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 	};
 
 	return (
-		<div className="space-y-6">
-			<div className="flex flex-wrap items-center justify-between gap-3">
+		<div className="space-y-3 sm:space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-3 pb-2">
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{greeting ? m.greeting({ name: greeting }) : m.your_progress()}
 				</h1>
@@ -242,7 +242,7 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 					{m.weight_trend()}
 				</h2>
 				<Card>
-					<CardContent className="space-y-3 pt-6">
+					<CardContent className="space-y-3">
 						<LazyWeightChart
 							entries={entries}
 							photoDays={photoDays.data ?? []}

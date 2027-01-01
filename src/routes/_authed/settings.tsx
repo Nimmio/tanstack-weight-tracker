@@ -28,7 +28,10 @@ function SettingsPage() {
 	const settings = useSettings();
 
 	return (
-		<main id="main" className="page-wrap max-w-2xl space-y-10 px-4 pt-10 pb-8">
+		<main
+			id="main"
+			className="page-wrap max-w-2xl space-y-10 pt-6 sm:pt-8 pb-8"
+		>
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.settings()}
 			</h1>

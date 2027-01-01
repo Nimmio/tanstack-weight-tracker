@@ -253,7 +253,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	return (
 		<>
 			<div className="hidden sm:block">
-				<div className="overflow-hidden rounded-lg border bg-card">
+				<div className="overflow-hidden rounded-xl border bg-card shadow-xs [&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-4">
 					<Table>
 						<TableHeader>
 							{table.getHeaderGroups().map((group) => (
@@ -263,7 +263,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											key={header.id}
 											className={
 												header.column.id === "actions"
-													? "sticky right-0 bg-card"
+													? "sticky right-0 bg-card text-right"
 													: undefined
 											}
 										>
@@ -308,37 +308,44 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 				</div>
 			</div>
 
-			<div className="space-y-2 sm:hidden">
+			<div className="sm:hidden">
 				{entries.length === 0 ? (
 					<div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
 						{m.no_entries_yet()}
 					</div>
 				) : (
-					entries.map((entry) => {
-						const change = changes.get(entry.id) ?? null;
-						return (
-							<div key={entry.id} className="rounded-lg border bg-card p-3">
-								<div className="flex items-center justify-between gap-2">
-									<span className="text-sm text-muted-foreground">
-										{formatDate(entry.date, "medium")}
-									</span>
-									<span className="font-medium tabular-nums">
-										{formatWeight(entry.weightKg, unit)}
-									</span>
-								</div>
-								<div className="mt-1 flex items-center justify-between gap-2">
-									<div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
-										{entry.note ? (
+					<div className="divide-y rounded-xl border bg-card shadow-xs">
+						{entries.map((entry) => {
+							const change = changes.get(entry.id) ?? null;
+							return (
+								<div
+									key={entry.id}
+									className="flex items-center gap-2 py-2 pr-2 pl-4"
+								>
+									<div className="min-w-0 flex-1 space-y-0.5">
+										<div className="flex items-baseline justify-between gap-2">
+											<span className="text-sm">
+												{formatDate(entry.date, "medium")}
+											</span>
+											<span className="font-semibold tabular-nums">
+												{formatWeight(entry.weightKg, unit)}
+											</span>
+										</div>
+										<div className="flex min-w-0 items-center justify-between gap-2 text-sm text-muted-foreground">
 											<span
 												className="min-w-0 flex-1 truncate"
-												title={entry.note}
+												title={entry.note ?? undefined}
 											>
 												{entry.note}
 											</span>
-										) : null}
-										<WeightTableChange change={change} unit={unit} withLabel />
+											<WeightTableChange
+												change={change}
+												unit={unit}
+												withLabel
+											/>
+										</div>
 									</div>
-									<div className="flex shrink-0 gap-1">
+									<div className="flex shrink-0">
 										<Button
 											type="button"
 											variant="ghost"
@@ -364,9 +371,9 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 										</Button>
 									</div>
 								</div>
-							</div>
-						);
-					})
+							);
+						})}
+					</div>
 				)}
 			</div>
 

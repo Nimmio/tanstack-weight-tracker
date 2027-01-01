@@ -72,7 +72,7 @@ export function WeightTooltipContent({
 	const note = datum.note?.trim();
 
 	return (
-		<div className="grid gap-1 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
+		<div className="grid gap-1 rounded-lg border border-border/50 bg-popover px-2.5 py-1.5 text-xs shadow-xl">
 			{datum.date ? (
 				<p className="font-medium">{formatDate(datum.date, "long")}</p>
 			) : null}
