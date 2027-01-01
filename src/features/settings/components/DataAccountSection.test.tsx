@@ -1,0 +1,166 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DataAccountSection } from "./DataAccountSection";
+
+const entry = {
+	id: "entry-1",
+	date: "2026-01-01",
+	weightKg: 72,
+	note: null,
+	createdAt: "2026-01-01T00:00:00.000Z",
+	updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const mocks = vi.hoisted(() => ({
+	weights: {
+		data: [] as (typeof entry)[],
+		isLoading: false,
+	},
+	downloadWeightCsv: vi.fn(),
+	downloadExportZip: vi.fn(),
+	deleteAccount: vi.fn(),
+	toastError: vi.fn(),
+	clear: vi.fn(),
+	invalidate: vi.fn(),
+	navigate: vi.fn(),
+}));
+
+vi.mock("#/features/weights/queries", () => ({
+	useWeights: () => mocks.weights,
+}));
+
+vi.mock("#/features/settings/queries", () => ({
+	useWeightUnit: () => "KG",
+}));
+
+vi.mock("#/features/settings/server/account", () => ({
+	deleteAccount: mocks.deleteAccount,
+}));
+
+vi.mock("#/features/export/download", () => ({
+	downloadExportZip: mocks.downloadExportZip,
+}));
+
+vi.mock("#/lib/weight-csv", () => ({
+	downloadWeightCsv: mocks.downloadWeightCsv,
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+	useRouter: () => ({
+		invalidate: mocks.invalidate,
+		navigate: mocks.navigate,
+	}),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+	return {
+		...actual,
+		useQueryClient: () => ({ clear: mocks.clear }),
+	};
+});
+
+vi.mock("sonner", () => ({
+	toast: { success: vi.fn(), error: mocks.toastError },
+}));
+
+describe("DataAccountSection", () => {
+	beforeEach(() => {
+		mocks.weights = { data: [], isLoading: false };
+		mocks.downloadWeightCsv.mockReset();
+		mocks.downloadExportZip.mockReset();
+		mocks.downloadExportZip.mockResolvedValue(undefined);
+		mocks.deleteAccount.mockReset();
+		mocks.deleteAccount.mockResolvedValue({ deleted: true });
+		mocks.toastError.mockReset();
+		mocks.clear.mockReset();
+		mocks.invalidate.mockReset();
+		mocks.invalidate.mockResolvedValue(undefined);
+		mocks.navigate.mockReset();
+		mocks.navigate.mockResolvedValue(undefined);
+	});
+
+	it("marks ZIP as the primary action and disables CSV without entries", () => {
+		render(<DataAccountSection />);
+
+		const zip = screen.getByRole("button", {
+			name: /Download all data \(ZIP\)/,
+		});
+		const csv = screen.getByRole("button", {
+			name: /Download weights CSV/,
+		});
+
+		expect(zip).toHaveAttribute("data-variant", "default");
+		expect(csv).toHaveAttribute("data-variant", "outline");
+		expect(csv).toBeDisabled();
+		expect(csv).toHaveAccessibleDescription("No entries yet");
+		expect(screen.getByText("No entries yet")).toBeInTheDocument();
+	});
+
+	it("downloads the CSV when entries exist", () => {
+		mocks.weights = { data: [entry], isLoading: false };
+		render(<DataAccountSection />);
+
+		const csv = screen.getByRole("button", {
+			name: /Download weights CSV/,
+		});
+		expect(csv).toBeEnabled();
+		fireEvent.click(csv);
+
+		expect(mocks.downloadWeightCsv).toHaveBeenCalledWith(
+			"weight-tracker-data.csv",
+			[entry],
+			"KG",
+		);
+	});
+
+	it("lists what gets deleted and offers an export before deleting", async () => {
+		render(<DataAccountSection />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+		expect(
+			await screen.findByText(/Confirm with your password/),
+		).toBeInTheDocument();
+		for (const item of [
+			"Weight entries",
+			"Progress photos",
+			"Body measurements",
+			"Goals and goal history",
+		]) {
+			expect(screen.getByText(item)).toBeInTheDocument();
+		}
+
+		fireEvent.click(screen.getByRole("button", { name: "Export first" }));
+		expect(mocks.downloadExportZip).toHaveBeenCalledOnce();
+
+		fireEvent.change(screen.getByLabelText("Confirm your password"), {
+			target: { value: "secret" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+		await waitFor(() => {
+			expect(mocks.deleteAccount).toHaveBeenCalledWith({
+				data: { password: "secret" },
+			});
+		});
+		expect(mocks.clear).toHaveBeenCalled();
+		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login" });
+	});
+
+	it("shows a safe message when deletion fails", async () => {
+		mocks.deleteAccount.mockRejectedValue(new Error("Database exploded"));
+		render(<DataAccountSection />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+		fireEvent.change(screen.getByLabelText("Confirm your password"), {
+			target: { value: "wrong" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+
+		await waitFor(() => {
+			expect(mocks.toastError).toHaveBeenCalledWith("Unable to delete account");
+		});
+	});
+});

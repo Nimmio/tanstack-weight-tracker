@@ -1,13 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WelcomeCard } from "./WelcomeCard";
 
 const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
+	updateUnit: vi.fn(),
 }));
 
 vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
+	useUpdateWeightUnit: () => ({
+		mutate: mocks.updateUnit,
+		isPending: false,
+	}),
 }));
 
 vi.mock("#/features/weights/queries", () => ({
@@ -19,6 +24,11 @@ vi.mock("sonner", () => ({
 }));
 
 describe("WelcomeCard", () => {
+	beforeEach(() => {
+		mocks.create.mockReset();
+		mocks.updateUnit.mockReset();
+	});
+
 	it("does not autofocus the weight input", () => {
 		render(<WelcomeCard />);
 
@@ -26,7 +36,6 @@ describe("WelcomeCard", () => {
 	});
 
 	it.each(["0", "-5"])("rejects a non-positive weight value %s", (value) => {
-		mocks.create.mockReset();
 		render(<WelcomeCard />);
 
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
@@ -52,5 +61,28 @@ describe("WelcomeCard", () => {
 				expect.objectContaining({ weightKg: 72.4 }),
 			);
 		});
+	});
+
+	it("switches the unit directly from the welcome card", () => {
+		render(<WelcomeCard />);
+
+		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
+
+		expect(mocks.updateUnit).toHaveBeenCalledWith({ weightUnit: "LB" });
+	});
+
+	it("shows a localized fallback instead of raw server error text", async () => {
+		mocks.create.mockRejectedValue(new Error("Database exploded"));
+		render(<WelcomeCard />);
+
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "72.4" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Unable to save",
+		);
+		expect(screen.queryByText("Database exploded")).not.toBeInTheDocument();
 	});
 });

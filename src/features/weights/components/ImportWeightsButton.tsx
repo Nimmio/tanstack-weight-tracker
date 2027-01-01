@@ -1,8 +1,14 @@
 import { Upload } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { m } from "#/paraglide/messages";
-import { ImportWeightsDialog } from "./ImportWeightsDialog";
+
+// The CSV parser and dialog only matter while importing, not on page load.
+const ImportWeightsDialog = lazy(() =>
+	import("./ImportWeightsDialog").then((module) => ({
+		default: module.ImportWeightsDialog,
+	})),
+);
 
 /**
  * History-page button that opens the CSV import flow.
@@ -23,7 +29,11 @@ export function ImportWeightsButton() {
 				<Upload className="size-4" aria-hidden="true" />
 				{m.import_csv()}
 			</Button>
-			<ImportWeightsDialog open={open} onOpenChange={setOpen} />
+			{open ? (
+				<Suspense fallback={null}>
+					<ImportWeightsDialog open onOpenChange={setOpen} />
+				</Suspense>
+			) : null}
 		</>
 	);
 }

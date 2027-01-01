@@ -1,6 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { m } from "#/paraglide/messages";
 import { isAppError } from "./errors";
+import { localizeValidationMessage } from "./validation";
 
 /**
  * Server-function middleware that logs unexpected errors and sends only a
@@ -19,3 +20,21 @@ export const safeErrors = createMiddleware({ type: "function" }).server(
 		}
 	},
 );
+
+/**
+ * Maps a caught server-function error to a localized message safe to show in
+ * the UI. Mirrors the server middleware: only AppError messages are trusted to
+ * cross the boundary, and known validation messages are translated. Anything
+ * else uses the caller's localized fallback so raw server text never reaches
+ * a toast.
+ *
+ * @param error - Any caught error.
+ * @param fallback - Localized message used for unknown or unsafe errors.
+ * @returns A user-facing localized error message.
+ */
+export function toSafeErrorMessage(error: unknown, fallback: string): string {
+	if (!isAppError(error)) {
+		return fallback;
+	}
+	return localizeValidationMessage(error.message);
+}

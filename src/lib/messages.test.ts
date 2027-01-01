@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { m } from "#/paraglide/messages";
 import { overwriteGetLocale } from "#/paraglide/runtime";
@@ -7,6 +7,24 @@ import { overwriteGetLocale } from "#/paraglide/runtime";
 type ComplexMessage = {
 	match?: Record<string, unknown>;
 };
+
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx"]);
+const EXCLUDED_DIRS = new Set(["paraglide", "generated"]);
+/**
+ * Keys that are only referenced dynamically (for example built from a
+ * variable) and would otherwise be reported as unused by the static scan.
+ */
+const DYNAMIC_MESSAGE_KEYS = new Set<string>([
+	// Resolved from string keys in src/lib/unsubscribe-handler.ts.
+	"unsubscribe_invalid",
+	"unsubscribe_confirm_button",
+	"unsubscribe_reminders_confirm_title",
+	"unsubscribe_reminders_confirm_body",
+	"unsubscribe_reminders_done",
+	"unsubscribe_summary_confirm_title",
+	"unsubscribe_summary_confirm_body",
+	"unsubscribe_summary_done",
+]);
 
 /**
  * Loads a message catalog from the repository root.
@@ -49,6 +67,52 @@ function patterns(value: unknown): string[] {
 		const match = (entry as ComplexMessage).match;
 		return match ? collectStrings(match) : [];
 	});
+}
+
+/**
+ * Lists all TypeScript sources under a directory, skipping generated bundles.
+ *
+ * @param dir - Directory to walk.
+ * @returns Absolute file paths.
+ */
+function listSourceFiles(dir: string): string[] {
+	const files: string[] = [];
+	for (const name of readdirSync(dir)) {
+		const fullPath = join(dir, name);
+		const stats = statSync(fullPath);
+		if (stats.isDirectory()) {
+			if (EXCLUDED_DIRS.has(name)) continue;
+			files.push(...listSourceFiles(fullPath));
+			continue;
+		}
+		const extension = name.slice(name.lastIndexOf("."));
+		if (SOURCE_EXTENSIONS.has(extension)) {
+			files.push(fullPath);
+		}
+	}
+	return files;
+}
+
+/**
+ * Collects every message key referenced from source files, including direct
+ * property accesses and string-literal index accesses.
+ *
+ * @param files - Source files to scan.
+ * @returns The set of referenced keys.
+ */
+function collectUsedKeys(files: string[]): Set<string> {
+	const used = new Set<string>();
+	const direct = /\bm\.([A-Za-z0-9_]+)/g;
+	const indexed = /\bm\[\s*["']([A-Za-z0-9_]+)["']\s*\]/g;
+	for (const file of files) {
+		const content = readFileSync(file, "utf8");
+		for (const pattern of [direct, indexed]) {
+			for (const match of content.matchAll(pattern)) {
+				if (match[1]) used.add(match[1]);
+			}
+		}
+	}
+	return used;
 }
 
 describe("message catalogs", () => {
@@ -99,5 +163,21 @@ describe("message catalogs", () => {
 		expect(m.days_left({ count: 2 })).toBe("Noch 2 Tage");
 		expect(m.import_confirm({ count: 1 })).toBe("1 Eintrag importieren");
 		expect(m.import_confirm({ count: 2 })).toBe("2 Einträge importieren");
+	});
+
+	it("reports message keys that are not used in src", () => {
+		const keys = Object.keys(load("en")).filter((key) => key !== "$schema");
+		const files = listSourceFiles(join(process.cwd(), "src")).filter(
+			(file) =>
+				!relative(join(process.cwd(), "src"), file)
+					.split("/")
+					.some((part) => EXCLUDED_DIRS.has(part)),
+		);
+		const used = collectUsedKeys(files);
+		const unused = keys.filter(
+			(key) => !used.has(key) && !DYNAMIC_MESSAGE_KEYS.has(key),
+		);
+
+		expect(unused).toEqual([]);
 	});
 });

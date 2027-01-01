@@ -1,23 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Download } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Button } from "#/components/ui/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "#/components/ui/select";
+import { ChunkErrorBoundary } from "#/components/ChunkErrorBoundary";
 import { Skeleton } from "#/components/ui/skeleton";
+import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
+import { HistoryEmptyState } from "#/features/history/components/HistoryEmptyState";
+import {
+	ALL_MONTHS,
+	HistoryToolbar,
+} from "#/features/history/components/HistoryToolbar";
 import { useWeightUnit } from "#/features/settings/queries";
-import { ImportWeightsButton } from "#/features/weights/components/ImportWeightsButton";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights, weightsQueryOptions } from "#/features/weights/queries";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
-import { downloadCsv } from "#/lib/csv";
-import { formatDate } from "#/lib/format";
-import { toDisplay, unitSymbol } from "#/lib/units";
+import { downloadWeightCsv } from "#/lib/weight-csv";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authed/history")({
@@ -36,15 +31,14 @@ const MeasurementsCard = lazy(() =>
 	),
 );
 
-const ALL_MONTHS = "all";
-
 /**
  * Full weight history with a month filter, sort order, and CSV export.
  *
  * @returns The history page.
  */
 function HistoryPage() {
-	const { data: entries = [] } = useWeights();
+	const weights = useWeights();
+	const entries = weights.data ?? [];
 	const unit = useWeightUnit();
 	const [month, setMonth] = useState(ALL_MONTHS);
 	const [newestFirst, setNewestFirst] = useState(true);
@@ -68,13 +62,7 @@ function HistoryPage() {
 	}, [entries, month, newestFirst]);
 
 	const exportCsv = () => {
-		const header = ["date", `weight (${unitSymbol(unit)})`, "note"];
-		const rows = visible.map((entry) => [
-			entry.date,
-			String(toDisplay(entry.weightKg, unit)),
-			entry.note ?? "",
-		]);
-		downloadCsv("weight-history.csv", [header, ...rows]);
+		downloadWeightCsv("weight-history.csv", visible, unit);
 	};
 
 	return (
@@ -83,56 +71,35 @@ function HistoryPage() {
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.history()}
 				</h1>
-				<div className="flex flex-wrap items-center gap-2">
-					<Select value={month} onValueChange={setMonth}>
-						<SelectTrigger className="w-44" aria-label={m.all_months()}>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={ALL_MONTHS}>{m.all_months()}</SelectItem>
-							{months.map((value) => (
-								<SelectItem key={value} value={value}>
-									{formatDate(`${value}-01`, "monthYear")}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<Select
-						value={newestFirst ? "desc" : "asc"}
-						onValueChange={(value) => setNewestFirst(value === "desc")}
-					>
-						<SelectTrigger className="w-44" aria-label={m.newest_first()}>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="desc">{m.newest_first()}</SelectItem>
-							<SelectItem value="asc">{m.oldest_first()}</SelectItem>
-						</SelectContent>
-					</Select>
-					<ImportWeightsButton />
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={exportCsv}
-						disabled={visible.length === 0}
-					>
-						<Download className="size-4" aria-hidden="true" />
-						{m.export_csv()}
-					</Button>
-				</div>
+				<HistoryToolbar
+					month={month}
+					onMonthChange={setMonth}
+					months={months}
+					newestFirst={newestFirst}
+					onSortChange={setNewestFirst}
+					onExportCsv={exportCsv}
+					exportDisabled={visible.length === 0}
+				/>
 			</div>
 
-			{visible.length === 0 ? (
-				<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-					{m.history_empty()}
-				</p>
+			{weights.isError ? (
+				<QueryErrorAlert
+					onRetry={() => void weights.refetch()}
+					retrying={Boolean(weights.isFetching)}
+				/>
+			) : visible.length === 0 ? (
+				<HistoryEmptyState
+					filterActive={entries.length > 0 && month !== ALL_MONTHS}
+					onResetFilter={() => setMonth(ALL_MONTHS)}
+				/>
 			) : (
 				<WeightTable entries={visible as WeightEntryDto[]} unit={unit} />
 			)}
-			<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
-				<MeasurementsCard />
-			</Suspense>
+			<ChunkErrorBoundary>
+				<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
+					<MeasurementsCard />
+				</Suspense>
+			</ChunkErrorBoundary>
 		</main>
 	);
 }

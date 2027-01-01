@@ -2,22 +2,34 @@ import { Scale } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import {
+	Card,
+	CardAction,
+	CardContent,
+	CardHeader,
+	CardTitle,
+} from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { useWeightUnit } from "#/features/settings/queries";
+import { UnitToggle } from "#/features/settings/components/UnitToggle";
+import {
+	useUpdateWeightUnit,
+	useWeightUnit,
+} from "#/features/settings/queries";
 import { useCreateWeight } from "#/features/weights/queries";
 import { todayIso } from "#/lib/dates";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { fromDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 
 /**
- * First-run welcome card with an inline weight input.
+ * First-run welcome card with an inline weight input and a unit switcher.
  *
  * @returns The first weight entry card.
  */
 export function WelcomeCard() {
 	const unit = useWeightUnit();
+	const updateUnit = useUpdateWeightUnit();
 	const createWeight = useCreateWeight();
 	const [weight, setWeight] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -45,9 +57,7 @@ export function WelcomeCard() {
 			toast.success(m.weight_added());
 			setWeight("");
 		} catch (submitError) {
-			setError(
-				submitError instanceof Error ? submitError.message : m.unable_save(),
-			);
+			setError(toSafeErrorMessage(submitError, m.unable_save()));
 		}
 	};
 
@@ -58,6 +68,13 @@ export function WelcomeCard() {
 					<Scale className="size-5" aria-hidden="true" />
 					{m.welcome_title()}
 				</CardTitle>
+				<CardAction>
+					<UnitToggle
+						value={unit}
+						onChange={(next) => updateUnit.mutate({ weightUnit: next })}
+						disabled={updateUnit.isPending}
+					/>
+				</CardAction>
 			</CardHeader>
 			<CardContent className="space-y-3">
 				<p className="text-sm text-muted-foreground">{m.welcome_body()}</p>

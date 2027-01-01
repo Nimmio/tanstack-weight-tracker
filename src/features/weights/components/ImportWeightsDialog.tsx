@@ -8,6 +8,7 @@ import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { formatDate } from "#/lib/format";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
@@ -119,7 +120,7 @@ export function ImportWeightsDialog({
 			setRawText(null);
 			setFileName(null);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : m.unable_save());
+			toast.error(toSafeErrorMessage(error, m.unable_save()));
 		}
 	};
 

@@ -116,7 +116,7 @@ describe("ImportWeightsDialog", () => {
 		expect(call.entries[0]?.weightKg).toBeCloseTo(68.0389, 3);
 	});
 
-	it("shows an error toast when the server rejects the import", async () => {
+	it("shows a safe localized toast when the server rejects the import", async () => {
 		mocks.importWeights.mockRejectedValue(new Error("Entry limit reached"));
 		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
 
@@ -126,7 +126,7 @@ describe("ImportWeightsDialog", () => {
 		);
 
 		await waitFor(() => {
-			expect(mocks.toastError).toHaveBeenCalledWith("Entry limit reached");
+			expect(mocks.toastError).toHaveBeenCalledWith("Unable to save");
 		});
 	});
 });
