@@ -3,6 +3,7 @@ import {
 	isInvalidResetToken,
 	isRateLimitError,
 	mapLoginError,
+	mapSignupError,
 } from "./auth-error";
 
 describe("auth-error helpers", () => {
@@ -29,6 +30,40 @@ describe("auth-error helpers", () => {
 			"Too many attempts. Please try again later.",
 		);
 		expect(mapLoginError(null)).toBe("Unable to sign in");
+	});
+
+	it("maps known sign-up error codes to localized messages", () => {
+		expect(mapSignupError({ code: "USER_ALREADY_EXISTS" })).toBe(
+			"That email is already in use.",
+		);
+		expect(
+			mapSignupError({ code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" }),
+		).toBe("That email is already in use.");
+		expect(mapSignupError({ code: "INVALID_EMAIL" })).toBe(
+			"Enter a valid email",
+		);
+		expect(mapSignupError({ code: "PASSWORD_TOO_SHORT" })).toBe(
+			"Use at least 8 characters",
+		);
+		expect(mapSignupError({ code: "PASSWORD_TOO_LONG" })).toBe(
+			"Use at most 128 characters",
+		);
+		expect(mapSignupError({ code: "PASSWORD_COMPROMISED" })).toBe(
+			"The password you entered has been compromised. Please choose a different password.",
+		);
+		expect(mapSignupError({ code: "TOO_MANY_REQUESTS" })).toBe(
+			"Too many attempts. Please try again later.",
+		);
+	});
+
+	it("falls back to a generic message for unknown sign-up errors", () => {
+		expect(
+			mapSignupError({ code: "SOMETHING_ELSE", message: "Raw server text" }),
+		).toBe("Unable to create account");
+		expect(mapSignupError({ status: 429 })).toBe(
+			"Too many attempts. Please try again later.",
+		);
+		expect(mapSignupError(null)).toBe("Unable to create account");
 	});
 
 	it("detects rate limiting and invalid reset tokens", () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -6,6 +7,14 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig, loadEnv } from "vite";
+
+// Baked in at build time so the footer can show the built version without
+// shipping package.json or fetching anything at runtime.
+const appVersion = (
+	JSON.parse(
+		readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+	) as { version: string }
+).version;
 
 const isProduction = process.env.NODE_ENV === "production";
 const loadedEnv = loadEnv(
@@ -19,6 +28,12 @@ const s3Origin = new URL(
 const connectSources = isProduction
 	? `'self' ${s3Origin}`
 	: `'self' ${s3Origin} ws://localhost:*`;
+// `script-src` and `style-src` allow 'unsafe-inline' as a deliberate tradeoff:
+// TanStack Start emits inline hydration/bootstrap scripts, and its Vite plugin
+// has no built-in CSP nonce support (verified against the installed
+// @tanstack/react-start README/package; wiring nonces would need custom
+// middleware). Inline styles are also used by React style attributes. Tighten
+// this only together with a nonce/hash-based CSP setup.
 const contentSecurityPolicy = [
 	"default-src 'self'",
 	`img-src 'self' data: blob: ${s3Origin}`,
@@ -104,6 +119,9 @@ function manualChunks(id: string): string | undefined {
 }
 
 const config = defineConfig({
+	define: {
+		__APP_VERSION__: JSON.stringify(appVersion),
+	},
 	resolve: { tsconfigPaths: true },
 	build: {
 		rollupOptions: {

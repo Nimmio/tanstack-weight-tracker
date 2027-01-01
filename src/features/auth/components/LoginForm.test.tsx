@@ -145,6 +145,17 @@ describe("LoginForm", () => {
 		expect(await screen.findByText("Enter a valid email")).toBeInTheDocument();
 	});
 
+	it("does not show a password error while typing, only on blur", async () => {
+		renderLoginForm();
+
+		const password = screen.getByLabelText("Password");
+		fireEvent.change(password, { target: { value: "x" } });
+		fireEvent.change(password, { target: { value: "" } });
+		expect(screen.queryByText("Password is required")).not.toBeInTheDocument();
+		fireEvent.blur(password);
+		expect(await screen.findByText("Password is required")).toBeInTheDocument();
+	});
+
 	it("uses a translated fallback error when the server gives no message", async () => {
 		overwriteGetLocale(() => "de");
 		mocks.signIn.mockResolvedValue({ error: {} });

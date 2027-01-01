@@ -15,6 +15,7 @@ import { setPendingUnit } from "#/lib/pending-unit";
 import { m } from "#/paraglide/messages";
 import { getFieldError } from "../errors";
 import { signupFormSchema, signupSchema } from "../schemas";
+import { mapSignupError } from "./auth-error";
 
 type SignupFormProps = {
 	/** Whether the server requires clicking an email verification link. */
@@ -55,14 +56,19 @@ export function SignupForm({
 		},
 		onSubmit: async ({ value }) => {
 			setServerError(null);
-			const { error } = await authClient.signUp.email({
-				name: value.name,
-				email: value.email,
-				password: value.password,
-			});
+			try {
+				const { error } = await authClient.signUp.email({
+					name: value.name,
+					email: value.email,
+					password: value.password,
+				});
 
-			if (error) {
-				setServerError(error.message ?? m.unable_create_account());
+				if (error) {
+					setServerError(mapSignupError(error));
+					return;
+				}
+			} catch {
+				setServerError(m.auth_error_network());
 				return;
 			}
 
@@ -137,59 +143,72 @@ export function SignupForm({
 				void form.handleSubmit();
 			}}
 		>
-			{fields.map((config) => (
-				<form.Field
-					key={config.name}
-					name={config.name}
-					validators={{
-						onChange: signupSchema.shape[config.name],
-						onBlur: signupSchema.shape[config.name],
-					}}
-				>
-					{(field) => {
-						const error = getFieldError(field.state.meta.errors[0]);
-						const inputProps = {
-							id: field.name,
-							name: field.name,
-							autoComplete: config.autoComplete,
-							value: field.state.value,
-							onBlur: field.handleBlur,
-							onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-								field.handleChange(event.target.value),
-							"aria-invalid": Boolean(error),
-							"aria-describedby": error ? `${field.name}-error` : undefined,
-						};
-						return (
-							<div className="space-y-2">
-								<Label htmlFor={field.name}>{config.label}</Label>
-								{config.name === "password" ||
-								config.name === "confirmPassword" ? (
-									<PasswordInput {...inputProps} autoFocus={false} />
-								) : (
-									<Input
-										{...inputProps}
-										type={config.type}
-										autoFocus={config.name === "name"}
-									/>
-								)}
-								{config.name === "password" ? (
-									<p className="text-xs text-muted-foreground">
-										{m.auth_password_rule()}
-									</p>
-								) : null}
-								{error ? (
-									<p
-										id={`${field.name}-error`}
-										className="text-sm text-destructive"
-									>
-										{error}
-									</p>
-								) : null}
-							</div>
-						);
-					}}
-				</form.Field>
-			))}
+			{fields.map((config) => {
+				const isPasswordField =
+					config.name === "password" || config.name === "confirmPassword";
+				return (
+					<form.Field
+						key={config.name}
+						name={config.name}
+						validators={
+							isPasswordField
+								? {
+										// Typing should not flash validation errors; validate on blur and submit.
+										onBlur: signupSchema.shape[config.name],
+										onSubmit: signupSchema.shape[config.name],
+									}
+								: {
+										onChange: signupSchema.shape[config.name],
+										onBlur: signupSchema.shape[config.name],
+										onSubmit: signupSchema.shape[config.name],
+									}
+						}
+					>
+						{(field) => {
+							const error = getFieldError(field.state.meta.errors[0]);
+							const inputProps = {
+								id: field.name,
+								name: field.name,
+								autoComplete: config.autoComplete,
+								value: field.state.value,
+								onBlur: field.handleBlur,
+								onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+									field.handleChange(event.target.value),
+								"aria-invalid": Boolean(error),
+								"aria-describedby": error ? `${field.name}-error` : undefined,
+							};
+							return (
+								<div className="space-y-2">
+									<Label htmlFor={field.name}>{config.label}</Label>
+									{config.name === "password" ||
+									config.name === "confirmPassword" ? (
+										<PasswordInput {...inputProps} autoFocus={false} />
+									) : (
+										<Input
+											{...inputProps}
+											type={config.type}
+											autoFocus={config.name === "name"}
+										/>
+									)}
+									{config.name === "password" ? (
+										<p className="text-xs text-muted-foreground">
+											{m.auth_password_rule()}
+										</p>
+									) : null}
+									{error ? (
+										<p
+											id={`${field.name}-error`}
+											className="text-sm text-destructive"
+										>
+											{error}
+										</p>
+									) : null}
+								</div>
+							);
+						}}
+					</form.Field>
+				);
+			})}
 
 			<div className="space-y-2">
 				<p className="text-sm font-medium">{m.preferred_unit()}</p>
@@ -216,8 +235,13 @@ export function SignupForm({
 						type="submit"
 						className="w-full"
 						disabled={isSubmitting || !ready}
+						aria-busy={isSubmitting || !ready}
 					>
-						{isSubmitting ? m.creating_account() : m.create_account()}
+						{!ready
+							? m.loading()
+							: isSubmitting
+								? m.creating_account()
+								: m.create_account()}
 					</Button>
 				)}
 			</form.Subscribe>

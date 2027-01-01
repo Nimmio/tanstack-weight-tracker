@@ -45,7 +45,5 @@ export const changeEmailSchema = z.object({
 	currentPassword: z.string().min(1, "Password is required").max(128),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
-export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;

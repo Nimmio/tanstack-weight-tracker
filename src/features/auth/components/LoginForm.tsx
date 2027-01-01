@@ -123,7 +123,7 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 			<form.Field
 				name="password"
 				validators={{
-					onChange: loginSchema.shape.password,
+					// Typing should not flash validation errors; validate on blur and submit.
 					onBlur: loginSchema.shape.password,
 					onSubmit: loginSchema.shape.password,
 				}}
@@ -175,8 +175,9 @@ export function LoginForm({ allowSignup = true }: LoginFormProps) {
 						type="submit"
 						className="w-full"
 						disabled={isSubmitting || !ready}
+						aria-busy={isSubmitting || !ready}
 					>
-						{isSubmitting ? m.signing_in() : m.sign_in()}
+						{!ready ? m.loading() : isSubmitting ? m.signing_in() : m.sign_in()}
 					</Button>
 				)}
 			</form.Subscribe>

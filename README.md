@@ -227,6 +227,14 @@ hours and have no `photo` row, covering uploads that were started but never
 confirmed. In production, run it from cron (for example nightly):
 `ORPHAN_PHOTO_MAX_AGE_HOURS=24 npm run photos:cleanup`.
 
+## Releases
+
+The footer shows the app version from `package.json` (for example `v0.2.0`),
+injected at build time, with a link to the matching GitHub release tag;
+development and test runs without that constant show `dev`. Before a release,
+bump `version` in `package.json`, then create and push the matching tag
+`v<version>` so the tag and the version shown in the app agree.
+
 ## Architecture
 
 ```

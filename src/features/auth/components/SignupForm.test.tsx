@@ -66,13 +66,16 @@ describe("SignupForm", () => {
 		expect(mocks.signUp).not.toHaveBeenCalled();
 	});
 
-	it("requires a password with at least eight characters", async () => {
+	it("requires a password with at least eight characters on blur", async () => {
 		renderSignupForm();
 
-		fireEvent.change(screen.getByLabelText("Password"), {
-			target: { value: "short" },
-		});
+		const password = screen.getByLabelText("Password");
+		fireEvent.change(password, { target: { value: "short" } });
+		expect(
+			screen.queryByText("Use at least 8 characters"),
+		).not.toBeInTheDocument();
 
+		fireEvent.blur(password);
 		expect(
 			await screen.findByText("Use at least 8 characters"),
 		).toBeInTheDocument();
@@ -157,6 +160,60 @@ describe("SignupForm", () => {
 		).toBeInTheDocument();
 		expect(window.localStorage.getItem("weight-tracker.pending-unit")).toBe(
 			"LB",
+		);
+	});
+
+	it("maps sign-up error codes to localized messages without raw server text", async () => {
+		mocks.signUp.mockResolvedValue({
+			error: {
+				code: "USER_ALREADY_EXISTS",
+				message: "User already exists. Use another email.",
+			},
+		});
+		renderSignupForm();
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Ada" },
+		});
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "secret12" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "secret12" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"That email is already in use.",
+		);
+		expect(
+			screen.queryByText(/User already exists\. Use another email\./),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows a localized network error when sign-up throws", async () => {
+		mocks.signUp.mockRejectedValue(new TypeError("Failed to fetch"));
+		renderSignupForm();
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Ada" },
+		});
+		fireEvent.change(screen.getByLabelText("Email"), {
+			target: { value: "ada@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("Password"), {
+			target: { value: "secret12" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "secret12" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Couldn't reach the server. Check your connection and try again.",
 		);
 	});
 
