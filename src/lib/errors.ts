@@ -4,6 +4,7 @@ export type AppErrorCode =
 	| "CONFLICT"
 	| "UNAUTHORIZED"
 	| "INVALID"
+	| "BAD_REQUEST"
 	| "TOO_MANY_REQUESTS";
 
 /** An error whose message is safe to show to the user. */

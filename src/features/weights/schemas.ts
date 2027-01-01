@@ -66,6 +66,42 @@ export const importWeightsSchema = z.object({
 		),
 });
 
+/** Default page size for paginated weight listings. */
+export const WEIGHTS_PAGE_DEFAULT_LIMIT = 50;
+/** Upper bound for one page of weight entries. */
+export const WEIGHTS_PAGE_MAX_LIMIT = 100;
+
+const monthSchema = z
+	.string()
+	.regex(/^\d{4}-(0[1-9]|1[0-2])$/, validationError("date_invalid"));
+
+/** Server input for cursor-based pagination of weight entries. */
+export const listWeightsPageSchema = z.object({
+	cursor: z.string().min(1).max(512).optional(),
+	limit: z
+		.number()
+		.int()
+		.min(1)
+		.max(WEIGHTS_PAGE_MAX_LIMIT)
+		.default(WEIGHTS_PAGE_DEFAULT_LIMIT),
+	month: monthSchema.optional(),
+	order: z.enum(["asc", "desc"]).default("desc"),
+});
+
+/** Server input for listing weight entries within an optional date range. */
+export const listWeightsRangeSchema = z.object({
+	from: z
+		.string()
+		.refine(isValidIsoDate, validationError("date_invalid"))
+		.optional(),
+	to: z
+		.string()
+		.refine(isValidIsoDate, validationError("date_invalid"))
+		.optional(),
+});
+
 export type CreateWeightInput = z.infer<typeof createWeightSchema>;
 export type UpdateWeightInput = z.infer<typeof updateWeightSchema>;
 export type ImportWeightsInput = z.infer<typeof importWeightsSchema>;
+export type ListWeightsPageInput = z.infer<typeof listWeightsPageSchema>;
+export type ListWeightsRangeInput = z.infer<typeof listWeightsRangeSchema>;

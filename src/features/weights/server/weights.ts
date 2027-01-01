@@ -7,12 +7,18 @@ import { idSchema } from "#/lib/validation";
 import {
 	createWeightSchema,
 	importWeightsSchema,
+	listWeightsPageSchema,
+	listWeightsRangeSchema,
 	updateWeightSchema,
 } from "../schemas";
 import {
 	createWeightForUser,
+	getWeightStatsForUser,
 	importWeightsForUser,
+	listWeightMonthsForUser,
 	listWeightsForUser,
+	listWeightsPageForUser,
+	listWeightsRangeForUser,
 	removeWeightForUser,
 	updateWeightForUser,
 } from "./weights.service";
@@ -69,4 +75,38 @@ export const importWeights = createServerFn({ method: "POST" })
 			"Too many imports. Try again later.",
 		);
 		return importWeightsForUser(user.id, data);
+	});
+
+/** Lists one cursor-paginated page of the current user's weight entries. */
+export const listWeightsPage = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.validator(listWeightsPageSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return listWeightsPageForUser(user.id, data);
+	});
+
+/** Lists months (`YYYY-MM`) with at least one entry for the current user. */
+export const listWeightMonths = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
+		const user = await requireUser();
+		return listWeightMonthsForUser(user.id);
+	});
+
+/** Lists the current user's entries in an optional date range. */
+export const listWeightsRange = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.validator(listWeightsRangeSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return listWeightsRangeForUser(user.id, data);
+	});
+
+/** Returns aggregate statistics for the current user's full weight history. */
+export const getWeightStats = createServerFn({ method: "GET" })
+	.middleware([safeErrors])
+	.handler(async () => {
+		const user = await requireUser();
+		return getWeightStatsForUser(user.id);
 	});
