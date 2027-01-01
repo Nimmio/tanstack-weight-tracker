@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { m } from "#/paraglide/messages";
@@ -83,6 +83,11 @@ const renderStats = (
 };
 
 describe("StatsCards", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 0, 15, 12));
+	});
+
 	afterEach(() => {
 		vi.useRealTimers();
 		overwriteGetLocale(() => "en");
@@ -113,6 +118,39 @@ describe("StatsCards", () => {
 		expect(screen.getByText("Not enough data")).toBeInTheDocument();
 	});
 
+	it("drops the trend and estimate after a long break but keeps the totals", () => {
+		vi.setSystemTime(new Date(2026, 6, 1, 12));
+		renderStats();
+
+		expect(screen.getByText("Not enough data")).toBeInTheDocument();
+		expect(screen.queryByText(/kg\/week/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
+		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
+		expect(screen.getByText("75.0")).toBeInTheDocument();
+		expect(screen.getByText("5.0")).toBeInTheDocument();
+		expect(screen.getByText("50%")).toBeInTheDocument();
+	});
+
+	it("uses the local calendar day for the trend window", () => {
+		// The oldest entry is exactly 28 days old until local midnight.
+		vi.setSystemTime(new Date(2026, 0, 29, 23, 59));
+		const { unmount } = render(
+			<StatsCards
+				entries={entries}
+				goal={goal}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+				onMaintainWeight={vi.fn()}
+			/>,
+		);
+		expect(screen.getByText("-2.5 kg/week")).toBeInTheDocument();
+		unmount();
+
+		vi.setSystemTime(new Date(2026, 0, 30, 0, 1));
+		renderStats();
+		expect(screen.getByText("Not enough data")).toBeInTheDocument();
+	});
+
 	it("formats values in pounds", () => {
 		renderStats({ unit: "LB" });
 
@@ -138,8 +176,6 @@ describe("StatsCards", () => {
 	});
 
 	it("shows an estimated goal date when trending toward the goal", () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 0, 15, 12));
 		const goalWithoutDate = { ...goal, targetDate: null };
 
 		renderStats({
@@ -157,8 +193,6 @@ describe("StatsCards", () => {
 	});
 
 	it("hides the estimated goal date for flat or wrong-direction trends", () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 0, 15, 12));
 		const flat = [
 			entry("2026-01-01", 75),
 			entry("2026-01-08", 75),
@@ -272,9 +306,6 @@ describe("StatsCards", () => {
 	});
 
 	it("shows current streak and weekly consistency", () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 0, 15, 12));
-
 		renderStats({
 			entries: [entry("2026-01-14", 80), entry("2026-01-15", 79)],
 		});
@@ -291,9 +322,6 @@ describe("StatsCards", () => {
 	});
 
 	it("uses kind wording when there is no active streak", () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 0, 15, 12));
-
 		renderStats({
 			entries: [entry("2026-01-01", 80), entry("2026-01-02", 79)],
 		});

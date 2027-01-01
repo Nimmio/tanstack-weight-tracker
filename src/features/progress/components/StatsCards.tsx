@@ -96,7 +96,8 @@ export function StatsCards({
 		current !== null && effectiveGoal
 			? remainingKg(current, effectiveGoal)
 			: null;
-	const trend = weeklyTrend(points);
+	const today = todayIso();
+	const trend = weeklyTrend(points, today);
 	const bmiResult =
 		heightCm && current !== null ? bmi(current, heightCm) : null;
 	const bmiCategoryLabel = bmiResult
@@ -108,7 +109,6 @@ export function StatsCards({
 			}[bmiResult.category]
 		: null;
 	const showBmi = Boolean(bmiResult && bmiCategoryLabel);
-	const today = todayIso();
 	const dates = entries.map((entry) => entry.date);
 	const streak = entries.length >= 2 ? currentStreak(dates, today) : null;
 	const consistency = entries.length >= 2 ? weeklyConsistency(dates, today) : 0;
@@ -139,7 +139,7 @@ export function StatsCards({
 		trend === null || trendMagnitude === 0 ? 0 : Math.sign(trend);
 	const eta =
 		effectiveGoal && !reached && trendDirection !== 0
-			? estimatedGoalDate(points, effectiveGoal)
+			? estimatedGoalDate(points, effectiveGoal, today)
 			: null;
 	const bandHint =
 		goal?.type === "MAINTAIN" && goal.bandKg !== null

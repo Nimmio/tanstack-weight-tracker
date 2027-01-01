@@ -155,63 +155,85 @@ describe("percentComplete and isGoalReached", () => {
 });
 
 describe("weeklyTrend", () => {
+	const today = "2026-01-15";
+
 	it("returns null with fewer than three points", () => {
-		expect(weeklyTrend([])).toBeNull();
-		expect(weeklyTrend([{ date: "2026-01-01", weightKg: 80 }])).toBeNull();
+		expect(weeklyTrend([], today)).toBeNull();
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 80 },
-				{ date: "2026-01-02", weightKg: 79.5 },
-			]),
+			weeklyTrend([{ date: "2026-01-01", weightKg: 80 }], today),
+		).toBeNull();
+		expect(
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-02", weightKg: 79.5 },
+				],
+				today,
+			),
 		).toBeNull();
 	});
 
 	it("returns null with only two points over a long span", () => {
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 80 },
-				{ date: "2026-01-15", weightKg: 78 },
-			]),
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-15", weightKg: 78 },
+				],
+				today,
+			),
 		).toBeNull();
 	});
 
 	it("returns null when the points span less than seven days", () => {
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 80 },
-				{ date: "2026-01-03", weightKg: 79.5 },
-				{ date: "2026-01-06", weightKg: 79 },
-			]),
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-03", weightKg: 79.5 },
+					{ date: "2026-01-06", weightKg: 79 },
+				],
+				today,
+			),
 		).toBeNull();
 	});
 
 	it("returns null when all points share one day", () => {
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 80 },
-				{ date: "2026-01-01", weightKg: 79.5 },
-				{ date: "2026-01-01", weightKg: 79 },
-			]),
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-01", weightKg: 79.5 },
+					{ date: "2026-01-01", weightKg: 79 },
+				],
+				today,
+			),
 		).toBeNull();
 	});
 
 	it("calculates loss per week", () => {
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 80 },
-				{ date: "2026-01-08", weightKg: 79 },
-				{ date: "2026-01-15", weightKg: 78 },
-			]),
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 80 },
+					{ date: "2026-01-08", weightKg: 79 },
+					{ date: "2026-01-15", weightKg: 78 },
+				],
+				today,
+			),
 		).toBeCloseTo(-1, 10);
 	});
 
 	it("calculates gain per week", () => {
 		expect(
-			weeklyTrend([
-				{ date: "2026-01-01", weightKg: 60 },
-				{ date: "2026-01-08", weightKg: 62 },
-				{ date: "2026-01-15", weightKg: 64 },
-			]),
+			weeklyTrend(
+				[
+					{ date: "2026-01-01", weightKg: 60 },
+					{ date: "2026-01-08", weightKg: 62 },
+					{ date: "2026-01-15", weightKg: 64 },
+				],
+				today,
+			),
 		).toBeCloseTo(2, 10);
 	});
 
@@ -224,16 +246,65 @@ describe("weeklyTrend", () => {
 		// last-minus-first estimate to a gain.
 		points[28] = { ...points[28], weightKg: 81 };
 
-		const trend = weeklyTrend(points);
+		const trend = weeklyTrend(points, "2026-01-29");
 		expect(trend).not.toBeNull();
 		expect(trend).toBeLessThan(0);
 		expect(trend).toBeGreaterThan(-0.8);
 		expect(trend).toBeLessThan(-0.4);
 	});
+
+	describe("window ending today", () => {
+		const points = [
+			{ date: "2026-01-01", weightKg: 80 },
+			{ date: "2026-01-08", weightKg: 79 },
+			{ date: "2026-01-15", weightKg: 78 },
+		];
+
+		it("includes an entry exactly 28 days old and drops it a day later", () => {
+			expect(weeklyTrend(points, "2026-01-29")).toBeCloseTo(-1, 10);
+			expect(weeklyTrend(points, "2026-01-30")).toBeNull();
+		});
+
+		it("returns null after a long break", () => {
+			expect(weeklyTrend(points, "2026-07-01")).toBeNull();
+		});
+
+		it("returns null while too few entries follow a long break", () => {
+			expect(
+				weeklyTrend(
+					[
+						...points,
+						{ date: "2026-06-20", weightKg: 84 },
+						{ date: "2026-07-01", weightKg: 83 },
+					],
+					"2026-07-01",
+				),
+			).toBeNull();
+		});
+
+		it("ignores entries from before the break", () => {
+			expect(
+				weeklyTrend(
+					[
+						...points,
+						{ date: "2026-06-17", weightKg: 82 },
+						{ date: "2026-06-24", weightKg: 83 },
+						{ date: "2026-07-01", weightKg: 84 },
+					],
+					"2026-07-01",
+				),
+			).toBeCloseTo(1, 10);
+		});
+
+		it("includes today and ignores later entries", () => {
+			expect(weeklyTrend(points, "2026-01-15")).toBeCloseTo(-1, 10);
+			expect(weeklyTrend(points, "2026-01-14")).toBeNull();
+		});
+	});
 });
 
 describe("estimatedGoalDate", () => {
-	const today = "2026-01-01";
+	const today = "2026-01-15";
 
 	it("projects a weight-loss target", () => {
 		expect(
@@ -246,7 +317,7 @@ describe("estimatedGoalDate", () => {
 				{ targetWeightKg: 70 },
 				today,
 			),
-		).toBe("2026-02-26");
+		).toBe("2026-03-12");
 	});
 
 	it("projects a weight-gain target", () => {
@@ -260,7 +331,7 @@ describe("estimatedGoalDate", () => {
 				{ targetWeightKg: 70 },
 				today,
 			),
-		).toBe("2026-01-22");
+		).toBe("2026-02-05");
 	});
 
 	it("returns null when the goal is reached", () => {
@@ -300,5 +371,18 @@ describe("estimatedGoalDate", () => {
 				today,
 			),
 		).toBeNull();
+	});
+
+	it("returns null once a long break leaves too few recent entries", () => {
+		const entries = [
+			{ date: "2026-01-01", weightKg: 80 },
+			{ date: "2026-01-08", weightKg: 79 },
+			{ date: "2026-01-15", weightKg: 78 },
+		];
+		const goal = { targetWeightKg: 70 };
+
+		expect(estimatedGoalDate(entries, goal, "2026-01-29")).toBe("2026-03-26");
+		expect(estimatedGoalDate(entries, goal, "2026-01-30")).toBeNull();
+		expect(estimatedGoalDate(entries, goal, "2026-07-01")).toBeNull();
 	});
 });

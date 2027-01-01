@@ -1,4 +1,4 @@
-import { formatIsoDate } from "#/lib/dates";
+import { addDaysIso } from "#/lib/dates";
 
 export type WeightPoint = {
 	date: string;
@@ -110,20 +110,17 @@ export function percentComplete(currentKg: number, goal: GoalLike): number {
 }
 
 /**
- * Returns points inside the recent trend window.
+ * Returns points inside the trend window that ends today. Entries dated after
+ * today are left out.
  *
  * @param entries - Weight points.
- * @returns Points from the last 28 days.
+ * @param today - Today's plain date.
+ * @returns Points from the last 28 days in ascending date order.
  */
-function recentPoints(entries: WeightPoint[]): WeightPoint[] {
-	const sorted = sortByDate(entries);
-	if (sorted.length === 0) {
-		return [];
-	}
-	const latest = new Date(`${sorted[sorted.length - 1].date}T00:00:00Z`);
-	const cutoff = latest.getTime() - TREND_WINDOW_DAYS * DAY_MS;
-	return sorted.filter(
-		(point) => new Date(`${point.date}T00:00:00Z`).getTime() >= cutoff,
+function recentPoints(entries: WeightPoint[], today: string): WeightPoint[] {
+	const cutoff = addDaysIso(today, -TREND_WINDOW_DAYS);
+	return sortByDate(entries).filter(
+		(point) => point.date >= cutoff && point.date <= today,
 	);
 }
 
@@ -144,14 +141,19 @@ function daysBetween(from: string, to: string): number {
 
 /**
  * Estimates the recent rate of change in kilograms per week using a
- * least-squares linear regression over the last 28 days.
+ * least-squares linear regression over the 28 days up to today, so an old
+ * trend expires after a long break.
  *
  * @param entries - Weight points in any order.
+ * @param today - Today's plain date in the user's calendar.
  * @returns Kilograms per week, or null with fewer than three recent points,
  * a window shorter than seven days, or an undefined slope.
  */
-export function weeklyTrend(entries: WeightPoint[]): number | null {
-	const points = recentPoints(entries);
+export function weeklyTrend(
+	entries: WeightPoint[],
+	today: string,
+): number | null {
+	const points = recentPoints(entries, today);
 	if (points.length < 3) {
 		return null;
 	}
@@ -184,16 +186,16 @@ export function weeklyTrend(entries: WeightPoint[]): number | null {
  *
  * @param entries - Weight points in any order.
  * @param goal - The user's goal.
- * @param today - Today's plain date, injectable for tests.
+ * @param today - Today's plain date in the user's calendar.
  * @returns The estimated target date, or null when no sensible estimate exists.
  */
 export function estimatedGoalDate(
 	entries: WeightPoint[],
 	goal: GoalLike,
-	today = formatIsoDate(new Date()),
+	today: string,
 ): string | null {
 	const current = currentWeight(entries);
-	const trend = weeklyTrend(entries);
+	const trend = weeklyTrend(entries, today);
 
 	if (current === null || trend === null || trend === 0) {
 		return null;
