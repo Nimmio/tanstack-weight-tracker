@@ -68,6 +68,7 @@ const mocks = vi.hoisted(() => ({
 		refetch: vi.fn(),
 	} as RecentPhotosMock,
 	upsert: vi.fn(),
+	startNew: vi.fn(),
 	openAddPhotoDialog: vi.fn(),
 	session: {
 		data: { user: { id: "user-1", name: "Test User" } },
@@ -101,7 +102,7 @@ vi.mock("#/features/goal/queries", () => ({
 	useGoal: () => mocks.goal,
 	useGoals: () => mocks.goals,
 	useStartNewGoal: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: mocks.startNew,
 		isPending: false,
 	}),
 	useUpsertGoal: () => ({
@@ -611,7 +612,7 @@ describe("Dashboard", () => {
 		expect(screen.getByText("Next steps")).toBeInTheDocument();
 	});
 
-	it("updates the goal target to the current weight for maintenance", async () => {
+	it("starts a maintenance phase instead of overwriting the goal", async () => {
 		mocks.weights = { ...emptyQuery(), data: [entry] };
 		mocks.goal = {
 			isLoading: false,
@@ -620,19 +621,20 @@ describe("Dashboard", () => {
 			data: goal,
 			refetch: vi.fn(),
 		};
-		mocks.upsert.mockResolvedValue({});
+		mocks.startNew.mockResolvedValue({});
 
 		render(<Dashboard />);
 		fireEvent.click(screen.getByRole("button", { name: "Maintain weight" }));
 
 		await waitFor(() => {
-			expect(mocks.upsert).toHaveBeenCalledWith({
+			expect(mocks.startNew).toHaveBeenCalledWith({
 				targetWeightKg: 72,
-				startWeightKg: 80,
+				startWeightKg: 72,
 				targetDate: null,
 				type: "MAINTAIN",
 				bandKg: null,
 			});
 		});
+		expect(mocks.upsert).not.toHaveBeenCalled();
 	});
 });

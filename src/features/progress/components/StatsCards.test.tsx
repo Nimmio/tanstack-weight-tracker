@@ -245,6 +245,23 @@ describe("StatsCards", () => {
 		expect(onMaintainWeight).toHaveBeenCalledWith(70);
 	});
 
+	it("stays calm inside the target band of a maintain goal", () => {
+		renderStats({
+			entries: [entry("2026-01-15", 70.5)],
+			goal: {
+				...goal,
+				type: "MAINTAIN",
+				startWeightKg: 70,
+				targetDate: null,
+				bandKg: 1,
+			},
+		});
+
+		expect(screen.getByText("Within target band")).toBeInTheDocument();
+		expect(screen.queryByText("Goal reached 🎉")).not.toBeInTheDocument();
+		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+	});
+
 	it("disables maintain while the goal is saving", () => {
 		renderStats({
 			entries: [entry("2026-01-15", 70)],

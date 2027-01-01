@@ -76,6 +76,37 @@ describe("goal repository", () => {
 		expect(history[1]?.endedAt).toBeTruthy();
 	});
 
+	it("keeps a reached goal in the history when maintaining", async () => {
+		const user = await createTestUser();
+		const reached = await upsertGoalForUser(user.id, { ...goal, type: "CUT" });
+
+		const maintain = await completeGoalAndStartNew(user.id, {
+			targetWeightKg: 70,
+			startWeightKg: 70,
+			targetDate: null,
+			type: "MAINTAIN",
+			bandKg: null,
+		});
+
+		expect(maintain).toMatchObject({
+			status: "ACTIVE",
+			type: "MAINTAIN",
+			targetDate: null,
+			bandKg: 1,
+		});
+		const history = await listGoalsForUser(user.id);
+		expect(history).toHaveLength(2);
+		const previous = history.find((item) => item.id === reached.id);
+		expect(previous).toMatchObject({
+			status: "DONE",
+			type: "CUT",
+			targetWeightKg: 70,
+			startWeightKg: 80,
+			targetDate: "2026-12-31",
+		});
+		expect(previous?.endedAt).toBeTruthy();
+	});
+
 	it("enforces at most one active goal per user in the database", async () => {
 		await prisma.$executeRawUnsafe(
 			`CREATE UNIQUE INDEX IF NOT EXISTS "goal_one_active_per_user" ON "goal"("userId") WHERE "status" = 'ACTIVE'`,

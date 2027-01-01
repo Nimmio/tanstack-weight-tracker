@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -69,6 +71,7 @@ export type GoalDialogProps = {
  *
  * @param props.open - Whether the dialog is visible.
  * @param props.onOpenChange - Called when the dialog opens or closes.
+ * @param props.startNew - Opens directly in new-phase mode.
  * @returns The goal dialog content.
  */
 export function GoalDialog({
@@ -86,6 +89,16 @@ export function GoalDialog({
 	const currentWeight = entries[0]?.weightKg;
 	const submitting = upsert.isPending || startNewGoal.isPending;
 	const { onCloseAutoFocus } = useFocusReturn(open);
+	const [phaseMode, setPhaseMode] = useState(false);
+	const [wasOpen, setWasOpen] = useState(open);
+	const isNewPhase = startNew || phaseMode;
+
+	// Resetting on open covers every way of closing, and the closing dialog does
+	// not flash back to the edit form.
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) setPhaseMode(false);
+	}
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,32 +108,46 @@ export function GoalDialog({
 			>
 				<DialogHeader>
 					<DialogTitle>
-						{startNew
+						{isNewPhase
 							? m.goal_new_title()
 							: goal
 								? m.edit_goal()
 								: m.set_goal()}
 					</DialogTitle>
 					<DialogDescription>
-						{startNew
+						{isNewPhase
 							? m.goal_new_description()
 							: goal
 								? m.goal_edit_description()
 								: m.goal_create_description()}
 					</DialogDescription>
 				</DialogHeader>
+				{goal && !isNewPhase ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="justify-self-start"
+						disabled={submitting}
+						onClick={() => setPhaseMode(true)}
+					>
+						{m.goal_new_phase()}
+					</Button>
+				) : null}
 				<GoalForm
+					// Remount so the fields restart with the values of the new mode.
+					key={isNewPhase ? "new" : "edit"}
 					unit={unit}
-					initialValues={startNew ? undefined : (goal ?? undefined)}
+					initialValues={isNewPhase ? undefined : (goal ?? undefined)}
 					// A new phase starts from the current weight, not the oldest
 					// historical entry.
-					defaultStartWeightKg={startNew ? currentWeight : oldestWeight}
+					defaultStartWeightKg={isNewPhase ? currentWeight : oldestWeight}
 					currentWeightKg={currentWeight}
 					isSubmitting={submitting}
-					submitLabel={startNew ? m.goal_start_new_submit() : m.save_goal()}
+					submitLabel={isNewPhase ? m.goal_start_new_submit() : m.save_goal()}
 					onCancel={() => onOpenChange(false)}
 					onSubmit={async (values) => {
-						if (startNew) {
+						if (isNewPhase) {
 							await startNewGoal.mutateAsync(values);
 						} else {
 							await upsert.mutateAsync(values);

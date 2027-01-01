@@ -5,12 +5,15 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { MIN_WEIGHT_KG } from "#/features/weights/schemas";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { daysBetweenIso, todayIso } from "#/lib/dates";
+import { formatDecimalInput, parseDecimalInput } from "#/lib/decimal-input";
 import { formatNumber } from "#/lib/format";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
+import { suggestGoalType } from "../direction";
 import {
 	type GoalType,
 	type UpsertGoalInput,
@@ -66,20 +69,20 @@ export function GoalForm({
 }: GoalFormProps) {
 	const [targetWeight, setTargetWeight] = useState(
 		initialValues?.targetWeightKg !== undefined
-			? String(toDisplay(initialValues.targetWeightKg, unit))
+			? formatDecimalInput(toDisplay(initialValues.targetWeightKg, unit))
 			: "",
 	);
 	const [startWeight, setStartWeight] = useState(() => {
 		const start = initialValues?.startWeightKg ?? defaultStartWeightKg;
 		return start === undefined || start === null
 			? ""
-			: String(toDisplay(start, unit));
+			: formatDecimalInput(toDisplay(start, unit));
 	});
 	const [targetDate, setTargetDate] = useState(initialValues?.targetDate ?? "");
 	const [type, setType] = useState<GoalType>(initialValues?.type ?? "CUT");
 	const [band, setBand] = useState(
 		initialValues?.type === "MAINTAIN" && initialValues.bandKg !== undefined
-			? String(toDisplay(initialValues.bandKg ?? 1, unit))
+			? formatDecimalInput(toDisplay(initialValues.bandKg ?? 1, unit))
 			: "",
 	);
 	const [error, setError] = useState<string | null>(null);
@@ -100,15 +103,29 @@ export function GoalForm({
 		targetInputRef.current?.focus();
 	}, [finePointer]);
 
-	const target = Number(targetWeight.replace(",", "."));
+	const target = parseDecimalInput(targetWeight);
 	const days = targetDate ? daysBetweenIso(todayIso(), targetDate) : null;
 	const rateKgPerWeek =
 		currentWeightKg !== undefined &&
-		Number.isFinite(target) &&
+		target !== null &&
 		target > 0 &&
 		days !== null &&
 		days > 0
 			? Math.abs(fromDisplay(target, unit) - currentWeightKg) / (days / 7)
+			: null;
+
+	// Ignore weights below the minimum: they are usually still being typed.
+	const targetKg = target === null ? null : fromDisplay(target, unit);
+	const typedStart = parseDecimalInput(startWeight);
+	const typedStartKg =
+		typedStart === null ? null : fromDisplay(typedStart, unit);
+	const referenceKg =
+		typedStartKg !== null && typedStartKg >= MIN_WEIGHT_KG
+			? typedStartKg
+			: currentWeightKg;
+	const suggestedType =
+		targetKg !== null && targetKg >= MIN_WEIGHT_KG && referenceKg !== undefined
+			? suggestGoalType(type, targetKg, referenceKg)
 			: null;
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -116,7 +133,7 @@ export function GoalForm({
 		setError(null);
 		setErrorField(null);
 
-		if (!targetWeight.trim() || !Number.isFinite(target)) {
+		if (target === null) {
 			setErrorField("target");
 			setError(m.target_required({ unit: unitSymbol(unit) }));
 			return;
@@ -124,8 +141,8 @@ export function GoalForm({
 
 		let start: number | null = null;
 		if (startWeight.trim()) {
-			start = Number(startWeight.replace(",", "."));
-			if (!Number.isFinite(start)) {
+			start = parseDecimalInput(startWeight);
+			if (start === null) {
 				setErrorField("start");
 				setError(m.invalid_start({ unit: unitSymbol(unit) }));
 				return;
@@ -134,8 +151,8 @@ export function GoalForm({
 
 		let bandKg: number | null = null;
 		if (type === "MAINTAIN" && band.trim()) {
-			const bandValue = Number(band.replace(",", "."));
-			if (!Number.isFinite(bandValue)) {
+			const bandValue = parseDecimalInput(band);
+			if (bandValue === null) {
 				setErrorField("band");
 				setError(
 					m.band_min({
@@ -216,14 +233,35 @@ export function GoalForm({
 				<Input
 					ref={targetInputRef}
 					id="goal-target"
-					type="number"
+					type="text"
 					inputMode="decimal"
-					step="0.1"
 					value={targetWeight}
 					onChange={(event) => setTargetWeight(event.target.value)}
 					aria-invalid={errorField === "target"}
 					aria-describedby={errorField === "target" ? "goal-error" : undefined}
 				/>
+				{suggestedType ? (
+					<div className="flex flex-wrap items-center gap-2">
+						<output className="text-sm text-amber-700 dark:text-amber-400">
+							{suggestedType === "BULK"
+								? m.goal_direction_hint_bulk()
+								: m.goal_direction_hint_cut()}
+						</output>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => setType(suggestedType)}
+						>
+							{m.goal_direction_switch({
+								type:
+									suggestedType === "BULK"
+										? m.goal_type_bulk()
+										: m.goal_type_cut(),
+							})}
+						</Button>
+					</div>
+				) : null}
 			</div>
 
 			{type === "MAINTAIN" ? (
@@ -233,9 +271,8 @@ export function GoalForm({
 					</Label>
 					<Input
 						id="goal-band"
-						type="number"
+						type="text"
 						inputMode="decimal"
-						step="0.1"
 						value={band}
 						onChange={(event) => setBand(event.target.value)}
 						aria-invalid={errorField === "band"}
@@ -257,9 +294,8 @@ export function GoalForm({
 				</Label>
 				<Input
 					id="goal-start"
-					type="number"
+					type="text"
 					inputMode="decimal"
-					step="0.1"
 					value={startWeight}
 					onChange={(event) => setStartWeight(event.target.value)}
 					aria-invalid={errorField === "start"}

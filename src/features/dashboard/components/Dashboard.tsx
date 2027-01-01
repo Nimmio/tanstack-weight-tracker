@@ -7,7 +7,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
-import { useGoal, useGoals, useUpsertGoal } from "#/features/goal/queries";
+import { useGoal, useGoals, useStartNewGoal } from "#/features/goal/queries";
 import { usePhotoDays } from "#/features/photos/day-queries";
 import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
 import { StatsCards } from "#/features/progress/components/StatsCards";
@@ -81,7 +81,7 @@ export function Dashboard() {
 	const weights = useWeights();
 	const goal = useGoal();
 	const goals = useGoals();
-	const upsertGoal = useUpsertGoal();
+	const startNewGoal = useStartNewGoal();
 	const photoDays = usePhotoDays();
 	const recentPhotos = useRecentPhotos();
 	const unit = useWeightUnit();
@@ -157,13 +157,15 @@ export function Dashboard() {
 			return;
 		}
 		try {
-			await upsertGoal.mutateAsync({
+			// A new phase keeps the reached goal in the history.
+			await startNewGoal.mutateAsync({
 				targetWeightKg: weightKg,
-				startWeightKg: goalData.startWeightKg,
-				targetDate: goalData.targetDate,
+				startWeightKg: weightKg,
+				targetDate: null,
 				// Without a type the server would store a weight-loss goal.
 				type: "MAINTAIN",
-				bandKg: goalData.type === "MAINTAIN" ? goalData.bandKg : null,
+				// The server applies its default band.
+				bandKg: null,
 			});
 			toast.success(m.goal_saved());
 		} catch {
@@ -215,7 +217,7 @@ export function Dashboard() {
 							unit={unit}
 							onOpenGoal={openGoal}
 							onMaintainWeight={maintainWeight}
-							maintaining={upsertGoal.isPending}
+							maintaining={startNewGoal.isPending}
 							heightCm={settings.data?.heightCm ?? null}
 						/>
 					</section>

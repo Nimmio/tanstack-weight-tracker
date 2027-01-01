@@ -42,7 +42,7 @@ type StatsCardsProps = {
 	unit: WeightUnit;
 	/** Opens the goal form; true starts a new phase after completing the active one. */
 	onOpenGoal: (startNew?: boolean) => void;
-	/** Sets the goal target to the current weight for maintenance. */
+	/** Starts a maintenance phase at the current weight. */
 	onMaintainWeight: (currentKg: number) => void | Promise<void>;
 	/** Disables the maintain action while it is saving. */
 	maintaining?: boolean;
@@ -59,7 +59,7 @@ type StatsCardsProps = {
  * @param props.goalStatus - Loading state of the goal; defaults to ready.
  * @param props.unit - The display unit.
  * @param props.onOpenGoal - Opens the goal form.
- * @param props.onMaintainWeight - Sets the target to the current weight.
+ * @param props.onMaintainWeight - Starts maintaining the current weight.
  * @param props.maintaining - Whether the maintain action is saving.
  * @param props.heightCm - Optional height in centimeters for BMI.
  * @returns The stats grid.
@@ -264,7 +264,7 @@ export function StatsCards({
 					reached ? (
 						<span className="inline-flex items-center gap-1 text-foreground">
 							<Check className="size-4 text-primary" aria-hidden="true" />
-							{m.goal_reached()}
+							{goal?.type === "MAINTAIN" ? m.goal_in_band() : m.goal_reached()}
 						</span>
 					) : undefined
 				}
@@ -332,7 +332,7 @@ export function StatsCards({
 							})}
 						</span>
 					</div>
-					{reached && current !== null ? (
+					{reached && current !== null && goal.type !== "MAINTAIN" ? (
 						<div className="space-y-2 rounded-md border bg-muted/50 p-3 pt-3">
 							<div className="flex flex-wrap gap-2">
 								<Button
