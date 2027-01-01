@@ -81,6 +81,29 @@ describe("weight server logic", () => {
 		});
 	});
 
+	it("replaces existing dates when the import asks for it", async () => {
+		const user = await createTestUser();
+		await createWeightForUser(user.id, input);
+
+		const counts = await importWeightsForUser(user.id, {
+			entries: [
+				{ date: "2026-01-01", weightKg: 75 },
+				{ date: "2026-01-02", weightKg: 74 },
+			],
+			mode: "update",
+		});
+
+		expect(counts).toEqual({ created: 1, skipped: 0, updated: 1 });
+		expect(await listWeightsForUser(user.id)).toEqual([
+			expect.objectContaining({ date: "2026-01-02", weightKg: 74 }),
+			expect.objectContaining({
+				date: "2026-01-01",
+				weightKg: 75,
+				note: "First",
+			}),
+		]);
+	});
+
 	it("round-trips the app's CSV export through import", async () => {
 		const user = await createTestUser();
 		const exported = buildCsv([

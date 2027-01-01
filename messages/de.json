@@ -365,7 +365,7 @@
   ],
   "import_csv": "CSV importieren",
   "import_title": "Gewichtsverlauf importieren",
-  "import_description": "Lade eine CSV mit Spalten für Datum, Gewicht und optional Notiz hoch. Vorhandene Tage werden übersprungen.",
+  "import_description": "Lade eine CSV mit Spalten für Datum, Gewicht und optional Notiz hoch.",
   "import_unit_label": "Einheit der Gewichtsspalte",
   "import_file_label": "CSV-Datei",
   "import_too_large": "Die Datei ist zu groß. Verwende eine CSV unter 1 MB.",
@@ -404,7 +404,7 @@
     }
   ],
   "import_result_title": "Import abgeschlossen",
-  "import_result_summary": "{created} erstellt, {skipped} übersprungen, {updated} aktualisiert.",
+  "import_result_summary": "Hinzugefügt: {created}. Ersetzt: {updated}. Übersprungen, weil der Tag schon einen Eintrag hatte: {skipped}.",
   "import_done": "Fertig",
   "import_error_ambiguous_date": "Mehrdeutiges Datumsformat. Verwende JJJJ-MM-TT oder TT.MM.JJJJ.",
   "import_error_duplicate_date": "Datum in der Datei doppelt",
@@ -645,5 +645,10 @@
   "measurement_delete_aria": "{type} vom {date} löschen",
   "measurement_deleted": "Messung gelöscht",
   "measurement_delete_error": "Messung konnte nicht gelöscht werden",
-  "import_unit_from_header": "Einheit aus der Kopfzeile übernommen. Du kannst sie ändern."
+  "import_unit_from_header": "Einheit aus der Kopfzeile übernommen. Du kannst sie ändern.",
+  "import_existing_label": "Tage, die schon einen Eintrag haben",
+  "import_existing_skip": "Überspringen",
+  "import_existing_replace": "Ersetzen",
+  "import_existing_skip_hint": "Deine gespeicherten Einträge bleiben unverändert.",
+  "import_existing_replace_hint": "Ersetzen überschreibt die Gewichte, die du für diese Tage schon gespeichert hast. Das lässt sich nicht rückgängig machen. Fotos bleiben erhalten, Notizen auch, sofern die Datei keine neue enthält."
 }

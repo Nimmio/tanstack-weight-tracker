@@ -2,7 +2,11 @@ import { prisma } from "#/db";
 import { AppError } from "#/lib/errors";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { WeightCursor } from "../pagination";
-import type { CreateWeightInput, UpdateWeightInput } from "../schemas";
+import type {
+	CreateWeightInput,
+	ImportMode,
+	UpdateWeightInput,
+} from "../schemas";
 
 /**
  * Checks whether an error is Prisma's unique-constraint violation.
@@ -217,8 +221,11 @@ export async function updateWeightEntry(
 	return toDto(row);
 }
 
-/** How a bulk import treats dates that already exist for the user. */
-export type BulkImportMode = "skip" | "update";
+/**
+ * Time allowed for one import transaction. Replacing runs one update per row,
+ * so a full-size import can exceed Prisma's default of five seconds.
+ */
+const IMPORT_TRANSACTION_TIMEOUT_MS = 60_000;
 
 /**
  * Imports weight entries in one transaction, reporting how many rows were
@@ -231,83 +238,89 @@ export type BulkImportMode = "skip" | "update";
  *
  * @param userId - The authenticated user's ID.
  * @param entries - Validated entries in kilograms.
- * @param mode - Skip existing dates (default) or overwrite them.
+ * @param mode - Skip existing dates (default) or overwrite them. Overwriting
+ * keeps the row, so linked photos stay, and keeps the stored note when the
+ * imported row has none.
  * @param options - Optional entry limit checked atomically in the transaction.
  * @returns Counts for the import summary.
  */
 export async function bulkUpsertWeightEntries(
 	userId: string,
 	entries: CreateWeightInput[],
-	mode: BulkImportMode = "skip",
+	mode: ImportMode = "skip",
 	options?: WeightWriteOptions,
 ): Promise<{ created: number; skipped: number; updated: number }> {
 	const dates = entries.map((entry) => toDatabaseDate(entry.date));
-	return prisma.$transaction(async (tx) => {
-		await lockUserForWrite(tx, userId);
-		const existingRows = await tx.weightEntry.findMany({
-			where: { userId, date: { in: dates } },
-			select: { date: true },
-		});
-		const existing = new Set(
-			existingRows.map((row) => row.date.toISOString().slice(0, 10)),
-		);
+	return prisma.$transaction(
+		async (tx) => {
+			await lockUserForWrite(tx, userId);
+			const existingRows = await tx.weightEntry.findMany({
+				where: { userId, date: { in: dates } },
+				select: { date: true },
+			});
+			const existing = new Set(
+				existingRows.map((row) => row.date.toISOString().slice(0, 10)),
+			);
 
-		let created = 0;
-		let skipped = 0;
-		let updated = 0;
-		const toCreate: Array<{
-			userId: string;
-			date: Date;
-			weightKg: number;
-			note: string | undefined;
-		}> = [];
+			let created = 0;
+			let skipped = 0;
+			let updated = 0;
+			const toCreate: Array<{
+				userId: string;
+				date: Date;
+				weightKg: number;
+				note: string | undefined;
+			}> = [];
 
-		for (const entry of entries) {
-			const date = toDatabaseDate(entry.date);
-			if (existing.has(entry.date)) {
-				if (mode === "update") {
-					const result = await tx.weightEntry.updateMany({
-						where: { userId, date },
-						data: { weightKg: entry.weightKg, note: entry.note ?? null },
-					});
-					if (result.count === 1) {
-						updated += 1;
+			for (const entry of entries) {
+				const date = toDatabaseDate(entry.date);
+				if (existing.has(entry.date)) {
+					if (mode === "update") {
+						const result = await tx.weightEntry.updateMany({
+							where: { userId, date },
+							// An undefined note leaves the stored one unchanged.
+							data: { weightKg: entry.weightKg, note: entry.note },
+						});
+						if (result.count === 1) {
+							updated += 1;
+						} else {
+							skipped += 1;
+						}
 					} else {
 						skipped += 1;
 					}
-				} else {
-					skipped += 1;
+					continue;
 				}
-				continue;
+
+				existing.add(entry.date);
+				toCreate.push({
+					userId,
+					date,
+					weightKg: entry.weightKg,
+					note: entry.note,
+				});
 			}
 
-			existing.add(entry.date);
-			toCreate.push({
-				userId,
-				date,
-				weightKg: entry.weightKg,
-				note: entry.note,
-			});
-		}
-
-		if (options?.maxEntries !== undefined) {
-			const count = await tx.weightEntry.count({ where: { userId } });
-			if (count + toCreate.length > options.maxEntries) {
-				throw new AppError("Entry limit reached", "CONFLICT");
+			if (options?.maxEntries !== undefined) {
+				const count = await tx.weightEntry.count({ where: { userId } });
+				if (count + toCreate.length > options.maxEntries) {
+					throw new AppError("Entry limit reached", "CONFLICT");
+				}
 			}
-		}
 
-		if (toCreate.length > 0) {
-			const result = await tx.weightEntry.createMany({
-				data: toCreate,
-				skipDuplicates: true,
-			});
-			created += result.count;
-			skipped += toCreate.length - result.count;
-		}
+			if (toCreate.length > 0) {
+				const result = await tx.weightEntry.createMany({
+					data: toCreate,
+					skipDuplicates: true,
+				});
+				created += result.count;
+				skipped += toCreate.length - result.count;
+			}
 
-		return { created, skipped, updated };
-	});
+			return { created, skipped, updated };
+		},
+		{ timeout: IMPORT_TRANSACTION_TIMEOUT_MS },
+	);
 }
 
 /**

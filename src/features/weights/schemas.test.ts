@@ -89,6 +89,13 @@ describe("weight schemas", () => {
 		);
 		expect(importWeightsSchema.safeParse({ entries: [] }).success).toBe(false);
 		expect(
+			importWeightsSchema.parse({ entries: [valid], mode: "update" }).mode,
+		).toBe("update");
+		expect(
+			importWeightsSchema.safeParse({ entries: [valid], mode: "delete" })
+				.success,
+		).toBe(false);
+		expect(
 			importWeightsSchema.safeParse({ entries: [valid, valid] }).success,
 		).toBe(false);
 		expect(

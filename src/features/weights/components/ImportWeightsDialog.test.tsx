@@ -70,10 +70,13 @@ describe("ImportWeightsDialog", () => {
 					{ date: "2026-01-02", weightKg: 72.4, note: "Good" },
 					{ date: "2026-01-03", weightKg: 71.5, note: "Also good" },
 				],
+				mode: "skip",
 			});
 		});
 		expect(
-			await screen.findByText("Created 2, skipped 1, updated 0."),
+			await screen.findByText(
+				"Added: 2. Replaced: 0. Skipped because the day already had an entry: 1.",
+			),
 		).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -146,6 +149,7 @@ describe("ImportWeightsDialog", () => {
 		await waitFor(() => {
 			expect(mocks.importWeights).toHaveBeenCalledWith({
 				entries: [{ date: "2026-01-02", weightKg: 86.18 }],
+				mode: "skip",
 			});
 		});
 	});
@@ -180,5 +184,48 @@ describe("ImportWeightsDialog", () => {
 		expect(await screen.findByText("80.0 kg")).toBeInTheDocument();
 		expect(screen.getByRole("radio", { name: "Kilograms" })).toBeChecked();
 		expect(screen.queryByText(headerHint)).not.toBeInTheDocument();
+	});
+
+	const replaceWarning =
+		/^Replacing overwrites the weights you already saved for these days\./;
+
+	it("skips existing days by default and warns before replacing them", async () => {
+		mocks.importWeights.mockResolvedValue({
+			created: 1,
+			skipped: 0,
+			updated: 2,
+		});
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		expect(screen.getByRole("radio", { name: "Skip" })).toBeChecked();
+		expect(screen.queryByText(replaceWarning)).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("radio", { name: "Replace" }));
+		expect(screen.getByText(replaceWarning)).toBeInTheDocument();
+
+		selectFile("date,weight\n2026-01-02,72\n");
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Import 1 entry" }),
+		);
+
+		await waitFor(() => {
+			expect(mocks.importWeights).toHaveBeenCalledWith({
+				entries: [{ date: "2026-01-02", weightKg: 72 }],
+				mode: "update",
+			});
+		});
+		expect(
+			await screen.findByText(
+				"Added: 1. Replaced: 2. Skipped because the day already had an entry: 0.",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("returns to skipping after the dialog was closed", () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		fireEvent.click(screen.getByRole("radio", { name: "Replace" }));
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		expect(screen.getByRole("radio", { name: "Skip" })).toBeChecked();
 	});
 });

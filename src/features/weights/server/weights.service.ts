@@ -80,18 +80,19 @@ export function removeWeightForUser(userId: string, id: string) {
 }
 
 /**
- * Imports validated weight rows for a user, skipping dates that already have an
- * entry and enforcing the per-user entry limit.
+ * Imports validated weight rows for a user and enforces the per-user entry
+ * limit. Dates that already have an entry are skipped unless `input.mode` is
+ * `update`.
  *
  * @param userId - The authenticated user's ID.
  * @param input - Validated import batch.
- * @returns Counts of created and skipped rows.
+ * @returns Counts of created, skipped, and updated rows.
  */
 export async function importWeightsForUser(
 	userId: string,
 	input: ImportWeightsInput,
 ) {
-	return bulkUpsertWeightEntries(userId, input.entries, "skip", {
+	return bulkUpsertWeightEntries(userId, input.entries, input.mode, {
 		maxEntries: MAX_WEIGHT_ENTRIES_PER_USER,
 	});
 }

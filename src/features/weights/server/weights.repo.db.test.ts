@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "#/db";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	bulkUpsertWeightEntries,
@@ -174,6 +175,77 @@ describe("weights repository", () => {
 			weightKg: 70,
 			note: "Replaced",
 		});
+	});
+
+	it("keeps the stored note, entry ID, and linked photo when replacing without a note", async () => {
+		const user = await createTestUser();
+		const created = await createWeightEntry(user.id, entry);
+		const photo = await prisma.photo.create({
+			data: {
+				userId: user.id,
+				s3Key: `test/${user.id}.jpg`,
+				takenOn: new Date("2026-01-01T00:00:00.000Z"),
+				weightEntryId: created.id,
+				contentType: "image/jpeg",
+				sizeBytes: 1,
+			},
+		});
+
+		await bulkUpsertWeightEntries(
+			user.id,
+			[{ date: "2026-01-01", weightKg: 70 }],
+			"update",
+		);
+
+		expect(await listWeightEntries(user.id)).toEqual([
+			expect.objectContaining({
+				id: created.id,
+				weightKg: 70,
+				note: "Morning",
+			}),
+		]);
+		expect(
+			await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }),
+		).toMatchObject({ weightEntryId: created.id });
+	});
+
+	it("does not replace another user's entry", async () => {
+		const userA = await createTestUser({ email: "a@example.com" });
+		const userB = await createTestUser({ email: "b@example.com" });
+		await createWeightEntry(userA.id, entry);
+		await createWeightEntry(userB.id, { ...entry, weightKg: 90 });
+
+		const counts = await bulkUpsertWeightEntries(
+			userB.id,
+			[{ date: "2026-01-01", weightKg: 80, note: "B" }],
+			"update",
+		);
+
+		expect(counts).toEqual({ created: 0, skipped: 0, updated: 1 });
+		expect(await listWeightEntries(userA.id)).toEqual([
+			expect.objectContaining({ weightKg: 72.4, note: "Morning" }),
+		]);
+	});
+
+	it("rolls back replaced entries when the import hits the entry limit", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+
+		await expect(
+			bulkUpsertWeightEntries(
+				user.id,
+				[
+					{ date: "2026-01-01", weightKg: 99, note: "Lost?" },
+					{ date: "2026-01-02", weightKg: 71 },
+				],
+				"update",
+				{ maxEntries: 1 },
+			),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+
+		expect(await listWeightEntries(user.id)).toEqual([
+			expect.objectContaining({ weightKg: 72.4, note: "Morning" }),
+		]);
 	});
 
 	it("handles two concurrent imports without aborting or duplicating entries", async () => {

@@ -55,8 +55,13 @@ export const updateWeightSchema = z.object({
 	note: z.string().trim().max(500).nullish(),
 });
 
+/** How an import treats days that already have an entry. */
+export const importModeSchema = z.enum(["skip", "update"]);
+
 /** Server input for importing validated CSV rows. */
 export const importWeightsSchema = z.object({
+	/** Omitted means `skip`, so nothing is overwritten by accident. */
+	mode: importModeSchema.optional(),
 	entries: z
 		.array(createWeightSchema)
 		.min(1, validationError("import_error_no_valid_rows"))
@@ -104,6 +109,7 @@ export const listWeightsRangeSchema = z.object({
 
 export type CreateWeightInput = z.infer<typeof createWeightSchema>;
 export type UpdateWeightInput = z.infer<typeof updateWeightSchema>;
+export type ImportMode = z.infer<typeof importModeSchema>;
 export type ImportWeightsInput = z.infer<typeof importWeightsSchema>;
 export type ListWeightsPageInput = z.infer<typeof listWeightsPageSchema>;
 export type ListWeightsRangeInput = z.infer<typeof listWeightsRangeSchema>;

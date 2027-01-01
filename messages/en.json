@@ -365,7 +365,7 @@
   ],
   "import_csv": "Import CSV",
   "import_title": "Import weight history",
-  "import_description": "Upload a CSV with date, weight, and optional note columns. Existing dates are skipped.",
+  "import_description": "Upload a CSV with date, weight, and optional note columns.",
   "import_unit_label": "Weight column unit",
   "import_file_label": "CSV file",
   "import_too_large": "The file is too large. Use a CSV under 1 MB.",
@@ -404,7 +404,7 @@
     }
   ],
   "import_result_title": "Import complete",
-  "import_result_summary": "Created {created}, skipped {skipped}, updated {updated}.",
+  "import_result_summary": "Added: {created}. Replaced: {updated}. Skipped because the day already had an entry: {skipped}.",
   "import_done": "Done",
   "import_error_ambiguous_date": "Ambiguous date format. Use YYYY-MM-DD or DD.MM.YYYY.",
   "import_error_duplicate_date": "Duplicate date in file",
@@ -645,5 +645,10 @@
   "measurement_delete_aria": "Delete {type} from {date}",
   "measurement_deleted": "Measurement deleted",
   "measurement_delete_error": "Unable to delete measurement",
-  "import_unit_from_header": "Unit taken from the column header. You can change it."
+  "import_unit_from_header": "Unit taken from the column header. You can change it.",
+  "import_existing_label": "Days that already have an entry",
+  "import_existing_skip": "Skip",
+  "import_existing_replace": "Replace",
+  "import_existing_skip_hint": "Your saved entries stay unchanged.",
+  "import_existing_replace_hint": "Replacing overwrites the weights you already saved for these days. This can't be undone. Photos stay, and so do notes unless the file has a new one."
 }
