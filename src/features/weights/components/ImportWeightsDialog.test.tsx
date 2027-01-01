@@ -130,4 +130,55 @@ describe("ImportWeightsDialog", () => {
 			expect(mocks.toastError).toHaveBeenCalledWith("Unable to save");
 		});
 	});
+
+	const headerHint = "Unit taken from the column header. You can change it.";
+
+	it("takes the unit from the header and says so", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		expect(screen.queryByText(headerHint)).not.toBeInTheDocument();
+
+		selectFile("date,weight (lb)\n2026-01-02,190\n");
+
+		expect(await screen.findByText(headerHint)).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: "Pounds" })).toBeChecked();
+		expect(screen.getByText("190.0 lb")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Import 1 entry" }));
+		await waitFor(() => {
+			expect(mocks.importWeights).toHaveBeenCalledWith({
+				entries: [{ date: "2026-01-02", weightKg: 86.18 }],
+			});
+		});
+	});
+
+	it("lets the user override the unit from the header", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		selectFile("date,weight (lb)\n2026-01-02,90\n");
+		await screen.findByText(headerHint);
+
+		fireEvent.click(screen.getByRole("radio", { name: "Kilograms" }));
+
+		expect(screen.queryByText(headerHint)).not.toBeInTheDocument();
+		expect(screen.getByText("90.0 kg")).toBeInTheDocument();
+	});
+
+	it("keeps a unit chosen before the file was selected", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		fireEvent.click(screen.getByRole("radio", { name: "Pounds" }));
+		selectFile("date,weight (kg)\n2026-01-02,150\n");
+
+		expect(await screen.findByText("150.0 lb")).toBeInTheDocument();
+		expect(screen.queryByText(headerHint)).not.toBeInTheDocument();
+	});
+
+	it("returns to the profile unit for a second file without a unit", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+		selectFile("date,weight (lb)\n2026-01-02,190\n");
+		await screen.findByText("190.0 lb");
+
+		selectFile("date,weight\n2026-01-03,80\n", "second.csv");
+
+		expect(await screen.findByText("80.0 kg")).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: "Kilograms" })).toBeChecked();
+		expect(screen.queryByText(headerHint)).not.toBeInTheDocument();
+	});
 });

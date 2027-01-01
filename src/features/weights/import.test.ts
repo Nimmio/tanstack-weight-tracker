@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseWeightImportCsv } from "./import";
+import { buildCsv } from "#/lib/csv";
+import { buildWeightCsvRows } from "#/lib/weight-csv";
+import { detectImportUnit, parseWeightImportCsv } from "./import";
 import { MAX_IMPORT_ROWS } from "./schemas";
 
 describe("parseWeightImportCsv", () => {
@@ -115,5 +117,61 @@ describe("parseWeightImportCsv", () => {
 		expect(parseWeightImportCsv(`${header}${manyRows}`, "KG").errors).toEqual([
 			{ line: 1, reason: "Too many rows" },
 		]);
+	});
+});
+
+describe("German headers", () => {
+	it("accepts Datum, Gewicht and Notiz", () => {
+		expect(
+			parseWeightImportCsv(
+				"Datum;Gewicht;Notiz\n02.01.2026;72,4;Morgens\n",
+				"KG",
+			),
+		).toEqual({
+			valid: [{ date: "2026-01-02", weightKg: 72.4, note: "Morgens" }],
+			errors: [],
+		});
+	});
+
+	it("accepts a unit in the German weight column", () => {
+		const text = "Datum;Gewicht (lb)\n2026-01-02;190\n";
+		expect(detectImportUnit(text)).toBe("LB");
+		expect(parseWeightImportCsv(text, "LB").valid).toEqual([
+			{ date: "2026-01-02", weightKg: 86.18 },
+		]);
+	});
+});
+
+describe("detectImportUnit", () => {
+	it("reads the unit from the weight column", () => {
+		expect(detectImportUnit("date,weight (kg),note\n")).toBe("KG");
+		expect(detectImportUnit("\uFEFFDate; Weight (LB) \r\n")).toBe("LB");
+	});
+
+	it("returns null without a unit or with an unsupported header", () => {
+		expect(detectImportUnit("")).toBeNull();
+		expect(detectImportUnit("date,weight\n2026-01-02,72\n")).toBeNull();
+		expect(detectImportUnit("foo,weight (lb)\n")).toBeNull();
+		expect(detectImportUnit("date,weight (st)\n")).toBeNull();
+	});
+
+	it("keeps the given unit when the header names another one", () => {
+		expect(
+			parseWeightImportCsv("date,weight (lb)\n2026-01-02,90\n", "KG").valid,
+		).toEqual([{ date: "2026-01-02", weightKg: 90 }]);
+	});
+
+	it.each(["KG", "LB"] as const)("round-trips the app's %s export", (unit) => {
+		const entries = [
+			{ date: "2026-01-02", weightKg: 86.18, note: '=1+1, "quoted"' },
+			{ date: "2026-01-03", weightKg: 72.4, note: "'s morgens" },
+		];
+		const text = `\uFEFF${buildCsv(buildWeightCsvRows(entries, unit))}`;
+
+		expect(detectImportUnit(text)).toBe(unit);
+		expect(parseWeightImportCsv(text, unit)).toEqual({
+			valid: entries,
+			errors: [],
+		});
 	});
 });

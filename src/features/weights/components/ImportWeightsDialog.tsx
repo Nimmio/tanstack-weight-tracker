@@ -12,7 +12,7 @@ import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
-import { parseWeightImportCsv } from "../import";
+import { detectImportUnit, parseWeightImportCsv } from "../import";
 import { useImportWeights } from "../queries";
 import { MAX_IMPORT_TEXT_LENGTH } from "../schemas";
 
@@ -64,18 +64,26 @@ export function ImportWeightsDialog({
 }: ImportWeightsDialogProps) {
 	const defaultUnit = useWeightUnit();
 	const importWeights = useImportWeights();
-	const [unit, setUnit] = useState<WeightUnit>(defaultUnit);
+	const [chosenUnit, setChosenUnit] = useState<WeightUnit | null>(null);
 	const [fileName, setFileName] = useState<string | null>(null);
 	const [rawText, setRawText] = useState<string | null>(null);
 	const [fileError, setFileError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<ImportSummary | null>(null);
 
+	const headerUnit = useMemo(
+		() => (rawText === null ? null : detectImportUnit(rawText)),
+		[rawText],
+	);
+	// An explicit choice wins over the file header, which wins over the profile.
+	const unit = chosenUnit ?? headerUnit ?? defaultUnit;
+	const unitFromHeader = chosenUnit === null && headerUnit !== null;
 	const parsed = useMemo(
 		() => (rawText === null ? null : parseWeightImportCsv(rawText, unit)),
 		[rawText, unit],
 	);
 
 	const reset = () => {
+		setChosenUnit(null);
 		setFileName(null);
 		setRawText(null);
 		setFileError(null);
@@ -160,9 +168,14 @@ export function ImportWeightsDialog({
 						<p className="text-sm font-medium">{m.import_unit_label()}</p>
 						<UnitToggle
 							value={unit}
-							onChange={setUnit}
+							onChange={setChosenUnit}
 							ariaLabel={m.import_unit_label()}
 						/>
+						{unitFromHeader ? (
+							<p className="text-xs text-muted-foreground">
+								{m.import_unit_from_header()}
+							</p>
+						) : null}
 					</div>
 
 					<div className="space-y-2">

@@ -10,7 +10,8 @@ import { Label } from "#/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useWeightUnit } from "#/features/settings/queries";
 import { todayIso } from "#/lib/dates";
-import { formatDate } from "#/lib/format";
+import { parseDecimalInput } from "#/lib/decimal-input";
+import { formatDate, formatNumber } from "#/lib/format";
 import {
 	lengthFromDisplay,
 	lengthToDisplay,
@@ -24,7 +25,7 @@ import {
 	type MeasurementType,
 	saveMeasurementSchema,
 } from "../schemas";
-import { parseMeasurementInput } from "./parseMeasurementInput";
+import { MeasurementsList } from "./MeasurementsList";
 
 const TYPES: Array<{ value: MeasurementType; label: () => string }> = [
 	{ value: "WAIST", label: m.measurement_type_waist },
@@ -56,6 +57,9 @@ export function MeasurementsCard() {
 	const entries = (measurements.data ?? []).filter(
 		(entry) => entry.type === type,
 	);
+	const existing = entries.find((entry) => entry.date === date);
+	const formatValue = (stored: number) =>
+		`${formatNumber(isLength ? lengthToDisplay(stored, unit) : stored)} ${displayUnit}`;
 	const chartData = entries.map((entry) => ({
 		date: entry.date,
 		value: isLength ? lengthToDisplay(entry.value, unit) : entry.value,
@@ -75,7 +79,7 @@ export function MeasurementsCard() {
 			);
 			return;
 		}
-		const numeric = parseMeasurementInput(value);
+		const numeric = parseDecimalInput(value);
 		if (numeric === null) {
 			setError(
 				isLength
@@ -205,6 +209,14 @@ export function MeasurementsCard() {
 							</p>
 						) : null}
 
+						{existing ? (
+							<p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+								{m.measurement_already_logged({
+									value: formatValue(existing.value),
+								})}
+							</p>
+						) : null}
+
 						{chartData.length === 0 ? (
 							<p className="text-sm text-muted-foreground">
 								{m.measurements_empty()}
@@ -233,6 +245,9 @@ export function MeasurementsCard() {
 										/>
 										<YAxis
 											unit={` ${displayUnit}`}
+											tickFormatter={(tick: number) =>
+												formatNumber(tick, Number.isInteger(tick) ? 0 : 1)
+											}
 											width={60}
 											domain={["auto", "auto"]}
 											tickMargin={4}
@@ -248,6 +263,14 @@ export function MeasurementsCard() {
 								</ChartContainer>
 							</figure>
 						)}
+
+						{entries.length > 0 ? (
+							<MeasurementsList
+								entries={entries}
+								typeLabel={typeLabel}
+								formatValue={formatValue}
+							/>
+						) : null}
 					</>
 				)}
 			</CardContent>

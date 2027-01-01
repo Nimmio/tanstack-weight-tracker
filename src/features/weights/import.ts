@@ -128,11 +128,55 @@ function parseImportWeight(
 	}
 }
 
+/** Column positions and weight unit read from a CSV header row. */
+type ImportHeader = {
+	dateIndex: number;
+	weightIndex: number;
+	/** -1 when the file has no note column. */
+	noteIndex: number;
+	/** Unit named in the weight column, or null when it names none. */
+	unit: WeightUnit | null;
+};
+
+const WEIGHT_HEADER = /^(?:weight|gewicht)(?:\s*\((kg|lb)\))?$/;
+
+/**
+ * Finds the import columns in a header row. Accepts the English export names
+ * and their German equivalents, ignoring case and surrounding spaces.
+ *
+ * @param cells - Cells of the first CSV row.
+ * @returns The column positions and unit, or null when date or weight is missing.
+ */
+function readImportHeader(cells: string[]): ImportHeader | null {
+	const header = cells.map((cell) => cell.trim().toLowerCase());
+	const dateIndex = header.findIndex((cell) => /^(?:date|datum)$/.test(cell));
+	const weightIndex = header.findIndex((cell) => WEIGHT_HEADER.test(cell));
+	const noteIndex = header.findIndex((cell) => /^(?:note|notiz)$/.test(cell));
+	if (dateIndex === -1 || weightIndex === -1) return null;
+
+	const symbol = WEIGHT_HEADER.exec(header[weightIndex])?.[1];
+	const unit = symbol === "kg" ? "KG" : symbol === "lb" ? "LB" : null;
+	return { dateIndex, weightIndex, noteIndex, unit };
+}
+
+/**
+ * Reads the weight unit from the header of a CSV file, such as `weight (lb)`.
+ *
+ * @param text - Raw CSV text.
+ * @returns The unit, or null when the header is unsupported or names none.
+ */
+export function detectImportUnit(text: string): WeightUnit | null {
+	const rows = parseCsv(text);
+	return rows.length === 0 ? null : (readImportHeader(rows[0])?.unit ?? null);
+}
+
 /**
  * Validates CSV text for weight import. Accepts the export headers (`date`,
- * `weight`, `note`, including `weight (kg)`/`weight (lb)`), applies the chosen
- * unit, and reports per-line errors while keeping valid rows. Duplicate dates
- * inside the file are rejected after the first occurrence.
+ * `weight`, `note`, including `weight (kg)`/`weight (lb)`) and the German names
+ * `datum`, `gewicht`, `notiz`. Always applies the given unit, even when the
+ * header names another one; callers can read that with {@link detectImportUnit}.
+ * Reports per-line errors while keeping valid rows. Duplicate dates inside the
+ * file are rejected after the first occurrence.
  *
  * @param text - Raw CSV text.
  * @param unit - Unit of the weight column chosen by the user.
@@ -153,20 +197,15 @@ export function parseWeightImportCsv(
 		return { valid: [], errors: [{ line: 1, reason: "Too many rows" }] };
 	}
 
-	const header = rows[0].map((cell) => cell.trim().toLowerCase());
-	const dateIndex = header.indexOf("date");
-	const weightIndex = header.findIndex((cell) =>
-		/^weight(?:\s*\((?:kg|lb)\))?$/.test(cell),
-	);
-	const noteIndex = header.indexOf("note");
-
-	if (dateIndex === -1 || weightIndex === -1) {
+	const header = readImportHeader(rows[0]);
+	if (!header) {
 		return {
 			valid: [],
 			errors: [{ line: 1, reason: "Unsupported file header" }],
 		};
 	}
 
+	const { dateIndex, weightIndex, noteIndex } = header;
 	const valid: CreateWeightInput[] = [];
 	const errors: ImportRowError[] = [];
 	const seenDates = new Set<string>();

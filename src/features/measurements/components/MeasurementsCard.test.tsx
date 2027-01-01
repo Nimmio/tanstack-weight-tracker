@@ -2,7 +2,26 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
+import type { MeasurementDto } from "../server/measurements.repo";
 import { MeasurementsCard } from "./MeasurementsCard";
+
+/**
+ * Builds a measurement row.
+ *
+ * @param overrides - Fields that differ from an 80 cm waist on 2026-01-01.
+ * @returns The measurement.
+ */
+function measurement(overrides: Partial<MeasurementDto> = {}): MeasurementDto {
+	return {
+		id: "m1",
+		date: "2026-01-01",
+		type: "WAIST",
+		value: 80,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+		...overrides,
+	};
+}
 
 const mocks = vi.hoisted(() => ({
 	save: vi.fn(),
@@ -11,16 +30,7 @@ const mocks = vi.hoisted(() => ({
 	unit: "KG" as "KG" | "LB",
 	isError: false,
 	refetch: vi.fn(),
-	measurements: [
-		{
-			id: "m1",
-			date: "2026-01-01",
-			type: "WAIST" as const,
-			value: 80,
-			createdAt: "2026-01-01T00:00:00.000Z",
-			updatedAt: "2026-01-01T00:00:00.000Z",
-		},
-	],
+	measurements: [] as MeasurementDto[],
 }));
 
 vi.mock("../queries", () => ({
@@ -32,6 +42,10 @@ vi.mock("../queries", () => ({
 	}),
 	useSaveMeasurement: () => ({
 		mutateAsync: mocks.save,
+		isPending: false,
+	}),
+	useRemoveMeasurement: () => ({
+		mutateAsync: vi.fn(),
 		isPending: false,
 	}),
 }));
@@ -65,6 +79,7 @@ describe("MeasurementsCard", () => {
 		mocks.unit = "KG";
 		mocks.isError = false;
 		mocks.refetch.mockReset();
+		mocks.measurements = [measurement()];
 	});
 
 	it("saves a waist measurement in centimeters", async () => {
@@ -181,5 +196,62 @@ describe("MeasurementsCard", () => {
 		expect(screen.queryByText("No measurements yet.")).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(mocks.refetch).toHaveBeenCalled();
+	});
+
+	it("lists only values of the selected type", () => {
+		mocks.measurements = [
+			measurement(),
+			measurement({ id: "m2", type: "BODY_FAT", value: 22.5 }),
+		];
+		render(<MeasurementsCard />);
+
+		expect(screen.getAllByRole("listitem")).toHaveLength(1);
+		expect(screen.getByRole("listitem")).toHaveTextContent("80.0 cm");
+
+		fireEvent.click(screen.getByRole("radio", { name: "Body fat" }));
+		expect(screen.getAllByRole("listitem")).toHaveLength(1);
+		expect(screen.getByRole("listitem")).toHaveTextContent("22.5 %");
+
+		fireEvent.click(screen.getByRole("radio", { name: "Hip" }));
+		expect(screen.queryByText("Recorded values")).not.toBeInTheDocument();
+	});
+
+	it("shows list values in inches", () => {
+		mocks.unit = "LB";
+		render(<MeasurementsCard />);
+
+		expect(screen.getByRole("listitem")).toHaveTextContent("31.5 in");
+	});
+
+	it("announces an overwrite only for the same date and type", () => {
+		mocks.measurements = [
+			measurement({ date: todayIso(), value: 92 }),
+			measurement({ id: "m2", type: "HIP" }),
+		];
+		render(<MeasurementsCard />);
+
+		expect(
+			screen.getByText(
+				"You already saved 92.0 cm on this date. Saving will replace it.",
+			),
+		).toBeInTheDocument();
+
+		// Hip has a value, but on another day.
+		fireEvent.click(screen.getByRole("radio", { name: "Hip" }));
+		expect(screen.queryByText(/You already saved/)).not.toBeInTheDocument();
+	});
+
+	it("keeps the unit on formatted axis ticks", () => {
+		mocks.measurements = [
+			measurement({ value: 80 }),
+			measurement({ id: "m2", date: "2026-01-02", value: 81 }),
+		];
+		const { container } = render(<MeasurementsCard />);
+
+		const ticks = Array.from(
+			container.querySelectorAll(".recharts-yAxis-tick-labels text"),
+			(tick) => tick.textContent,
+		);
+		expect(ticks).toContain("80 cm");
 	});
 });
