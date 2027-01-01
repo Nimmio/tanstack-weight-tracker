@@ -113,7 +113,8 @@ describe("ImportWeightsDialog", () => {
 		const call = mocks.importWeights.mock.calls[0]?.[0] as {
 			entries: Array<{ weightKg: number }>;
 		};
-		expect(call.entries[0]?.weightKg).toBeCloseTo(68.0389, 3);
+		// The schema rounds to the DB precision (2 decimals), so 150 lb -> 68.04 kg.
+		expect(call.entries[0]?.weightKg).toBe(68.04);
 	});
 
 	it("shows a safe localized toast when the server rejects the import", async () => {

@@ -205,7 +205,7 @@ export const auth = betterAuth({
 						);
 						await initializeSettingsLocale(user.id, locale);
 					} catch (error) {
-						console.error("[auth] Failed to initialize settings locale", error);
+						logError("[auth] Failed to initialize settings locale:", error);
 					}
 				},
 			},

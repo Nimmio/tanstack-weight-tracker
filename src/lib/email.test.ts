@@ -187,6 +187,22 @@ describe("email delivery", () => {
 		).toBe("en");
 		expect(emailLocaleFromHeaders()).toBe("en");
 		expect(
+			emailLocaleFromHeaders(
+				new Headers({
+					cookie: "PARAGLIDE_LOCALE=fr",
+					"accept-language": "de-DE",
+				}),
+			),
+		).toBe("de");
+		expect(
+			emailLocaleFromHeaders(
+				new Headers({
+					cookie: "PARAGLIDE_LOCALE=en",
+					"accept-language": "de-DE",
+				}),
+			),
+		).toBe("en");
+		expect(
 			emailLocaleFromRequest(
 				new Request("https://tracker.example/de/forgot-password"),
 			),

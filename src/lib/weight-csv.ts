@@ -1,6 +1,36 @@
 import type { WeightUnit } from "#/features/settings/schemas";
-import { toDisplay, unitSymbol } from "#/lib/units";
+import { kgToLb, unitSymbol } from "#/lib/units";
 import { downloadCsv } from "./csv";
+
+/** Decimal places written to CSV so a re-import can recover the stored value. */
+const CSV_WEIGHT_DECIMALS = 2;
+
+/**
+ * Rounds a number to a fixed number of decimal places.
+ *
+ * @param value - The number to round.
+ * @param decimals - Number of decimal places.
+ * @returns The rounded number.
+ */
+function roundTo(value: number, decimals: number): number {
+	const factor = 10 ** decimals;
+	return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+/**
+ * Formats a stored kilogram value for CSV export with enough precision to
+ * survive a round-trip through the database scale (`Decimal(5,2)`). Two
+ * decimals in pounds are within half a hundredth of a kilogram, so rounding
+ * the re-imported kilograms to two decimals recovers the original value.
+ *
+ * @param kg - Weight in kilograms.
+ * @param unit - Unit of the exported weight column.
+ * @returns The unlocalized decimal string.
+ */
+export function formatCsvWeight(kg: number, unit: WeightUnit): string {
+	const value = unit === "KG" ? kg : kgToLb(kg);
+	return String(roundTo(value, CSV_WEIGHT_DECIMALS));
+}
 
 /** Minimal weight entry shape needed for a CSV row. */
 export type WeightCsvEntry = {
@@ -28,7 +58,7 @@ export function buildWeightCsvRows(
 	const header = ["date", `weight (${unitSymbol(unit)})`, "note"];
 	const rows = entries.map((entry) => [
 		entry.date,
-		String(toDisplay(entry.weightKg, unit)),
+		formatCsvWeight(entry.weightKg, unit),
 		entry.note ?? "",
 	]);
 	return [header, ...rows];

@@ -8,6 +8,7 @@ import {
 	presignGet,
 	presignPut,
 	promotePhotoObject,
+	userObjectPrefix,
 } from "./s3";
 
 const PUBLIC_ENDPOINT = "https://s3.example.test";
@@ -385,6 +386,36 @@ describe("presigning", () => {
 					{ Key: "users/user-a/photos/two.jpg" },
 				],
 			},
+		});
+	});
+
+	it("does not match users/10 when deleting users/1", async () => {
+		mocks.send.mockClear();
+		mocks.send
+			.mockResolvedValueOnce({
+				Contents: [{ Key: "users/1/photos/keep.jpg" }],
+				IsTruncated: false,
+			})
+			.mockResolvedValueOnce({});
+
+		expect(userObjectPrefix("1")).toBe("users/1/");
+		expect("users/10/photos/keep.jpg".startsWith(userObjectPrefix("1"))).toBe(
+			false,
+		);
+
+		await deleteAllUserObjects("1");
+
+		expect(mocks.send.mock.calls[0][0].input).toMatchObject({
+			Prefix: "users/1/",
+		});
+		const deleted = mocks.send.mock.calls[1][0].input as {
+			Delete: { Objects: Array<{ Key: string }> };
+		};
+		expect(deleted.Delete.Objects).toEqual([
+			{ Key: "users/1/photos/keep.jpg" },
+		]);
+		expect(deleted.Delete.Objects).not.toContainEqual({
+			Key: "users/10/photos/keep.jpg",
 		});
 	});
 });

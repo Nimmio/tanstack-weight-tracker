@@ -1,4 +1,3 @@
-import { AppError } from "#/lib/errors";
 import type {
 	CreateWeightInput,
 	ImportWeightsInput,
@@ -6,7 +5,6 @@ import type {
 } from "../schemas";
 import {
 	bulkUpsertWeightEntries,
-	countWeightEntries,
 	createWeightEntry,
 	listWeightEntries,
 	removeWeightEntry,
@@ -38,11 +36,9 @@ export async function createWeightForUser(
 	userId: string,
 	input: CreateWeightInput,
 ) {
-	const count = await countWeightEntries(userId);
-	if (count >= MAX_WEIGHT_ENTRIES_PER_USER) {
-		throw new AppError("Entry limit reached", "CONFLICT");
-	}
-	return createWeightEntry(userId, input);
+	return createWeightEntry(userId, input, {
+		maxEntries: MAX_WEIGHT_ENTRIES_PER_USER,
+	});
 }
 
 /**
@@ -79,9 +75,7 @@ export async function importWeightsForUser(
 	userId: string,
 	input: ImportWeightsInput,
 ) {
-	const count = await countWeightEntries(userId);
-	if (count + input.entries.length > MAX_WEIGHT_ENTRIES_PER_USER) {
-		throw new AppError("Entry limit reached", "CONFLICT");
-	}
-	return bulkUpsertWeightEntries(userId, input.entries, "skip");
+	return bulkUpsertWeightEntries(userId, input.entries, "skip", {
+		maxEntries: MAX_WEIGHT_ENTRIES_PER_USER,
+	});
 }

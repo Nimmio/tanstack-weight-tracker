@@ -2,12 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "#/db";
 import { upsertGoalForUser } from "#/features/goal/server/goal.repo";
+import { currentStreak } from "#/features/progress/streak";
 import { updateReminderSetting } from "#/features/reminders/server/reminders.repo";
 import {
 	updateLocaleForUser,
 	updateWeeklySummaryForUser,
 } from "#/features/settings/server/settings.repo";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
+import { addDaysIso } from "#/lib/dates";
 import { createTestUser, resetDatabase } from "#/test/db";
 import { weekSummary } from "../week";
 import {
@@ -182,6 +184,42 @@ describe("weekly summary emails", () => {
 
 		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
 		expect(mail.text).toContain(`Streak: ${expected?.streak} days`);
+	});
+
+	it("reports streaks longer than the lookback window", async () => {
+		const user = await setupUser();
+		const end = "2026-01-11";
+		const length = 400;
+		const dates = Array.from({ length }, (_, index) =>
+			addDaysIso(end, index - (length - 1)),
+		);
+		const expected = currentStreak(dates, end);
+		expect(expected).toBe(length);
+		await prisma.weightEntry.createMany({
+			data: dates.map((date, index) => ({
+				userId: user.id,
+				date: new Date(`${date}T00:00:00.000Z`),
+				weightKg: 80 - index * 0.05,
+			})),
+		});
+
+		await sendWeeklySummaries(monday);
+
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		expect(mail.text).toContain(`Streak: ${expected} days`);
+	});
+
+	it("sends exactly one summary when two workers run concurrently", async () => {
+		const user = await setupUser();
+		await createWeightEntry(user.id, { date: "2026-01-09", weightKg: 80 });
+
+		const [first, second] = await Promise.all([
+			sendWeeklySummaries(monday),
+			sendWeeklySummaries(monday),
+		]);
+
+		expect(first.sent + second.sent).toBe(1);
+		expect(mocks.sendEmail).toHaveBeenCalledOnce();
 	});
 
 	it("keeps goal progress equal when the oldest entry predates the lookback", async () => {

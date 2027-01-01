@@ -1,3 +1,5 @@
+import { logError } from "#/lib/logging";
+
 /**
  * Wraps a web stream so failures during streaming are logged with context
  * instead of disappearing inside the Response body pipe.
@@ -21,7 +23,7 @@ export function logStreamErrors<T>(
 					controller.enqueue(value);
 				}
 			} catch (error) {
-				console.error(`[export] ${label} failed while streaming`, error);
+				logError(`[export] ${label} failed while streaming:`, error);
 				controller.error(error);
 			}
 		},

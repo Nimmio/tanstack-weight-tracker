@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	bulkUpsertWeightEntries,
+	countWeightEntries,
 	createWeightEntry,
 	findWeightEntryByDate,
 	listWeightEntries,
@@ -149,6 +150,65 @@ describe("weights repository", () => {
 			weightKg: 70,
 			note: "Replaced",
 		});
+	});
+
+	it("handles two concurrent imports without aborting or duplicating entries", async () => {
+		const user = await createTestUser();
+		const entries = Array.from({ length: 10 }, (_, index) => ({
+			date: `2026-01-${String(index + 1).padStart(2, "0")}`,
+			weightKg: 70 + index / 10,
+			note: "Concurrent",
+		}));
+
+		const [first, second] = await Promise.all([
+			bulkUpsertWeightEntries(user.id, entries),
+			bulkUpsertWeightEntries(user.id, entries),
+		]);
+
+		expect(first.created + second.created).toBe(entries.length);
+		expect(first.skipped + second.skipped).toBe(entries.length);
+		expect(first.updated + second.updated).toBe(0);
+		expect(await countWeightEntries(user.id)).toBe(entries.length);
+	});
+
+	it("checks the entry limit atomically when creating a single entry", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry, { maxEntries: 1 });
+
+		await expect(
+			createWeightEntry(
+				user.id,
+				{ date: "2026-01-02", weightKg: 71 },
+				{ maxEntries: 1 },
+			),
+		).rejects.toMatchObject({
+			name: "AppError",
+			code: "CONFLICT",
+			message: "Entry limit reached",
+		});
+		expect(await countWeightEntries(user.id)).toBe(1);
+	});
+
+	it("checks the entry limit inside the import transaction", async () => {
+		const user = await createTestUser();
+		await createWeightEntry(user.id, entry);
+
+		await expect(
+			bulkUpsertWeightEntries(
+				user.id,
+				[
+					{ date: "2026-01-02", weightKg: 71 },
+					{ date: "2026-01-03", weightKg: 72 },
+				],
+				"skip",
+				{ maxEntries: 2 },
+			),
+		).rejects.toMatchObject({
+			name: "AppError",
+			code: "CONFLICT",
+			message: "Entry limit reached",
+		});
+		expect(await countWeightEntries(user.id)).toBe(1);
 	});
 
 	it("scopes bulk imports to the user", async () => {

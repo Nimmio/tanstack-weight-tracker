@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	createWeightSchema,
 	importWeightsSchema,
 	MAX_IMPORT_ROWS,
+	roundWeightKg,
 	updateWeightSchema,
 } from "./schemas";
 
@@ -13,6 +14,10 @@ const valid = {
 };
 
 describe("weight schemas", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("accepts a valid entry", () => {
 		expect(createWeightSchema.parse(valid)).toEqual(valid);
 	});
@@ -42,6 +47,22 @@ describe("weight schemas", () => {
 		expect(
 			createWeightSchema.safeParse({ ...valid, date: "2999-01-01" }).success,
 		).toBe(false);
+	});
+
+	it("accepts the user's local today just after midnight ahead of UTC", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-01-01T23:30:00.000Z"));
+
+		expect(
+			createWeightSchema.safeParse({ ...valid, date: "2026-01-02" }).success,
+		).toBe(true);
+	});
+
+	it("rounds pound-derived kilograms to database precision", () => {
+		expect(roundWeightKg(68.038855331)).toBe(68.04);
+		expect(
+			createWeightSchema.parse({ ...valid, weightKg: 72.456 }).weightKg,
+		).toBe(72.46);
 	});
 
 	it("requires an id for updates", () => {

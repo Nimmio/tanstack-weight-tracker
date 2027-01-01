@@ -1,10 +1,12 @@
 import { prisma } from "#/db";
 import { env } from "#/env";
+import { currentStreak } from "#/features/progress/streak";
 import { localDateInTimeZone } from "#/features/reminders/due";
 import { localDayStartUtc } from "#/features/reminders/server/day-window";
 import { normalizeLocale, type WeightUnit } from "#/features/settings/schemas";
 import { addDaysIso } from "#/lib/dates";
 import { type EmailLocale, isEmailConfigured, sendEmail } from "#/lib/email";
+import { logError } from "#/lib/logging";
 import { toDisplay } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { lastWeekStart, type WeekSummary, weekSummary } from "../week";
@@ -19,12 +21,16 @@ export type SummaryRunResult = {
 
 /**
  * Days of history loaded before the reported week for the streak lookback.
- * Streaks longer than this window are clipped, keeping memory per user bounded.
+ * The window bounds memory per user; streaks that reach its edge are extended
+ * in further batches so long streaks are reported completely.
  */
 export const STREAK_LOOKBACK_DAYS = 365;
 
 /** Maximum number of summary emails sent in parallel. */
 export const SUMMARY_SEND_CONCURRENCY = 5;
+
+/** Maximum number of user IDs loaded in one weight-entry query. */
+export const SUMMARY_USER_CHUNK_SIZE = 200;
 
 type ActiveGoal = {
 	targetWeightKg: number;
@@ -203,6 +209,73 @@ async function resolveGoalStart(
 }
 
 /**
+ * Extends the bounded entry window when the streak ending in the reported week
+ * reaches the start of the loaded history. Streaks longer than the lookback
+ * would otherwise be silently clipped at the window edge. Continues in
+ * lookback-sized batches until the streak stops or history runs out.
+ *
+ * @param candidate - The summary candidate with its initial lookback window.
+ * @param entries - Weight entries loaded for the initial window.
+ * @returns Entries optionally prepended with older streak history.
+ */
+async function extendStreakLookback(
+	candidate: SummaryCandidate,
+	entries: WeightPointEntry[],
+): Promise<WeightPointEntry[]> {
+	let lastDate: string | undefined;
+	for (const entry of entries) {
+		if (
+			entry.date >= candidate.weekStart &&
+			entry.date <= candidate.weekEnd &&
+			(lastDate === undefined || entry.date > lastDate)
+		) {
+			lastDate = entry.date;
+		}
+	}
+	if (lastDate === undefined) return entries;
+
+	let combined = entries;
+	let windowStart = candidate.lookbackStart;
+	let streak = currentStreak(
+		combined.map((entry) => entry.date),
+		lastDate,
+	);
+
+	while (streak > 0 && addDaysIso(lastDate, -(streak - 1)) <= windowStart) {
+		const batchStart = addDaysIso(windowStart, -STREAK_LOOKBACK_DAYS);
+		const olderRows = await prisma.weightEntry.findMany({
+			where: {
+				userId: candidate.userId,
+				date: {
+					gte: toDatabaseDate(batchStart),
+					lt: toDatabaseDate(windowStart),
+				},
+			},
+			orderBy: { date: "asc" },
+			select: { date: true, weightKg: true },
+		});
+		if (olderRows.length === 0) break;
+
+		const older = olderRows.map((entry) => ({
+			date: entry.date.toISOString().slice(0, 10),
+			weightKg: Number(entry.weightKg),
+		}));
+		combined = [...older, ...combined];
+		windowStart = batchStart;
+		const nextStreak = currentStreak(
+			combined.map((entry) => entry.date),
+			lastDate,
+		);
+		// Older non-adjacent entries do not continue the streak; stop instead of
+		// paging through unrelated history forever.
+		if (nextStreak <= streak) break;
+		streak = nextStreak;
+	}
+
+	return combined;
+}
+
+/**
  * Builds and sends one user's weekly summary. All errors are captured so one
  * failing user never affects concurrent sends.
  *
@@ -217,8 +290,9 @@ async function processSummaryCandidate(
 	now: Date,
 ): Promise<"sent" | "skipped" | "failed"> {
 	try {
+		const extendedEntries = await extendStreakLookback(candidate, entries);
 		const goal = await resolveGoalStart(candidate);
-		const summary = weekSummary(entries, goal, candidate.weekStart);
+		const summary = weekSummary(extendedEntries, goal, candidate.weekStart);
 		if (!summary) {
 			return "skipped";
 		}
@@ -258,12 +332,12 @@ async function processSummaryCandidate(
 					data: { lastSummarySentOn: candidate.lastSummarySentOn },
 				});
 			} catch (error) {
-				console.error("[summary] Failed to release claim", error);
+				logError("[summary] Failed to release claim:", error);
 			}
 			return "failed";
 		}
 	} catch (error) {
-		console.error("[summary] Failed to process user", error);
+		logError("[summary] Failed to process user:", error);
 		return "failed";
 	}
 }
@@ -340,6 +414,9 @@ export async function sendWeeklySummaries(
 	const candidates: SummaryCandidate[] = [];
 	for (const row of rows) {
 		try {
+			// The reminder settings row captures the browser's IANA timezone when
+			// reminders are saved. Users who never saved reminders have no stored
+			// timezone in UserSettings, so they receive the summary on UTC Monday.
 			const timezone = row.user.reminderSetting?.timezone ?? "UTC";
 			let localDate: string;
 			try {
@@ -389,7 +466,7 @@ export async function sendWeeklySummaries(
 			});
 		} catch (error) {
 			result.failed += 1;
-			console.error("[summary] Failed to process user", error);
+			logError("[summary] Failed to process user:", error);
 		}
 	}
 	if (candidates.length === 0) return result;
@@ -407,28 +484,37 @@ export async function sendWeeklySummaries(
 
 	const entriesByUser = new Map<string, WeightPointEntry[]>();
 	try {
-		const entryRows = await prisma.weightEntry.findMany({
-			where: {
-				userId: { in: userIds },
-				date: {
-					gte: toDatabaseDate(minDate),
-					lte: toDatabaseDate(maxDate),
+		// Chunk the user IDs so a large recipient list never builds one huge
+		// `IN (...)` query and the database can use the (userId, date) index.
+		for (
+			let index = 0;
+			index < userIds.length;
+			index += SUMMARY_USER_CHUNK_SIZE
+		) {
+			const chunk = userIds.slice(index, index + SUMMARY_USER_CHUNK_SIZE);
+			const entryRows = await prisma.weightEntry.findMany({
+				where: {
+					userId: { in: chunk },
+					date: {
+						gte: toDatabaseDate(minDate),
+						lte: toDatabaseDate(maxDate),
+					},
 				},
-			},
-			orderBy: { date: "asc" },
-			select: { userId: true, date: true, weightKg: true },
-		});
-		for (const entry of entryRows) {
-			const list = entriesByUser.get(entry.userId) ?? [];
-			list.push({
-				date: entry.date.toISOString().slice(0, 10),
-				weightKg: Number(entry.weightKg),
+				orderBy: { date: "asc" },
+				select: { userId: true, date: true, weightKg: true },
 			});
-			entriesByUser.set(entry.userId, list);
+			for (const entry of entryRows) {
+				const list = entriesByUser.get(entry.userId) ?? [];
+				list.push({
+					date: entry.date.toISOString().slice(0, 10),
+					weightKg: Number(entry.weightKg),
+				});
+				entriesByUser.set(entry.userId, list);
+			}
 		}
 	} catch (error) {
 		result.failed += candidates.length;
-		console.error("[summary] Failed to load weight entries", error);
+		logError("[summary] Failed to load weight entries:", error);
 		return result;
 	}
 

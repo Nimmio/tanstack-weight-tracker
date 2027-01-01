@@ -1,19 +1,28 @@
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { emailLocaleFromHeaders } from "#/lib/email";
-import { updateLocaleForUser } from "./settings.repo";
+import { emailLocaleFromCookie, emailLocaleFromHeaders } from "#/lib/email";
+import { logError } from "#/lib/logging";
+import { initializeSettingsLocale, updateLocaleForUser } from "./settings.repo";
 
 /**
- * Best-effort sync of the stored locale from the current request headers.
- * Used when saving settings so the preference survives without blocking the
- * save or failing the whole request when persistence is unavailable.
+ * Best-effort sync of the stored locale from the current request.
+ *
+ * Saving reminders or the weekly summary must not overwrite a language the user
+ * chose explicitly with Accept-Language. Only an explicit Paraglide locale
+ * cookie updates an existing preference; without the cookie the stored locale
+ * is only initialized when no settings row exists yet.
  *
  * @param userId - The authenticated user's ID.
  */
 export async function persistLocaleFromRequest(userId: string): Promise<void> {
 	try {
-		const locale = emailLocaleFromHeaders(getRequestHeaders());
-		await updateLocaleForUser(userId, locale);
+		const headers = getRequestHeaders();
+		const cookieLocale = emailLocaleFromCookie(headers);
+		if (cookieLocale) {
+			await updateLocaleForUser(userId, cookieLocale);
+			return;
+		}
+		await initializeSettingsLocale(userId, emailLocaleFromHeaders(headers));
 	} catch (error) {
-		console.error("[settings] Failed to persist locale", error);
+		logError("[settings] Failed to persist locale:", error);
 	}
 }

@@ -1,5 +1,6 @@
 import { prisma } from "#/db";
 import { AppError } from "#/lib/errors";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import type { CreateWeightInput, UpdateWeightInput } from "../schemas";
 
 /**
@@ -101,33 +102,75 @@ export async function findWeightEntryByDate(userId: string, date: string) {
 	return row ? toDto(row) : null;
 }
 
+/** Options controlling optional per-user limits inside a transaction. */
+export type WeightWriteOptions = {
+	/** Maximum number of entries allowed for the user, checked atomically. */
+	maxEntries?: number;
+};
+
 /**
- * Creates a weight entry for a user.
+ * Locks the owning user row for the rest of the transaction. Serializing
+ * writes per user keeps the entry-limit count and bulk-import snapshot
+ * consistent under concurrent requests.
+ *
+ * @param tx - The active transaction client.
+ * @param userId - The user whose row to lock.
+ */
+async function lockUserForWrite(
+	tx: Prisma.TransactionClient,
+	userId: string,
+): Promise<void> {
+	await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+}
+
+/**
+ * Creates a weight entry for a user. When `maxEntries` is given, the limit is
+ * checked in the same transaction as the insert, serialized per user.
  *
  * @param userId - The authenticated user's ID.
  * @param input - Validated weight data in kilograms.
+ * @param options - Optional entry limit.
  * @returns The created entry.
  */
 export async function createWeightEntry(
 	userId: string,
 	input: CreateWeightInput,
+	options?: WeightWriteOptions,
 ): Promise<WeightEntryDto> {
-	try {
-		const row = await prisma.weightEntry.create({
-			data: {
-				userId,
-				date: toDatabaseDate(input.date),
-				weightKg: input.weightKg,
-				note: input.note,
-			},
-		});
-		return toDto(row);
-	} catch (error) {
-		if (isUniqueViolation(error)) {
-			throw new AppError("An entry for this date already exists", "CONFLICT");
+	const create = async (
+		client: Pick<typeof prisma, "weightEntry">,
+	): Promise<WeightEntryDto> => {
+		try {
+			const row = await client.weightEntry.create({
+				data: {
+					userId,
+					date: toDatabaseDate(input.date),
+					weightKg: input.weightKg,
+					note: input.note,
+				},
+			});
+			return toDto(row);
+		} catch (error) {
+			if (isUniqueViolation(error)) {
+				throw new AppError("An entry for this date already exists", "CONFLICT");
+			}
+			throw error;
 		}
-		throw error;
+	};
+
+	const maxEntries = options?.maxEntries;
+	if (maxEntries === undefined) {
+		return create(prisma);
 	}
+
+	return prisma.$transaction(async (tx) => {
+		await lockUserForWrite(tx, userId);
+		const count = await tx.weightEntry.count({ where: { userId } });
+		if (count >= maxEntries) {
+			throw new AppError("Entry limit reached", "CONFLICT");
+		}
+		return create(tx);
+	});
 }
 
 /**
@@ -178,18 +221,26 @@ export type BulkImportMode = "skip" | "update";
  * Imports weight entries in one transaction, reporting how many rows were
  * created, skipped, or updated. Existing date handling defaults to skipping.
  *
+ * New rows are inserted with `createMany({ skipDuplicates: true })`, which
+ * compiles to `INSERT ... ON CONFLICT DO NOTHING`. Catching a unique error
+ * inside an interactive PostgreSQL transaction would abort the whole
+ * transaction (25P02), so the conflict is resolved by the database instead.
+ *
  * @param userId - The authenticated user's ID.
  * @param entries - Validated entries in kilograms.
  * @param mode - Skip existing dates (default) or overwrite them.
+ * @param options - Optional entry limit checked atomically in the transaction.
  * @returns Counts for the import summary.
  */
 export async function bulkUpsertWeightEntries(
 	userId: string,
 	entries: CreateWeightInput[],
 	mode: BulkImportMode = "skip",
+	options?: WeightWriteOptions,
 ): Promise<{ created: number; skipped: number; updated: number }> {
 	const dates = entries.map((entry) => toDatabaseDate(entry.date));
 	return prisma.$transaction(async (tx) => {
+		await lockUserForWrite(tx, userId);
 		const existingRows = await tx.weightEntry.findMany({
 			where: { userId, date: { in: dates } },
 			select: { date: true },
@@ -201,6 +252,12 @@ export async function bulkUpsertWeightEntries(
 		let created = 0;
 		let skipped = 0;
 		let updated = 0;
+		const toCreate: Array<{
+			userId: string;
+			date: Date;
+			weightKg: number;
+			note: string | undefined;
+		}> = [];
 
 		for (const entry of entries) {
 			const date = toDatabaseDate(entry.date);
@@ -221,25 +278,29 @@ export async function bulkUpsertWeightEntries(
 				continue;
 			}
 
-			try {
-				await tx.weightEntry.create({
-					data: {
-						userId,
-						date,
-						weightKg: entry.weightKg,
-						note: entry.note,
-					},
-				});
-				created += 1;
-				existing.add(entry.date);
-			} catch (error) {
-				if (isUniqueViolation(error)) {
-					skipped += 1;
-					existing.add(entry.date);
-				} else {
-					throw error;
-				}
+			existing.add(entry.date);
+			toCreate.push({
+				userId,
+				date,
+				weightKg: entry.weightKg,
+				note: entry.note,
+			});
+		}
+
+		if (options?.maxEntries !== undefined) {
+			const count = await tx.weightEntry.count({ where: { userId } });
+			if (count + toCreate.length > options.maxEntries) {
+				throw new AppError("Entry limit reached", "CONFLICT");
 			}
+		}
+
+		if (toCreate.length > 0) {
+			const result = await tx.weightEntry.createMany({
+				data: toCreate,
+				skipDuplicates: true,
+			});
+			created += result.count;
+			skipped += toCreate.length - result.count;
 		}
 
 		return { created, skipped, updated };

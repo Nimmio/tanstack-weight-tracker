@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	addDaysIso,
 	daysBetweenIso,
@@ -9,6 +9,10 @@ import {
 } from "./dates";
 
 describe("dates", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it("formats local dates without time zone shifts", () => {
 		expect(formatIsoDate(new Date(2026, 0, 5, 0, 30))).toBe("2026-01-05");
 	});
@@ -29,10 +33,30 @@ describe("dates", () => {
 		expect(isValidIsoDate("not-a-date")).toBe(false);
 	});
 
-	it("detects future dates", () => {
-		expect(isFutureIsoDate("2026-01-02", "2026-01-01")).toBe(true);
+	it("allows one day of tolerance beyond UTC today", () => {
+		expect(isFutureIsoDate("2026-01-02", "2026-01-01")).toBe(false);
+		expect(isFutureIsoDate("2026-01-03", "2026-01-01")).toBe(true);
 		expect(isFutureIsoDate("2026-01-01", "2026-01-01")).toBe(false);
 		expect(isFutureIsoDate("2025-12-31", "2026-01-01")).toBe(false);
+	});
+
+	it("accepts local today at 00:30 in Europe/Berlin, UTC+14, and UTC-12", () => {
+		vi.useFakeTimers();
+
+		// 00:30 on Jan 2 in Berlin (UTC+1) is still Jan 1 in UTC.
+		vi.setSystemTime(new Date("2026-01-01T23:30:00.000Z"));
+		expect(isFutureIsoDate("2026-01-02")).toBe(false);
+		expect(isFutureIsoDate("2026-01-03")).toBe(true);
+
+		// 00:30 on Jan 2 in UTC+14 is Jan 1 10:30 in UTC.
+		vi.setSystemTime(new Date("2026-01-01T10:30:00.000Z"));
+		expect(isFutureIsoDate("2026-01-02")).toBe(false);
+		expect(isFutureIsoDate("2026-01-03")).toBe(true);
+
+		// 00:30 on Jan 1 in UTC-12 is Jan 1 12:30 in UTC.
+		vi.setSystemTime(new Date("2026-01-01T12:30:00.000Z"));
+		expect(isFutureIsoDate("2026-01-01")).toBe(false);
+		expect(isFutureIsoDate("2026-01-03")).toBe(true);
 	});
 
 	it("adds days across month and year boundaries", () => {

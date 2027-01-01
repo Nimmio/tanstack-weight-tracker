@@ -6,6 +6,10 @@ describe("buildCsv", () => {
 		expect(buildCsv([["note"], ["=1+1"]])).toBe('"note"\n"\'=1+1"');
 	});
 
+	it("escapes a genuine leading apostrophe so it can be restored", () => {
+		expect(buildCsv([["note"], ["'plain"]])).toBe('"note"\n"\'\'plain"');
+	});
+
 	it("leaves plain notes unchanged", () => {
 		expect(buildCsv([["note"], ["plain text"]])).toBe('"note"\n"plain text"');
 	});
@@ -55,7 +59,7 @@ describe("parseCsv", () => {
 		]);
 	});
 
-	it("strips the export formula guard prefix", () => {
+	it("strips the export formula guard prefix only in the note column", () => {
 		expect(parseCsv("date,weight,note\n2026-01-01,72,'=1+1")).toEqual([
 			["date", "weight", "note"],
 			["2026-01-01", "72", "=1+1"],
@@ -64,6 +68,26 @@ describe("parseCsv", () => {
 			["date", "weight", "note"],
 			["2026-01-01", "72", "'plain"],
 		]);
+		expect(parseCsv("date,weight,note\n'=1+1,'=2+2,'=3+3")).toEqual([
+			["date", "weight", "note"],
+			["'=1+1", "'=2+2", "=3+3"],
+		]);
+		expect(parseCsv("date,weight\n'=1+1,'=2+2")).toEqual([
+			["date", "weight"],
+			["'=1+1", "'=2+2"],
+		]);
+	});
+
+	it("round-trips notes that start with an apostrophe", () => {
+		const rows = [
+			["date", "weight (kg)", "note"],
+			["2026-01-01", "72", "=1+1"],
+			["2026-01-02", "72", "'=1+1"],
+			["2026-01-03", "72", "'plain"],
+			["2026-01-04", "72", "'"],
+		];
+
+		expect(parseCsv(buildCsv(rows))).toEqual(rows);
 	});
 
 	it("handles empty input and empty cells", () => {

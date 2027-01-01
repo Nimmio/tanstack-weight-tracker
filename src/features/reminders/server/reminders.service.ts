@@ -1,6 +1,7 @@
 import { env } from "#/env";
 import { normalizeLocale } from "#/features/settings/schemas";
 import { type EmailLocale, isEmailConfigured, sendEmail } from "#/lib/email";
+import { logError } from "#/lib/logging";
 import { m } from "#/paraglide/messages";
 import { isReminderDue, localDateInTimeZone } from "../due";
 import type { SaveReminderInput } from "../schemas";
@@ -104,9 +105,9 @@ export async function sendDueReminders(
 				setting,
 				localDate: localDateInTimeZone(now, setting.timezone),
 			});
-		} catch {
+		} catch (error) {
 			result.failed += 1;
-			console.error("[reminders] Failed to process user", setting.userId);
+			logError("[reminders] Failed to process user:", error);
 		}
 	}
 	if (candidates.length === 0) return result;
@@ -123,7 +124,7 @@ export async function sendDueReminders(
 		// Without the batch lookup we cannot tell who already logged; count the
 		// affected users as failed and let the next run retry.
 		result.failed += candidates.length;
-		console.error("[reminders] Failed to load logged entries", error);
+		logError("[reminders] Failed to load logged entries:", error);
 		return result;
 	}
 
@@ -153,12 +154,12 @@ export async function sendDueReminders(
 				try {
 					await releaseReminderSend(setting.userId, now, setting.lastSentOn);
 				} catch (error) {
-					console.error("[reminders] Failed to release claim", error);
+					logError("[reminders] Failed to release claim:", error);
 				}
 			}
 		} catch (error) {
 			result.failed += 1;
-			console.error("[reminders] Failed to process user", error);
+			logError("[reminders] Failed to process user:", error);
 		}
 	}
 

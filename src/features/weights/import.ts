@@ -121,6 +121,7 @@ function parseImportWeight(
 		return { ok: false, reason: "Enter a valid weight" };
 	}
 	try {
+		// createWeightSchema rounds the converted kilograms to database precision.
 		return { ok: true, weightKg: fromDisplay(numeric, unit) };
 	} catch {
 		return { ok: false, reason: "Enter a valid weight" };

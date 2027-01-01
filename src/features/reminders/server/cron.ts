@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "#/env";
 import { sendWeeklySummaries } from "#/features/summary/server/summary.service";
 import { isEmailConfigured } from "#/lib/email";
+import { logError } from "#/lib/logging";
 import { sendDueReminders } from "./reminders.service";
 
 type RunCounts = { sent: number; skipped: number; failed: number };
@@ -34,7 +35,7 @@ async function runIsolated(
 	try {
 		return await run();
 	} catch (error) {
-		console.error(`[reminders] Cron job failed: ${label}`, error);
+		logError(`[reminders] Cron job failed: ${label}:`, error);
 		return { sent: 0, skipped: 0, failed: 1 };
 	}
 }

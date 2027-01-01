@@ -10,6 +10,22 @@ export const MAX_WEIGHT_KG = 500;
 export const MAX_IMPORT_ROWS = 5000;
 /** Maximum CSV text size accepted by the import server function (about 1 MB). */
 export const MAX_IMPORT_TEXT_LENGTH = 1_000_000;
+/** Number of decimal places stored in the database for weights in kilograms. */
+export const WEIGHT_KG_DECIMALS = 2;
+
+/**
+ * Rounds a weight in kilograms to database precision (`Decimal(5,2)`).
+ *
+ * Input in pounds converts to repeating decimals; rounding here keeps the
+ * validated value, CSV round-trips, and stored value identical.
+ *
+ * @param kg - Weight in kilograms.
+ * @returns The weight rounded to two decimal places.
+ */
+export function roundWeightKg(kg: number): number {
+	const factor = 10 ** WEIGHT_KG_DECIMALS;
+	return Math.round((kg + Number.EPSILON) * factor) / factor;
+}
 
 /** A plain calendar date that is not in the future. */
 export const entryDateSchema = z
@@ -23,7 +39,8 @@ const weightFields = {
 	weightKg: z
 		.number({ error: validationError("weight_enter") })
 		.min(MIN_WEIGHT_KG, validationError("weight_min", { min: MIN_WEIGHT_KG }))
-		.max(MAX_WEIGHT_KG, validationError("weight_max", { max: MAX_WEIGHT_KG })),
+		.max(MAX_WEIGHT_KG, validationError("weight_max", { max: MAX_WEIGHT_KG }))
+		.transform(roundWeightKg),
 	note: z.string().trim().max(500).optional(),
 };
 

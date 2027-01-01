@@ -3,24 +3,32 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 /**
  * Prevents a free-text cell from being interpreted as a spreadsheet formula.
  *
+ * Not only dangerous prefixes get an apostrophe: a literal leading apostrophe
+ * is escaped with another apostrophe so {@link decodeNoteCell} can restore the
+ * original value unambiguously on import.
+ *
  * @param cell - The raw cell value.
- * @returns The cell with a leading apostrophe when it starts dangerously.
+ * @returns The guarded or escaped cell.
  */
 function sanitizeCell(cell: string): string {
-	return FORMULA_START.test(cell) ? `'${cell}` : cell;
+	return FORMULA_START.test(cell) || cell.startsWith("'") ? `'${cell}` : cell;
 }
 
 /**
- * Removes the export formula guard from a parsed cell. Plain apostrophes are
- * left alone; only the guard added by {@link sanitizeCell} is removed.
+ * Reverses the note-column encoding added by {@link sanitizeCell}.
  *
- * @param cell - The parsed cell.
- * @returns The cell without a formula-guard prefix.
+ * A doubled apostrophe is always an escaped literal leading apostrophe; a
+ * single apostrophe followed by a formula character is the export guard.
+ *
+ * @param cell - The parsed note cell.
+ * @returns The original note text.
  */
-function stripFormulaGuard(cell: string): string {
-	return cell.startsWith("'") && FORMULA_START.test(cell.slice(1))
-		? cell.slice(1)
-		: cell;
+function decodeNoteCell(cell: string): string {
+	if (cell.startsWith("''")) return cell.slice(1);
+	if (cell.startsWith("'") && FORMULA_START.test(cell.slice(1))) {
+		return cell.slice(1);
+	}
+	return cell;
 }
 
 /**
@@ -92,7 +100,8 @@ function detectDelimiter(input: string): "," | ";" {
 /**
  * Parses CSV text with quoted fields, escaped quotes, embedded newlines, a BOM,
  * CRLF line endings, comma or semicolon delimiters, and the formula guard added
- * by the export. Pure; does not validate the resulting rows.
+ * by the export. The guard is only undone in the note column, where the export
+ * writes it; other columns are never rewritten. Pure; does not validate rows.
  *
  * @param text - The raw CSV text.
  * @returns Rows of cell values, with a trailing newline not creating an extra row.
@@ -108,7 +117,7 @@ export function parseCsv(text: string): string[][] {
 	let inQuotes = false;
 
 	const pushField = () => {
-		row.push(stripFormulaGuard(field));
+		row.push(field);
 		field = "";
 	};
 
@@ -148,6 +157,17 @@ export function parseCsv(text: string): string[][] {
 	if (field.length > 0 || row.length > 0) {
 		pushField();
 		rows.push(row);
+	}
+
+	const noteIndex =
+		rows[0]?.findIndex((cell) => cell.trim().toLowerCase() === "note") ?? -1;
+	if (noteIndex !== -1) {
+		for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+			const row = rows[rowIndex];
+			if (row && row[noteIndex] !== undefined) {
+				row[noteIndex] = decodeNoteCell(row[noteIndex]);
+			}
+		}
 	}
 
 	return rows;

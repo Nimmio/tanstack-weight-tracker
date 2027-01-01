@@ -1,8 +1,9 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../env";
+import { cookieName, locales } from "../paraglide/runtime";
 
-/** Locales supported by the email templates. */
-export type EmailLocale = "en" | "de";
+/** Locales supported by the email templates, derived from the Paraglide project. */
+export type EmailLocale = (typeof locales)[number];
 
 /** A plain-text email message, with optional SMTP headers. */
 type EmailMessage = {
@@ -57,6 +58,36 @@ export function emailLocaleFromRequest(request?: Request): EmailLocale {
 }
 
 /**
+ * Escapes a string for literal use in a regular expression.
+ *
+ * @param value - The literal text.
+ * @returns The escaped pattern.
+ */
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const LOCALE_COOKIE_PATTERN = new RegExp(
+	`(?:^|;\\s*)${escapeRegExp(cookieName)}=(${locales.map(escapeRegExp).join("|")})(?:;|$)`,
+);
+
+/**
+ * Reads the Paraglide locale cookie when it names a supported locale.
+ *
+ * @param headers - Request or forwarded headers, when available.
+ * @returns The cookie's locale, or null when absent or unsupported.
+ */
+export function emailLocaleFromCookie(headers?: Headers): EmailLocale | null {
+	if (!headers) return null;
+	const cookie = headers.get("cookie") ?? "";
+	const match = LOCALE_COOKIE_PATTERN.exec(cookie);
+	const value = match?.[1];
+	return value !== undefined && (locales as readonly string[]).includes(value)
+		? (value as EmailLocale)
+		: null;
+}
+
+/**
  * Derives a supported email locale from headers alone.
  *
  * @param headers - Request or forwarded headers, when available.
@@ -64,11 +95,8 @@ export function emailLocaleFromRequest(request?: Request): EmailLocale {
  */
 export function emailLocaleFromHeaders(headers?: Headers): EmailLocale {
 	if (!headers) return "en";
-	const cookie = headers.get("cookie") ?? "";
-	const cookieMatch = /(?:^|;\s*)PARAGLIDE_LOCALE=(en|de)(?:;|$)/.exec(cookie);
-	if (cookieMatch?.[1] === "de" || cookieMatch?.[1] === "en") {
-		return cookieMatch[1];
-	}
+	const cookieLocale = emailLocaleFromCookie(headers);
+	if (cookieLocale) return cookieLocale;
 	const referer = headers.get("referer");
 	if (referer) {
 		try {

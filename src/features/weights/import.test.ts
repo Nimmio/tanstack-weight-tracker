@@ -26,7 +26,15 @@ describe("parseWeightImportCsv", () => {
 			date: "2026-01-02",
 			note: "Morning",
 		});
-		expect(result.valid[0]?.weightKg).toBeCloseTo(68.0389, 3);
+		expect(result.valid[0]?.weightKg).toBe(68.04);
+	});
+
+	it("rounds kg and lb conversions to database precision", () => {
+		const kg = parseWeightImportCsv("date,weight\n2026-01-01,72.456\n", "KG");
+		expect(kg.valid[0]?.weightKg).toBe(72.46);
+
+		const lb = parseWeightImportCsv("date,weight\n2026-01-01,150.00\n", "LB");
+		expect(lb.valid[0]?.weightKg).toBe(68.04);
 	});
 
 	it("accepts semicolon files, decimal commas, and unambiguous dates", () => {

@@ -91,12 +91,27 @@ function toDateParts(iso: string): [number, number, number] {
 }
 
 /**
- * Checks whether a plain date is after today.
+ * Returns today's calendar date in UTC. Server-side validation uses this so
+ * the result does not depend on the host process timezone.
+ *
+ * @param now - Current instant, injectable for tests.
+ * @returns A `YYYY-MM-DD` string in UTC.
+ */
+export function utcTodayIso(now = new Date()): string {
+	return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Checks whether a plain date is too far in the future to be a real entry.
+ *
+ * The server runs in UTC while a user's local calendar day can be ahead of it
+ * by up to a day (UTC+14). Allow one day of tolerance beyond UTC today so a
+ * user just past local midnight can still log "today".
  *
  * @param value - The date to check.
- * @param today - Today's date, injectable for tests.
- * @returns True when the date is in the future.
+ * @param today - UTC today, injectable for tests.
+ * @returns True when the date is beyond UTC today plus one day.
  */
-export function isFutureIsoDate(value: string, today = todayIso()): boolean {
-	return value > today;
+export function isFutureIsoDate(value: string, today = utcTodayIso()): boolean {
+	return value > addDaysIso(today, 1);
 }
