@@ -1,3 +1,4 @@
+import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 
 const PAGE_STYLE =
@@ -64,6 +65,39 @@ export type HtmlResponseOptions = {
 	/** Label and destination for the optional link below the message. */
 	link?: { href: string; label: string };
 };
+
+/**
+ * Returns the localized app root path. German pages live under `/de/`, English
+ * is the base locale at `/`; keeping this mapping in one place prevents links
+ * in email landing pages from drifting apart.
+ *
+ * @param locale - Active request locale.
+ * @returns The app homepage path for that locale.
+ */
+export function appHomePath(locale: ReturnType<typeof getLocale>): string {
+	return locale === "de" ? "/de/" : "/";
+}
+
+/**
+ * Builds the shared page options used by email-link landing pages
+ * (confirmation and unsubscribe): localized title, language, and a back link
+ * to the app in the recipient's language.
+ *
+ * @param locale - Active request locale.
+ * @returns Title, language, and link options.
+ */
+export function appPageOptions(
+	locale: ReturnType<typeof getLocale>,
+): HtmlResponseOptions {
+	return {
+		lang: locale,
+		title: m.app_title({}, { locale }),
+		link: {
+			href: appHomePath(locale),
+			label: m.open_app({}, { locale }),
+		},
+	};
+}
 
 /**
  * Renders a simple message page with an optional link. The message is escaped

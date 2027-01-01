@@ -200,6 +200,82 @@ describe("account security", () => {
 		expect(mail.text).toContain("Bestätige deine neue E-Mail-Adresse:");
 	});
 
+	it("notifies the old address and revokes other sessions after confirmation", async () => {
+		const oldEmail = "old-notify@example.com";
+		const newEmail = "new-notify@example.com";
+		const { headers: currentHeaders } = await signUp(oldEmail);
+		const other = await signIn(oldEmail, PASSWORD);
+		if (!other.headers) throw new Error("missing cookie");
+		const user = await prisma.user.findUnique({ where: { email: oldEmail } });
+		if (!user) throw new Error("missing user");
+
+		await requestEmailChangeForUser(user, newEmail);
+		const requestMail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		const token = /token=([A-Za-z0-9_-]+)/.exec(requestMail.text)?.[1];
+		if (!token) throw new Error("missing token");
+		mocks.sendEmail.mockClear();
+
+		expect(
+			await confirmEmailChange(token, {
+				locale: "de",
+				headers: currentHeaders,
+			}),
+		).toBe("confirmed");
+
+		expect(mocks.sendEmail).toHaveBeenCalledOnce();
+		const notice = mocks.sendEmail.mock.calls[0]?.[0] as {
+			to: string;
+			subject: string;
+			text: string;
+		};
+		expect(notice.to).toBe(oldEmail);
+		expect(notice.subject).toBe(
+			"Deine Gewichtstracker-E-Mail-Adresse wurde geändert",
+		);
+		expect(notice.text).toContain(newEmail);
+		expect(
+			await auth.api.getSession({ headers: currentHeaders }),
+		).not.toBeNull();
+		expect(await auth.api.getSession({ headers: other.headers })).toBeNull();
+	});
+
+	it("revokes all sessions when the confirmation has no current session", async () => {
+		const email = "all-sessions@example.com";
+		const { headers: first } = await signUp(email);
+		const second = await signIn(email, PASSWORD);
+		if (!second.headers) throw new Error("missing cookie");
+		const user = await prisma.user.findUnique({ where: { email } });
+		if (!user) throw new Error("missing user");
+
+		await requestEmailChangeForUser(user, "all-sessions-new@example.com");
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		const token = /token=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1];
+		if (!token) throw new Error("missing token");
+
+		expect(await confirmEmailChange(token)).toBe("confirmed");
+
+		expect(await auth.api.getSession({ headers: first })).toBeNull();
+		expect(await auth.api.getSession({ headers: second.headers })).toBeNull();
+	});
+
+	it("keeps the email change confirmed when the old-address notice fails", async () => {
+		const user = await createTestUser({ email: "notice-fail@example.com" });
+		await requestEmailChangeForUser(user, "notice-fail-new@example.com");
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		const token = /token=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1];
+		if (!token) throw new Error("missing token");
+		mocks.sendEmail.mockRejectedValueOnce(new Error("smtp down"));
+		const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		expect(await confirmEmailChange(token)).toBe("confirmed");
+		expect(
+			(await prisma.user.findUnique({ where: { id: user.id } }))?.email,
+		).toBe("notice-fail-new@example.com");
+		expect(errorLog).toHaveBeenCalledWith(
+			"[email] Failed to send email-changed notice",
+		);
+	});
+
 	it("requires configured email to request an email change", async () => {
 		const user = await createTestUser({ email: "a@example.com" });
 		mocks.isEmailConfigured.mockReturnValue(false);

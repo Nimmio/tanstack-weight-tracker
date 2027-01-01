@@ -181,6 +181,9 @@ export async function sendWeeklySummaries(
 			const baseUrl = env.BETTER_AUTH_URL.replace(/\/$/, "");
 			const unsubscribeUrl = `${baseUrl}/api/summary/unsubscribe?token=${encodeURIComponent(token)}`;
 			try {
+				// TODO: Localize summary emails once the schema stores a user locale.
+				// The cron worker has no request to infer a language from and the
+				// schema has no locale field yet, so mails intentionally stay English.
 				await sendEmail({
 					to: row.user.email,
 					subject: "Your Weight Tracker weekly summary",

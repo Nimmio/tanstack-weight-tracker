@@ -17,6 +17,7 @@ vi.mock("./rate-limit", () => ({
 import {
 	assertRateLimit,
 	clientIpFromHeaders,
+	ipRateLimitKey,
 	isProduction,
 	productionLimit,
 } from "./limits";
@@ -84,5 +85,18 @@ describe("clientIpFromHeaders", () => {
 			),
 		).toBe("203.0.113.9");
 		expect(clientIpFromHeaders(new Headers())).toBe("unknown");
+	});
+});
+
+describe("ipRateLimitKey", () => {
+	it("builds a scoped bucket for a known IP", () => {
+		expect(ipRateLimitKey("confirm-email", "203.0.113.9")).toBe(
+			"confirm-email-ip:203.0.113.9",
+		);
+	});
+
+	it("skips the bucket when the client IP is unknown or empty", () => {
+		expect(ipRateLimitKey("confirm-email", "unknown")).toBeNull();
+		expect(ipRateLimitKey("confirm-email", "")).toBeNull();
 	});
 });

@@ -44,7 +44,30 @@ export function localDayStartUtc(date: Date, timeZone: string): Date {
 	const localDate = localDateInTimeZone(date, timeZone);
 	const [year, month, day] = localDate.split("-").map(Number);
 	const midnightAsUtc = Date.UTC(year, month - 1, day);
-	// Two passes handle daylight-saving changes around midnight.
+
+	// A simple two-pass offset guess fails when local midnight does not exist
+	// (spring-forward at 00:00, e.g. America/Havana or America/Sao_Paulo
+	// historically): the second pass uses the post-transition offset and lands
+	// on the previous local day. Instead collect the offsets around the target
+	// midnight, turn each into a candidate instant, and pick the earliest
+	// candidate whose local calendar date is actually the target date. Taking
+	// the minimum also resolves fall-back at midnight, where two candidates can
+	// share the target date but only the later one is midnight.
+	const candidates = new Set<number>();
+	for (const dayOffset of [-2, -1, 0, 1, 2]) {
+		const probe = new Date(midnightAsUtc + dayOffset * 86_400_000);
+		const offset = timeZoneOffsetMs(probe, timeZone);
+		const candidate = midnightAsUtc - offset;
+		if (localDateInTimeZone(new Date(candidate), timeZone) === localDate) {
+			candidates.add(candidate);
+		}
+	}
+	if (candidates.size > 0) {
+		return new Date(Math.min(...candidates));
+	}
+
+	// Unreachable for real IANA zones with existing local dates, but keep the
+	// previous two-pass result as a safe fallback if Intl returns no candidate.
 	const firstGuess =
 		midnightAsUtc - timeZoneOffsetMs(new Date(midnightAsUtc), timeZone);
 	return new Date(

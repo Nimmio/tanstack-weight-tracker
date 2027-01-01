@@ -55,6 +55,9 @@ function buildReminderEmail(userId: string) {
 	const baseUrl = env.BETTER_AUTH_URL.replace(/\/$/, "");
 	const token = createUnsubscribeToken(userId);
 	const unsubscribeUrl = `${baseUrl}/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`;
+	// TODO: Localize reminder emails once the schema stores a user locale.
+	// Reminder mails are sent by the cron worker without a request, and no
+	// locale field exists in the schema yet, so they intentionally stay English.
 	return {
 		subject: "Time to log your weight",
 		text: `Log today's weight: ${baseUrl}/\n\nDon't want these reminders? Unsubscribe: ${unsubscribeUrl}`,

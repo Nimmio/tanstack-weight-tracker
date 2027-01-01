@@ -55,8 +55,8 @@ export async function assertRateLimit(
 /**
  * Resolves the client IP used for IP-scoped rate limits. The forwarded header
  * is only read when an operator configured a trusted proxy header; otherwise
- * all clients share one coarse bucket so a caller cannot mint fresh buckets by
- * spoofing headers.
+ * we cannot distinguish clients and return `"unknown"` instead of inventing a
+ * shared identity.
  *
  * @param headers - Incoming request headers.
  * @returns The client IP, or `"unknown"` without a trusted proxy.
@@ -67,4 +67,21 @@ export function clientIpFromHeaders(headers: Headers): string {
 	const forwarded = headers.get(headerName);
 	const first = forwarded?.split(",")[0]?.trim();
 	return first || "unknown";
+}
+
+/**
+ * Builds an IP-scoped rate-limit key, or null when the client IP is unknown.
+ *
+ * Without a trusted proxy every request would resolve to the same `"unknown"`
+ * value. Charging that value would create one global bucket that any caller
+ * could exhaust to deny service for everyone, so callers skip the IP bucket
+ * and rely on per-account or per-subject buckets instead.
+ *
+ * @param scope - Bucket prefix such as `"confirm-email"`.
+ * @param ip - Result of {@link clientIpFromHeaders}.
+ * @returns The IP bucket key, or null when the IP is unknown.
+ */
+export function ipRateLimitKey(scope: string, ip: string): string | null {
+	if (!ip || ip === "unknown") return null;
+	return `${scope}-ip:${ip}`;
 }

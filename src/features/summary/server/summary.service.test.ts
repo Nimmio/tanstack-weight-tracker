@@ -168,6 +168,7 @@ describe("weekly summary unsubscribe", () => {
 		const response = await handleWeeklySummaryUnsubscribe(
 			new Request(
 				`https://tracker.example/api/summary/unsubscribe?token=${encodeURIComponent(token)}`,
+				{ method: "POST" },
 			),
 		);
 

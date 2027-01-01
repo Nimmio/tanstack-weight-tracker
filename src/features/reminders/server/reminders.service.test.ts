@@ -223,6 +223,7 @@ describe("unsubscribe links", () => {
 		const response = await handleReminderUnsubscribe(
 			new Request(
 				`https://tracker.example/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`,
+				{ method: "POST" },
 			),
 		);
 

@@ -266,40 +266,56 @@ export async function findPhoto(userId: string, id: string) {
 }
 
 /**
- * Creates a photo row after a confirmed upload.
+ * Creates a photo row and consumes its pending-upload row in one transaction.
+ * The photo is inserted first and the pending row is deleted only afterwards,
+ * so a failed insert rolls back and leaves the pending upload intact instead
+ * of stranding an unconfirmable object.
  *
  * @param userId - The authenticated user's ID.
- * @param input - Validated upload metadata.
+ * @param input - Validated upload metadata with the promoted object key.
+ * @param pendingKey - Original upload key whose pending row is being consumed.
  * @returns The created photo.
- * @throws Error when a linked weight entry belongs to another user.
+ * @throws Error when a linked weight entry belongs to another user or another
+ * request already consumed the pending upload.
  */
-export async function createPhoto(
+export async function createPhotoFromPending(
 	userId: string,
 	input: ConfirmUploadInput & { s3Key: string },
+	pendingKey: string,
 ): Promise<PhotoDto> {
-	if (input.weightEntryId) {
-		const entry = await prisma.weightEntry.findFirst({
-			where: { id: input.weightEntryId, userId },
-			select: { id: true },
+	return prisma.$transaction(async (tx) => {
+		if (input.weightEntryId) {
+			const entry = await tx.weightEntry.findFirst({
+				where: { id: input.weightEntryId, userId },
+				select: { id: true },
+			});
+			if (!entry) {
+				throw new AppError("Not found", "NOT_FOUND");
+			}
+		}
+
+		const row = await tx.photo.create({
+			data: {
+				userId,
+				s3Key: input.s3Key,
+				takenOn: new Date(`${input.takenOn}T00:00:00.000Z`),
+				contentType: input.contentType,
+				sizeBytes: input.sizeBytes,
+				weightEntryId: input.weightEntryId ?? null,
+				angle: input.angle ?? null,
+				note: input.note ?? null,
+			},
 		});
-		if (!entry) {
+		const consumed = await tx.pendingUpload.deleteMany({
+			where: { userId, s3Key: pendingKey },
+		});
+		if (consumed.count !== 1) {
+			// Roll back the photo row when a concurrent confirmation already
+			// consumed the pending upload.
 			throw new AppError("Not found", "NOT_FOUND");
 		}
-	}
-
-	const row = await prisma.photo.create({
-		data: {
-			userId,
-			s3Key: input.s3Key,
-			takenOn: new Date(`${input.takenOn}T00:00:00.000Z`),
-			contentType: input.contentType,
-			sizeBytes: input.sizeBytes,
-			weightEntryId: input.weightEntryId ?? null,
-			angle: input.angle ?? null,
-			note: input.note ?? null,
-		},
+		return toDto(row);
 	});
-	return toDto(row);
 }
 
 /**

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { overwriteGetLocale } from "#/paraglide/runtime";
-import { escapeHtml, htmlPageResponse, htmlResponse } from "./html-response";
+import {
+	appHomePath,
+	appPageOptions,
+	escapeHtml,
+	htmlPageResponse,
+	htmlResponse,
+} from "./html-response";
 
 describe("escapeHtml", () => {
 	it("escapes HTML-significant characters", () => {
@@ -41,6 +47,26 @@ describe("htmlResponse", () => {
 		const body = await htmlResponse("Hallo", 200).text();
 
 		expect(body).toContain(`<html lang="de">`);
+	});
+});
+
+describe("shared page options", () => {
+	it("maps locales to their app root paths", () => {
+		expect(appHomePath("en")).toBe("/");
+		expect(appHomePath("de")).toBe("/de/");
+	});
+
+	it("localizes title, lang, and back link", () => {
+		expect(appPageOptions("de")).toMatchObject({
+			lang: "de",
+			title: "Gewichtstracker",
+			link: { href: "/de/", label: "Gewichtstracker öffnen" },
+		});
+		expect(appPageOptions("en")).toMatchObject({
+			lang: "en",
+			title: "Weight Tracker",
+			link: { href: "/", label: "Open Weight Tracker" },
+		});
 	});
 });
 

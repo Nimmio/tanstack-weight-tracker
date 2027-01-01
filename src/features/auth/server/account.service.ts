@@ -117,15 +117,52 @@ export async function requestEmailChangeForUser(
 	}
 }
 
+/** Options for confirming an email change. */
+export type ConfirmEmailChangeOptions = {
+	/** Language for the security notice sent to the old address. */
+	locale?: EmailLocale;
+	/** Request headers used to identify the session that should be kept. */
+	headers?: Headers;
+};
+
+/**
+ * Notifies the old address after an email change. Failures are logged without
+ * recipient data or message content because the change has already committed.
+ *
+ * @param oldEmail - Previous address that receives the security notice.
+ * @param newEmail - Newly confirmed address shown in the notice.
+ * @param locale - Recipient language for the notice.
+ */
+async function notifyOldEmailChanged(
+	oldEmail: string,
+	newEmail: string,
+	locale: EmailLocale,
+): Promise<void> {
+	if (!isEmailConfigured()) return;
+	try {
+		await sendEmail({
+			to: oldEmail,
+			subject: m.email_changed_subject({}, { locale }),
+			text: m.email_changed_body({ email: newEmail }, { locale }),
+		});
+	} catch {
+		console.error("[email] Failed to send email-changed notice");
+	}
+}
+
 /**
  * Confirms a pending email change and updates the user's email address.
  *
  * @param token - Token from the confirmation link.
+ * @param options - Locale for the old-address notice and headers for keeping
+ * the current session.
  * @returns The result status for the confirmation page.
  */
 export async function confirmEmailChange(
 	token: string,
+	options: ConfirmEmailChangeOptions = {},
 ): Promise<"confirmed" | "invalid" | "email_taken"> {
+	const locale = options.locale ?? "en";
 	const row = await prisma.verification.findFirst({
 		where: { identifier: `${EMAIL_CHANGE_PREFIX}${token}` },
 	});
@@ -169,8 +206,22 @@ export async function confirmEmailChange(
 		return "email_taken";
 	}
 
+	let currentSessionId: string | null = null;
+	if (options.headers) {
+		try {
+			const current = await auth.api.getSession({
+				headers: options.headers,
+			});
+			currentSessionId = current?.session?.id ?? null;
+		} catch {
+			// An invalid or expired cookie simply means no current session to keep.
+			currentSessionId = null;
+		}
+	}
+
+	let outcome: "confirmed" | "invalid" | "email_taken";
 	try {
-		const outcome = await prisma.$transaction(async (tx) => {
+		outcome = await prisma.$transaction(async (tx) => {
 			// Consume the verification row atomically first: only the request that
 			// deletes it (count === 1) may proceed, so concurrent confirmations
 			// cannot both apply the email change.
@@ -182,9 +233,18 @@ export async function confirmEmailChange(
 				where: { id: user.id },
 				data: { email: payload.newEmail, emailVerified: true },
 			});
+			// Changing the primary identifier rotates trust: revoke every other
+			// session. When the link was opened without a signed-in browser there
+			// is no current session to keep, so all sessions are revoked as the
+			// safe default; the user signs in again with the new address.
+			await tx.session.deleteMany({
+				where: {
+					userId: user.id,
+					...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+				},
+			});
 			return "confirmed" as const;
 		});
-		return outcome;
 	} catch (error) {
 		const code =
 			typeof error === "object" && error !== null && "code" in error
@@ -196,6 +256,11 @@ export async function confirmEmailChange(
 		}
 		throw error;
 	}
+
+	if (outcome === "confirmed") {
+		await notifyOldEmailChanged(payload.oldEmail, payload.newEmail, locale);
+	}
+	return outcome;
 }
 
 /**

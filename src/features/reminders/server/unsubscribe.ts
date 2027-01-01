@@ -1,9 +1,8 @@
-import { type HtmlResponseOptions, htmlResponse } from "#/lib/html-response";
 import { createSignedToken, verifySignedToken } from "#/lib/signed-token";
-import { m } from "#/paraglide/messages";
-import { getLocale } from "#/paraglide/runtime";
+import { createUnsubscribeHandler } from "#/lib/unsubscribe-handler";
 import { disableReminder } from "./reminders.repo";
 
+// Kept stable so tokens in already-delivered reminder emails remain valid.
 const PURPOSE = "reminder-unsubscribe";
 
 /**
@@ -27,58 +26,16 @@ export function verifyUnsubscribeToken(token: string): string | null {
 }
 
 /**
- * Builds shared localized page options for unsubscribe responses.
- *
- * @param locale - Active request locale.
- * @returns Page title, language, and back link.
+ * Handles the reminder unsubscribe link. GET only renders a confirmation
+ * form; POST (form submit or RFC 8058 one-click) turns reminders off.
  */
-function pageOptions(
-	locale: ReturnType<typeof getLocale>,
-): HtmlResponseOptions {
-	return {
-		lang: locale,
-		title: m.app_title({}, { locale }),
-		link: {
-			href: locale === "de" ? "/de/" : "/",
-			label: m.open_app({}, { locale }),
-		},
-	};
-}
-
-/**
- * Handles the email unsubscribe link: verifies the signed token and turns off
- * reminders for that user. GET serves human clicks; POST serves RFC 8058
- * one-click unsubscribe from mail clients.
- *
- * @param request - The GET/POST request with a `token` query parameter.
- * @returns An HTML response for the browser.
- */
-export async function handleReminderUnsubscribe(
-	request: Request,
-): Promise<Response> {
-	const locale = getLocale();
-	const token = new URL(request.url).searchParams.get("token");
-	const userId = token ? verifyUnsubscribeToken(token) : null;
-	if (!userId) {
-		return htmlResponse(
-			m.unsubscribe_invalid({}, { locale }),
-			400,
-			pageOptions(locale),
-		);
-	}
-
-	const disabled = await disableReminder(userId);
-	if (!disabled) {
-		return htmlResponse(
-			m.unsubscribe_invalid({}, { locale }),
-			404,
-			pageOptions(locale),
-		);
-	}
-
-	return htmlResponse(
-		m.unsubscribe_reminders_done({}, { locale }),
-		200,
-		pageOptions(locale),
-	);
-}
+export const handleReminderUnsubscribe = createUnsubscribeHandler({
+	purpose: PURPOSE,
+	disable: disableReminder,
+	messages: {
+		confirmTitle: "unsubscribe_reminders_confirm_title",
+		confirmBody: "unsubscribe_reminders_confirm_body",
+		confirmButton: "unsubscribe_confirm_button",
+		done: "unsubscribe_reminders_done",
+	},
+});

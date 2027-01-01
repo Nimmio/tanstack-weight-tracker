@@ -47,13 +47,34 @@ describe("reminder unsubscribe", () => {
 		expect(verifyUnsubscribeToken(`${encoded}.${otherSignature}`)).toBeNull();
 	});
 
-	it("disables reminders for GET and RFC 8058 POST one-click", async () => {
+	it("shows only a POST confirmation form on GET and does not disable", async () => {
 		const token = createUnsubscribeToken("user-a");
 		const url = `https://tracker.example/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`;
 
-		const getResponse = await handleReminderUnsubscribe(new Request(url));
-		expect(getResponse.status).toBe(200);
-		expect(await getResponse.text()).toContain("Reminders are off");
+		const response = await handleReminderUnsubscribe(new Request(url));
+
+		expect(response.status).toBe(200);
+		const body = await response.text();
+		expect(body).toContain(`<form method="post">`);
+		expect(body).toContain(`name="token" value="${token}"`);
+		expect(body).toContain("Turn off reminders?");
+		expect(mocks.disableReminder).not.toHaveBeenCalled();
+
+		const formPost = await handleReminderUnsubscribe(
+			new Request(url.replace(/\?.*$/, ""), {
+				method: "POST",
+				headers: { "content-type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams({ token }).toString(),
+			}),
+		);
+		expect(formPost.status).toBe(200);
+		expect(await formPost.text()).toContain("Reminders are off");
+		expect(mocks.disableReminder).toHaveBeenCalledWith("user-a");
+	});
+
+	it("supports RFC 8058 POST one-click unsubscribe", async () => {
+		const token = createUnsubscribeToken("user-a");
+		const url = `https://tracker.example/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`;
 
 		const postResponse = await handleReminderUnsubscribe(
 			new Request(url, {
@@ -62,8 +83,10 @@ describe("reminder unsubscribe", () => {
 				body: "List-Unsubscribe=One-Click",
 			}),
 		);
+
 		expect(postResponse.status).toBe(200);
-		expect(mocks.disableReminder).toHaveBeenCalledTimes(2);
+		expect(await postResponse.text()).toContain("Reminders are off");
+		expect(mocks.disableReminder).toHaveBeenCalledOnce();
 		expect(mocks.disableReminder).toHaveBeenCalledWith("user-a");
 	});
 
@@ -81,6 +104,7 @@ describe("reminder unsubscribe", () => {
 		const missing = await handleReminderUnsubscribe(
 			new Request(
 				`https://tracker.example/api/reminders/unsubscribe?token=${encodeURIComponent(token)}`,
+				{ method: "POST" },
 			),
 		);
 		expect(missing.status).toBe(404);

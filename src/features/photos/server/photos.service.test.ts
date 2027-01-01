@@ -362,7 +362,7 @@ describe("photo server logic", () => {
 		expect(await listPhotosForUser(user.id)).toHaveLength(0);
 	});
 
-	it("rejects linking another user's weight entry", async () => {
+	it("rejects linking another user's weight entry and rolls back pending state", async () => {
 		const userA = await createTestUser({ id: "user-a" });
 		const userB = await createTestUser({ id: "user-b" });
 		const entry = await createWeightEntry(userA.id, {
@@ -379,6 +379,14 @@ describe("photo server logic", () => {
 				weightEntryId: entry.id,
 			}),
 		).rejects.toThrow("Not found");
+		// The photo insert and pending-delete share a transaction, so the failed
+		// insert must leave the pending row intact for a later valid confirm.
+		expect(
+			await prisma.pendingUpload.count({ where: { userId: userB.id } }),
+		).toBe(1);
+		expect(await prisma.photo.count({ where: { userId: userB.id } })).toBe(0);
+		// The promoted object is cleaned up outside the transaction.
+		expect(s3.delete).toHaveBeenCalledWith(userB.id, key);
 	});
 
 	it("rejects confirmation without a pending upload", async () => {

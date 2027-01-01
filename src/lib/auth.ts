@@ -19,6 +19,40 @@ const requireEmailVerification =
 	env.EMAIL_ENABLED && env.REQUIRE_EMAIL_VERIFICATION;
 const SIGN_IN_WINDOW_SECONDS = 60;
 const SIGN_IN_MAX_ATTEMPTS = productionLimit(5);
+const SIGN_UP_WINDOW_SECONDS = 3600;
+const SIGN_UP_MAX_ATTEMPTS = productionLimit(5);
+const PASSWORD_RESET_WINDOW_SECONDS = 3600;
+const PASSWORD_RESET_MAX_ATTEMPTS = productionLimit(3);
+
+/**
+ * Per-account buckets for auth endpoints that take an email address. These use
+ * the submitted email instead of the client IP so they still protect a victim
+ * account when no trusted proxy header is configured (the IP would be
+ * `"unknown"` for everyone).
+ */
+const EMAIL_RATE_RULES: Record<
+	string,
+	{ keyPrefix: string; windowSeconds: number; max: number; message: string }
+> = {
+	"/sign-in/email": {
+		keyPrefix: "sign-in-email",
+		windowSeconds: SIGN_IN_WINDOW_SECONDS,
+		max: SIGN_IN_MAX_ATTEMPTS,
+		message: "Too many sign-in attempts for this account. Try again later.",
+	},
+	"/sign-up/email": {
+		keyPrefix: "sign-up-email",
+		windowSeconds: SIGN_UP_WINDOW_SECONDS,
+		max: SIGN_UP_MAX_ATTEMPTS,
+		message: "Too many sign-up attempts for this account. Try again later.",
+	},
+	"/request-password-reset": {
+		keyPrefix: "password-reset-email",
+		windowSeconds: PASSWORD_RESET_WINDOW_SECONDS,
+		max: PASSWORD_RESET_MAX_ATTEMPTS,
+		message: "Too many reset requests for this account. Try again later.",
+	},
+};
 
 const PASSWORD_CHECK_PATHS = new Set([
 	"/sign-up/email",
@@ -62,21 +96,18 @@ function logEmailFailure(kind: string, error: unknown): void {
  * a 5-character hash prefix is sent to the external service.
  */
 const guardAuthRequests = createAuthMiddleware(async (ctx) => {
-	const signInBody = ctx.body as { email?: unknown } | undefined;
-	const email = signInBody?.email;
-	if (
-		ctx.path === "/sign-in/email" &&
-		typeof email === "string" &&
-		email.trim().length > 0
-	) {
+	const requestBody = ctx.body as { email?: unknown } | undefined;
+	const email = requestBody?.email;
+	const rule = ctx.path ? EMAIL_RATE_RULES[ctx.path] : undefined;
+	if (rule && typeof email === "string" && email.trim().length > 0) {
 		const allowed = await consumeRateLimit(
-			`sign-in-email:${email.trim().toLowerCase()}`,
-			SIGN_IN_WINDOW_SECONDS,
-			SIGN_IN_MAX_ATTEMPTS,
+			`${rule.keyPrefix}:${email.trim().toLowerCase()}`,
+			rule.windowSeconds,
+			rule.max,
 		);
 		if (!allowed) {
 			throw new APIError("TOO_MANY_REQUESTS", {
-				message: "Too many sign-in attempts for this account. Try again later.",
+				message: rule.message,
 				code: "TOO_MANY_REQUESTS",
 			});
 		}
@@ -156,8 +187,15 @@ export const auth = betterAuth({
 			}).catch((error) => logEmailFailure("verification", error));
 		},
 	},
+	// Better Auth's built-in limiter keys on the client IP. Without a trusted
+	// proxy header that IP is unknown for every caller, so enabling it would
+	// create one shared per-path bucket that anyone could exhaust to lock out
+	// everyone (a trivial DoS). When no proxy is configured, rely on the
+	// per-account buckets in guardAuthRequests instead; when a proxy is
+	// configured the IP is trustworthy and the built-in limits add per-IP
+	// protection on top.
 	rateLimit: {
-		enabled: true,
+		enabled: Boolean(env.TRUSTED_PROXY_HEADER),
 		storage: "database",
 		window: 60,
 		max: productionLimit(100),

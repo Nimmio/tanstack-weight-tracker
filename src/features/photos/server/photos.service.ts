@@ -23,7 +23,7 @@ import type {
 import {
 	assertUploadQuota,
 	createPendingUploadWithinQuota,
-	createPhoto,
+	createPhotoFromPending,
 	deleteExpiredPendingUploads,
 	deletePendingUpload,
 	deletePhotoRow,
@@ -98,10 +98,12 @@ async function rejectUpload(
 	code: "NOT_FOUND" | "INVALID",
 	options: { removeObject?: boolean } = {},
 ): Promise<never> {
-	await deletePendingUpload(userId, key);
+	// Delete the stored object before its pending row so a failed S3 delete
+	// leaves a row that can still be retried or cleaned up later.
 	if (options.removeObject) {
 		await deleteObject(userId, key);
 	}
+	await deletePendingUpload(userId, key);
 	throw new AppError(
 		code === "NOT_FOUND" ? "Not found" : "Invalid upload",
 		code,
@@ -167,18 +169,29 @@ export async function confirmUploadForUser(
 	}
 
 	// Move the object so the still-valid upload URL cannot overwrite it later.
+	// S3 work stays outside the database transaction; cleanup below removes the
+	// promoted object if the photo row cannot be committed.
 	const confirmedKey = await promotePhotoObject(userId, input.key, declared);
-	await deletePendingUpload(userId, input.key);
-
 	try {
-		return await createPhoto(userId, {
-			...input,
-			s3Key: confirmedKey,
-			contentType: declared,
-			sizeBytes: head.ContentLength,
-		});
+		return await createPhotoFromPending(
+			userId,
+			{
+				...input,
+				s3Key: confirmedKey,
+				contentType: declared,
+				sizeBytes: head.ContentLength,
+			},
+			input.key,
+		);
 	} catch (error) {
-		await deleteObject(userId, confirmedKey);
+		try {
+			await deleteObject(userId, confirmedKey);
+		} catch (cleanupError) {
+			console.error(
+				"[photos] Failed to clean up promoted object",
+				cleanupError,
+			);
+		}
 		throw error;
 	}
 }
