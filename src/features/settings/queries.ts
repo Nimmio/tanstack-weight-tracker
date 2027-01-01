@@ -7,6 +7,7 @@ import {
 import { authClient } from "#/lib/auth-client";
 import type {
 	UpdateHeightInput,
+	UpdateLocaleInput,
 	UpdateSettingsInput,
 	UpdateWeeklySummaryInput,
 	WeightUnit,
@@ -14,6 +15,7 @@ import type {
 import {
 	getSettings,
 	updateHeight,
+	updateLocale,
 	updateSettings,
 	updateWeeklySummary,
 } from "./server/settings";
@@ -96,6 +98,28 @@ export function useUpdateHeight() {
 
 	return useMutation({
 		mutationFn: (input: UpdateHeightInput) => updateHeight({ data: input }),
+		onSuccess: async (data) => {
+			if (userId) {
+				queryClient.setQueryData(settingsKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+		},
+	});
+}
+
+/**
+ * Persists the signed-in user's language preference in the background. The UI
+ * applies locale changes immediately, so callers should not await this.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useUpdateLocale() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: (input: UpdateLocaleInput) => updateLocale({ data: input }),
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(settingsKeys.detail(userId), data);

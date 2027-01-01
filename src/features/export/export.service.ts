@@ -50,6 +50,7 @@ export type ExportJson = {
 	settings: {
 		weightUnit: "KG" | "LB";
 		heightCm: number | null;
+		locale: string;
 		weeklySummary: boolean;
 		lastSummarySentOn: string | null;
 		createdAt: string;
@@ -188,6 +189,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 			? {
 					weightUnit: settings.weightUnit,
 					heightCm: settings.heightCm,
+					locale: settings.locale,
 					weeklySummary: settings.weeklySummary,
 					lastSummarySentOn: settings.lastSummarySentOn?.toISOString() ?? null,
 					createdAt: settings.createdAt.toISOString(),

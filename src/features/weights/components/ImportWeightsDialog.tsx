@@ -231,7 +231,7 @@ export function ImportWeightsDialog({
 									<li key={error.line}>
 										{m.import_error_line({
 											line: String(error.line),
-											reason: localizeValidationMessage(error.reason),
+											reason: localizeValidationMessage(error.reason, unit),
 										})}
 									</li>
 								))}

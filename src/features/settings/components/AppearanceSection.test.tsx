@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 	setLocale: vi.fn(),
 	setThemeMode: vi.fn(),
 	updateUnit: vi.fn(),
+	updateLocale: vi.fn(),
 }));
 
 vi.mock("#/features/settings/queries", () => ({
@@ -14,6 +15,9 @@ vi.mock("#/features/settings/queries", () => ({
 	useUpdateWeightUnit: () => ({
 		mutate: mocks.updateUnit,
 		isPending: false,
+	}),
+	useUpdateLocale: () => ({
+		mutate: mocks.updateLocale,
 	}),
 }));
 
@@ -62,6 +66,7 @@ describe("AppearanceSection", () => {
 		mocks.setLocale.mockResolvedValue(undefined);
 		mocks.setThemeMode.mockReset();
 		mocks.updateUnit.mockReset();
+		mocks.updateLocale.mockReset();
 	});
 
 	it("renders a titled section with all appearance controls", () => {
@@ -94,8 +99,24 @@ describe("AppearanceSection", () => {
 		fireEvent.click(german);
 
 		expect(mocks.setLocale).toHaveBeenCalledWith("de");
+		expect(mocks.updateLocale).toHaveBeenCalledWith({ locale: "de" });
 		expect(german).toHaveAttribute("aria-checked", "true");
 		expect(english).toHaveAttribute("aria-checked", "false");
+	});
+
+	it("keeps the language switch working when persisting fails", () => {
+		mocks.updateLocale.mockImplementation(() => {
+			throw new Error("offline");
+		});
+		render(<AppearanceSection />);
+
+		fireEvent.click(screen.getByRole("radio", { name: "Deutsch" }));
+
+		expect(mocks.setLocale).toHaveBeenCalledWith("de");
+		expect(screen.getByRole("radio", { name: "Deutsch" })).toHaveAttribute(
+			"aria-checked",
+			"true",
+		);
 	});
 
 	it("switches the theme immediately with a radiogroup and no saved toast", () => {

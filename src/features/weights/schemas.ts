@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isFutureIsoDate, isValidIsoDate } from "#/lib/dates";
-import { idSchema } from "#/lib/validation";
+import { idSchema, validationError } from "#/lib/validation";
 
 /** Minimum accepted weight in kilograms. */
 export const MIN_WEIGHT_KG = 20;
@@ -14,16 +14,16 @@ export const MAX_IMPORT_TEXT_LENGTH = 1_000_000;
 /** A plain calendar date that is not in the future. */
 export const entryDateSchema = z
 	.string()
-	.refine(isValidIsoDate, "Enter a valid date")
-	.refine((value) => !isFutureIsoDate(value), "Date cannot be in the future");
+	.refine(isValidIsoDate, validationError("date_invalid"))
+	.refine((value) => !isFutureIsoDate(value), validationError("date_future"));
 
 /** Fields shared by create and update; weight is always kilograms. */
 const weightFields = {
 	date: entryDateSchema,
 	weightKg: z
-		.number({ error: "Enter a weight" })
-		.min(MIN_WEIGHT_KG, `Weight must be at least ${MIN_WEIGHT_KG} kg`)
-		.max(MAX_WEIGHT_KG, `Weight must be at most ${MAX_WEIGHT_KG} kg`),
+		.number({ error: validationError("weight_enter") })
+		.min(MIN_WEIGHT_KG, validationError("weight_min", { min: MIN_WEIGHT_KG }))
+		.max(MAX_WEIGHT_KG, validationError("weight_max", { max: MAX_WEIGHT_KG })),
 	note: z.string().trim().max(500).optional(),
 };
 
@@ -40,12 +40,12 @@ export const updateWeightSchema = z.object({
 export const importWeightsSchema = z.object({
 	entries: z
 		.array(createWeightSchema)
-		.min(1, "No valid rows to import")
-		.max(MAX_IMPORT_ROWS, "Too many rows")
+		.min(1, validationError("import_error_no_valid_rows"))
+		.max(MAX_IMPORT_ROWS, validationError("import_error_too_many_rows"))
 		.refine(
 			(entries) =>
 				new Set(entries.map((entry) => entry.date)).size === entries.length,
-			"Duplicate date in file",
+			validationError("import_error_duplicate_date"),
 		),
 });
 

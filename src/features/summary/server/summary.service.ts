@@ -2,9 +2,11 @@ import { prisma } from "#/db";
 import { env } from "#/env";
 import { localDateInTimeZone } from "#/features/reminders/due";
 import { localDayStartUtc } from "#/features/reminders/server/day-window";
-import type { WeightUnit } from "#/features/settings/schemas";
+import { normalizeLocale, type WeightUnit } from "#/features/settings/schemas";
+import { addDaysIso } from "#/lib/dates";
 import { type EmailLocale, isEmailConfigured, sendEmail } from "#/lib/email";
 import { toDisplay } from "#/lib/units";
+import { m } from "#/paraglide/messages";
 import { lastWeekStart, type WeekSummary, weekSummary } from "../week";
 import { createWeeklySummaryUnsubscribeToken } from "./unsubscribe";
 
@@ -16,13 +18,70 @@ export type SummaryRunResult = {
 };
 
 /**
+ * Days of history loaded before the reported week for the streak lookback.
+ * Streaks longer than this window are clipped, keeping memory per user bounded.
+ */
+export const STREAK_LOOKBACK_DAYS = 365;
+
+/** Maximum number of summary emails sent in parallel. */
+export const SUMMARY_SEND_CONCURRENCY = 5;
+
+type ActiveGoal = {
+	targetWeightKg: number;
+	startWeightKg: number | null;
+	targetDate: string | null;
+};
+
+type SummaryCandidate = {
+	userId: string;
+	email: string;
+	weightUnit: WeightUnit;
+	locale: EmailLocale;
+	lastSummarySentOn: Date | null;
+	timezone: string;
+	weekStart: string;
+	weekEnd: string;
+	lookbackStart: string;
+	goal: ActiveGoal | null;
+};
+
+type WeightPointEntry = { date: string; weightKg: number };
+
+/**
+ * Converts a plain `YYYY-MM-DD` date into the UTC midnight Date Prisma stores
+ * in `@db.Date` columns.
+ *
+ * @param iso - Plain calendar date.
+ * @returns UTC midnight Date.
+ */
+function toDatabaseDate(iso: string): Date {
+	return new Date(`${iso}T00:00:00.000Z`);
+}
+
+/**
+ * Formats a plain date for an email in the recipient's language.
+ *
+ * @param iso - Plain calendar date.
+ * @param locale - Recipient's language.
+ * @returns A localized medium date string.
+ */
+function formatEmailDate(iso: string, locale: EmailLocale): string {
+	return new Intl.DateTimeFormat(locale, {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(toDatabaseDate(iso));
+}
+
+/**
  * Builds the plain-text weekly summary email, including the unsubscribe link.
- * Numbers are formatted for the recipient's locale.
+ * Numbers and dates are formatted for the recipient's locale.
  *
  * @param summary - Weekly metrics.
  * @param unit - Recipient's display unit.
  * @param unsubscribeUrl - Signed unsubscribe URL.
- * @param locale - Recipient language for number formatting.
+ * @param locale - Recipient language for messages and formatting.
  * @returns The email body.
  */
 export function buildWeeklySummaryText(
@@ -41,24 +100,48 @@ export function buildWeeklySummaryText(
 	const sign = summary.changeKg > 0 ? "+" : summary.changeKg < 0 ? "-" : "";
 	const change = `${sign}${emailWeight(Math.abs(summary.changeKg))}`;
 	const lines = [
-		`Weight Tracker — last week (${summary.weekStart} to ${summary.weekEnd})`,
+		m.email_summary_heading(
+			{
+				start: formatEmailDate(summary.weekStart, locale),
+				end: formatEmailDate(summary.weekEnd, locale),
+			},
+			{ locale },
+		),
 		"",
-		`Start: ${emailWeight(summary.startWeightKg)}`,
-		`End: ${emailWeight(summary.endWeightKg)}`,
-		`Change: ${change}`,
-		`Average: ${emailWeight(summary.averageKg)}`,
-		`Entries logged: ${numberFormat.format(summary.entriesLogged)}`,
-		`Streak: ${numberFormat.format(summary.streak)} ${summary.streak === 1 ? "day" : "days"}`,
+		m.email_summary_start(
+			{ weight: emailWeight(summary.startWeightKg) },
+			{ locale },
+		),
+		m.email_summary_end(
+			{ weight: emailWeight(summary.endWeightKg) },
+			{ locale },
+		),
+		m.email_summary_change({ change }, { locale }),
+		m.email_summary_average(
+			{ weight: emailWeight(summary.averageKg) },
+			{ locale },
+		),
+		m.email_summary_entries(
+			{ count: numberFormat.format(summary.entriesLogged) },
+			{ locale },
+		),
+		m.email_summary_streak({ count: summary.streak }, { locale }),
 	];
 	if (summary.goalProgress !== null) {
 		lines.push(
-			`Goal progress: ${numberFormat.format(Math.round(summary.goalProgress))}%`,
+			m.email_summary_goal_progress(
+				{ percent: numberFormat.format(Math.round(summary.goalProgress)) },
+				{ locale },
+			),
 		);
 	}
 	lines.push(
 		"",
-		`Log this week: ${env.BETTER_AUTH_URL.replace(/\/$/, "")}/`,
-		`Unsubscribe: ${unsubscribeUrl}`,
+		m.email_summary_log_link(
+			{ url: `${env.BETTER_AUTH_URL.replace(/\/$/, "")}/` },
+			{ locale },
+		),
+		m.email_summary_unsubscribe({ url: unsubscribeUrl }, { locale }),
 	);
 	return lines.join("\n");
 }
@@ -92,10 +175,133 @@ async function claimWeeklySummarySend(
 }
 
 /**
+ * Resolves the goal's start weight fallback. The reported week query only
+ * loads a bounded history, so a legacy goal without a stored start weight needs
+ * the earliest entry up to the end of that week.
+ *
+ * @param candidate - Summary candidate with its active goal.
+ * @returns The goal with a start weight resolved, or the original goal.
+ */
+async function resolveGoalStart(
+	candidate: SummaryCandidate,
+): Promise<ActiveGoal | null> {
+	if (!candidate.goal || candidate.goal.startWeightKg !== null) {
+		return candidate.goal;
+	}
+	const earliest = await prisma.weightEntry.findFirst({
+		where: {
+			userId: candidate.userId,
+			date: { lte: toDatabaseDate(candidate.weekEnd) },
+		},
+		orderBy: { date: "asc" },
+		select: { weightKg: true },
+	});
+	return {
+		...candidate.goal,
+		startWeightKg: earliest ? Number(earliest.weightKg) : null,
+	};
+}
+
+/**
+ * Builds and sends one user's weekly summary. All errors are captured so one
+ * failing user never affects concurrent sends.
+ *
+ * @param candidate - Pre-filtered due user.
+ * @param entries - Bounded weight entries for the user.
+ * @param now - Current instant.
+ * @returns The outcome for result accounting.
+ */
+async function processSummaryCandidate(
+	candidate: SummaryCandidate,
+	entries: WeightPointEntry[],
+	now: Date,
+): Promise<"sent" | "skipped" | "failed"> {
+	try {
+		const goal = await resolveGoalStart(candidate);
+		const summary = weekSummary(entries, goal, candidate.weekStart);
+		if (!summary) {
+			return "skipped";
+		}
+
+		const claimed = await claimWeeklySummarySend(
+			candidate.userId,
+			localDayStartUtc(now, candidate.timezone),
+			now,
+		);
+		if (!claimed) {
+			return "skipped";
+		}
+
+		const token = createWeeklySummaryUnsubscribeToken(candidate.userId);
+		const baseUrl = env.BETTER_AUTH_URL.replace(/\/$/, "");
+		const unsubscribeUrl = `${baseUrl}/api/summary/unsubscribe?token=${encodeURIComponent(token)}`;
+		try {
+			await sendEmail({
+				to: candidate.email,
+				subject: m.email_summary_subject({}, { locale: candidate.locale }),
+				text: buildWeeklySummaryText(
+					summary,
+					candidate.weightUnit,
+					unsubscribeUrl,
+					candidate.locale,
+				),
+				headers: {
+					"List-Unsubscribe": `<${unsubscribeUrl}>`,
+					"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+				},
+			});
+			return "sent";
+		} catch {
+			try {
+				await prisma.userSettings.updateMany({
+					where: { userId: candidate.userId, lastSummarySentOn: now },
+					data: { lastSummarySentOn: candidate.lastSummarySentOn },
+				});
+			} catch (error) {
+				console.error("[summary] Failed to release claim", error);
+			}
+			return "failed";
+		}
+	} catch (error) {
+		console.error("[summary] Failed to process user", error);
+		return "failed";
+	}
+}
+
+/**
+ * Runs a worker over items with a bounded number of concurrent jobs.
+ *
+ * @param items - Items to process.
+ * @param limit - Maximum concurrent workers.
+ * @param worker - Async worker for one item.
+ */
+async function runWithConcurrency<T>(
+	items: T[],
+	limit: number,
+	worker: (item: T) => Promise<void>,
+): Promise<void> {
+	let cursor = 0;
+	const runners = Array.from(
+		{ length: Math.min(limit, items.length) },
+		async () => {
+			while (cursor < items.length) {
+				const item = items[cursor];
+				cursor += 1;
+				if (item !== undefined) {
+					await worker(item);
+				}
+			}
+		},
+	);
+	await Promise.all(runners);
+}
+
+/**
  * Sends weekly summary emails to opted-in users on their local Monday. Skips
  * empty weeks, already-sent weeks, and duplicate cron runs; a failed send is
- * released for retry. Each user is isolated so one failing row cannot abort
- * the run.
+ * released for retry. Users are filtered by local due date before loading any
+ * weight entries, entries are loaded in one bounded batch, and sends run with
+ * limited concurrency while each user stays isolated.
  *
  * @param now - Current instant, injectable for tests.
  * @returns Counts of sent, skipped, and failed summaries.
@@ -108,17 +314,30 @@ export async function sendWeeklySummaries(
 
 	const rows = await prisma.userSettings.findMany({
 		where: { weeklySummary: true },
-		include: {
+		select: {
+			userId: true,
+			weightUnit: true,
+			locale: true,
+			lastSummarySentOn: true,
 			user: {
-				include: {
-					weightEntries: { orderBy: { date: "asc" } },
-					goals: { where: { status: "ACTIVE" }, take: 1 },
-					reminderSetting: true,
+				select: {
+					email: true,
+					reminderSetting: { select: { timezone: true } },
+					goals: {
+						where: { status: "ACTIVE" },
+						take: 1,
+						select: {
+							targetWeightKg: true,
+							startWeightKg: true,
+							targetDate: true,
+						},
+					},
 				},
 			},
 		},
 	});
 
+	const candidates: SummaryCandidate[] = [];
 	for (const row of rows) {
 		try {
 			const timezone = row.user.reminderSetting?.timezone ?? "UTC";
@@ -144,72 +363,90 @@ export async function sendWeeklySummaries(
 			}
 
 			const weekStart = lastWeekStart(localDate);
-			const entries = row.user.weightEntries.map((entry) => ({
-				date: entry.date.toISOString().slice(0, 10),
-				weightKg: Number(entry.weightKg),
-			}));
 			const activeGoal = row.user.goals[0];
-			const goal = activeGoal
-				? {
-						targetWeightKg: Number(activeGoal.targetWeightKg),
-						startWeightKg:
-							activeGoal.startWeightKg === null
-								? null
-								: Number(activeGoal.startWeightKg),
-						targetDate: activeGoal.targetDate
-							? activeGoal.targetDate.toISOString().slice(0, 10)
-							: null,
-					}
-				: null;
-			const summary = weekSummary(entries, goal, weekStart);
-			if (!summary) {
-				result.skipped += 1;
-				continue;
-			}
-
-			const claimed = await claimWeeklySummarySend(
-				row.userId,
-				localDayStartUtc(now, timezone),
-				now,
-			);
-			if (!claimed) {
-				result.skipped += 1;
-				continue;
-			}
-
-			const token = createWeeklySummaryUnsubscribeToken(row.userId);
-			const baseUrl = env.BETTER_AUTH_URL.replace(/\/$/, "");
-			const unsubscribeUrl = `${baseUrl}/api/summary/unsubscribe?token=${encodeURIComponent(token)}`;
-			try {
-				// TODO: Localize summary emails once the schema stores a user locale.
-				// The cron worker has no request to infer a language from and the
-				// schema has no locale field yet, so mails intentionally stay English.
-				await sendEmail({
-					to: row.user.email,
-					subject: "Your Weight Tracker weekly summary",
-					text: buildWeeklySummaryText(summary, row.weightUnit, unsubscribeUrl),
-					headers: {
-						"List-Unsubscribe": `<${unsubscribeUrl}>`,
-						"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-					},
-				});
-				result.sent += 1;
-			} catch {
-				result.failed += 1;
-				try {
-					await prisma.userSettings.updateMany({
-						where: { userId: row.userId, lastSummarySentOn: now },
-						data: { lastSummarySentOn: row.lastSummarySentOn },
-					});
-				} catch (error) {
-					console.error("[summary] Failed to release claim", error);
-				}
-			}
+			candidates.push({
+				userId: row.userId,
+				email: row.user.email,
+				weightUnit: row.weightUnit,
+				locale: normalizeLocale(row.locale),
+				lastSummarySentOn: row.lastSummarySentOn,
+				timezone,
+				weekStart,
+				weekEnd: addDaysIso(weekStart, 6),
+				lookbackStart: addDaysIso(weekStart, -STREAK_LOOKBACK_DAYS),
+				goal: activeGoal
+					? {
+							targetWeightKg: Number(activeGoal.targetWeightKg),
+							startWeightKg:
+								activeGoal.startWeightKg === null
+									? null
+									: Number(activeGoal.startWeightKg),
+							targetDate: activeGoal.targetDate
+								? activeGoal.targetDate.toISOString().slice(0, 10)
+								: null,
+						}
+					: null,
+			});
 		} catch (error) {
 			result.failed += 1;
 			console.error("[summary] Failed to process user", error);
 		}
 	}
+	if (candidates.length === 0) return result;
+
+	const userIds = [...new Set(candidates.map((candidate) => candidate.userId))];
+	const minDate = candidates.reduce(
+		(min, candidate) =>
+			candidate.lookbackStart < min ? candidate.lookbackStart : min,
+		candidates[0]?.lookbackStart ?? "",
+	);
+	const maxDate = candidates.reduce(
+		(max, candidate) => (candidate.weekEnd > max ? candidate.weekEnd : max),
+		candidates[0]?.weekEnd ?? "",
+	);
+
+	const entriesByUser = new Map<string, WeightPointEntry[]>();
+	try {
+		const entryRows = await prisma.weightEntry.findMany({
+			where: {
+				userId: { in: userIds },
+				date: {
+					gte: toDatabaseDate(minDate),
+					lte: toDatabaseDate(maxDate),
+				},
+			},
+			orderBy: { date: "asc" },
+			select: { userId: true, date: true, weightKg: true },
+		});
+		for (const entry of entryRows) {
+			const list = entriesByUser.get(entry.userId) ?? [];
+			list.push({
+				date: entry.date.toISOString().slice(0, 10),
+				weightKg: Number(entry.weightKg),
+			});
+			entriesByUser.set(entry.userId, list);
+		}
+	} catch (error) {
+		result.failed += candidates.length;
+		console.error("[summary] Failed to load weight entries", error);
+		return result;
+	}
+
+	await runWithConcurrency(
+		candidates,
+		SUMMARY_SEND_CONCURRENCY,
+		async (candidate) => {
+			const entries = (entriesByUser.get(candidate.userId) ?? []).filter(
+				(entry) =>
+					entry.date >= candidate.lookbackStart &&
+					entry.date <= candidate.weekEnd,
+			);
+			const outcome = await processSummaryCandidate(candidate, entries, now);
+			if (outcome === "sent") result.sent += 1;
+			else if (outcome === "skipped") result.skipped += 1;
+			else result.failed += 1;
+		},
+	);
 
 	return result;
 }

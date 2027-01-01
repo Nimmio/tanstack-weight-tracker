@@ -6,7 +6,18 @@ import { AccountMenu } from "./AccountMenu";
 const mocks = vi.hoisted(() => ({
 	signOut: vi.fn(),
 	updateUnit: vi.fn(),
+	updateLocale: vi.fn(),
+	setLocale: vi.fn(),
 }));
+
+vi.mock("#/paraglide/runtime", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("#/paraglide/runtime")>();
+	return {
+		...actual,
+		getLocale: () => "en",
+		setLocale: mocks.setLocale,
+	};
+});
 
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
@@ -32,6 +43,9 @@ vi.mock("#/features/settings/queries", () => ({
 	useUpdateWeightUnit: () => ({
 		mutate: mocks.updateUnit,
 		isPending: false,
+	}),
+	useUpdateLocale: () => ({
+		mutate: mocks.updateLocale,
 	}),
 }));
 
@@ -61,5 +75,18 @@ describe("AccountMenu", () => {
 		);
 
 		expect(mocks.updateUnit).toHaveBeenCalledWith({ weightUnit: "LB" });
+	});
+
+	it("persists the language selected from the menu", async () => {
+		const user = userEvent.setup();
+		render(<AccountMenu />);
+
+		await user.click(screen.getByRole("button", { name: "Account menu" }));
+		await user.click(
+			await screen.findByRole("menuitemradio", { name: "Deutsch" }),
+		);
+
+		expect(mocks.setLocale).toHaveBeenCalledWith("de");
+		expect(mocks.updateLocale).toHaveBeenCalledWith({ locale: "de" });
 	});
 });

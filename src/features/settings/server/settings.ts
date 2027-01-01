@@ -3,12 +3,15 @@ import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import {
 	updateHeightSchema,
+	updateLocaleSchema,
 	updateSettingsSchema,
 	updateWeeklySummarySchema,
 } from "../schemas";
+import { persistLocaleFromRequest } from "./locale";
 import {
 	getOrCreateSettings,
 	updateHeightForUser,
+	updateLocaleForUser,
 	updateSettingsForUser,
 	updateWeeklySummaryForUser,
 } from "./settings.repo";
@@ -45,5 +48,19 @@ export const updateWeeklySummary = createServerFn({ method: "POST" })
 	.validator(updateWeeklySummarySchema)
 	.handler(async ({ data }) => {
 		const user = await requireUser();
-		return updateWeeklySummaryForUser(user.id, data.weeklySummary);
+		const settings = await updateWeeklySummaryForUser(
+			user.id,
+			data.weeklySummary,
+		);
+		await persistLocaleFromRequest(user.id);
+		return settings;
+	});
+
+/** Server function that stores the current user's language preference. */
+export const updateLocale = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
+	.validator(updateLocaleSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return updateLocaleForUser(user.id, data.locale);
 	});

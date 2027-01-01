@@ -21,7 +21,7 @@ const summary = {
 };
 
 describe("buildWeeklySummaryText", () => {
-	it("formats weights and counts for the requested locale", () => {
+	it("formats weights, dates, and counts for the requested locale", () => {
 		const english = buildWeeklySummaryText(
 			summary,
 			"KG",
@@ -31,6 +31,9 @@ describe("buildWeeklySummaryText", () => {
 		expect(english).toContain("Start: 80.0 kg");
 		expect(english).toContain("Entries logged: 1,234");
 		expect(english).toContain("Goal progress: 40%");
+		expect(english).toContain(
+			"Weight Tracker — last week (Jan 5, 2026 to Jan 11, 2026)",
+		);
 
 		const german = buildWeeklySummaryText(
 			summary,
@@ -39,8 +42,33 @@ describe("buildWeeklySummaryText", () => {
 			"de",
 		);
 		expect(german).toContain("Start: 80,0 kg");
-		expect(german).toContain("Entries logged: 1.234");
-		expect(german).toContain("Goal progress: 40%");
+		expect(german).toContain("Ende: 76,0 kg");
+		expect(german).toContain("Veränderung: -4,0 kg");
+		expect(german).toContain("Eingetragene Einträge: 1.234");
+		expect(german).toContain("Serie: 2 Tage");
+		expect(german).toContain("Zielfortschritt: 40%");
+		expect(german).toContain("Abmelden: https://tracker.example/unsub");
+		expect(german).toContain("letzte Woche");
+	});
+
+	it("pluralizes the streak for one day in both languages", () => {
+		const oneDay = { ...summary, streak: 1 };
+		expect(
+			buildWeeklySummaryText(
+				oneDay,
+				"KG",
+				"https://tracker.example/unsub",
+				"en",
+			),
+		).toContain("Streak: 1 day");
+		expect(
+			buildWeeklySummaryText(
+				oneDay,
+				"KG",
+				"https://tracker.example/unsub",
+				"de",
+			),
+		).toContain("Serie: 1 Tag");
 	});
 
 	it("keeps the pound symbol and unsubscribe link", () => {

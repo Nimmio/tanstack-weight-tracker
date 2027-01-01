@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_NAME_LENGTH } from "#/features/auth/schemas";
+import { locales } from "#/paraglide/runtime";
 
 /** Validate a trimmed account display name. */
 export const nameSchema = z
@@ -34,7 +35,28 @@ export const updateWeeklySummarySchema = z.object({
 	weeklySummary: z.boolean(),
 });
 
+/** Supported UI and email locales, derived from the Paraglide project. */
+export const localeSchema = z.enum(locales);
+
+export type AppLocale = z.infer<typeof localeSchema>;
+
+/**
+ * Coerces a stored or untrusted locale string to a supported locale.
+ *
+ * @param value - Locale value read from settings or a request.
+ * @returns A supported locale, falling back to English.
+ */
+export function normalizeLocale(value: string | null | undefined): AppLocale {
+	return value === "de" ? "de" : "en";
+}
+
+/** Validation for persisting the user's language preference. */
+export const updateLocaleSchema = z.object({
+	locale: localeSchema,
+});
+
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+export type UpdateLocaleInput = z.infer<typeof updateLocaleSchema>;
 export type UpdateHeightInput = z.infer<typeof updateHeightSchema>;
 export type UpdateWeeklySummaryInput = z.infer<
 	typeof updateWeeklySummarySchema

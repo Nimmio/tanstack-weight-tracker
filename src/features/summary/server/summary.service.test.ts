@@ -1,10 +1,21 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "#/db";
-import { updateWeeklySummaryForUser } from "#/features/settings/server/settings.repo";
+import { upsertGoalForUser } from "#/features/goal/server/goal.repo";
+import { updateReminderSetting } from "#/features/reminders/server/reminders.repo";
+import {
+	updateLocaleForUser,
+	updateWeeklySummaryForUser,
+} from "#/features/settings/server/settings.repo";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
 import { createTestUser, resetDatabase } from "#/test/db";
-import { buildWeeklySummaryText, sendWeeklySummaries } from "./summary.service";
+import { weekSummary } from "../week";
+import {
+	buildWeeklySummaryText,
+	STREAK_LOOKBACK_DAYS,
+	SUMMARY_SEND_CONCURRENCY,
+	sendWeeklySummaries,
+} from "./summary.service";
 import {
 	createWeeklySummaryUnsubscribeToken,
 	handleWeeklySummaryUnsubscribe,
@@ -127,6 +138,124 @@ describe("weekly summary emails", () => {
 		mocks.sendEmail.mockResolvedValueOnce({ messageId: "retry" });
 		const second = await sendWeeklySummaries(monday);
 		expect(second).toEqual({ sent: 1, skipped: 0, failed: 0 });
+	});
+
+	it("sends the summary in the user's stored language", async () => {
+		const user = await setupUser();
+		await updateLocaleForUser(user.id, "de");
+		await createWeightEntry(user.id, { date: "2026-01-05", weightKg: 80 });
+		await createWeightEntry(user.id, { date: "2026-01-11", weightKg: 76 });
+
+		const result = await sendWeeklySummaries(monday);
+
+		expect(result).toEqual({ sent: 1, skipped: 0, failed: 0 });
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as {
+			subject: string;
+			text: string;
+		};
+		expect(mail.subject).toBe(
+			"Deine Wochenszusammenfassung für Weight Tracker",
+		);
+		expect(mail.text).toContain("Start: 80,0 kg");
+		expect(mail.text).toContain("Ende: 76,0 kg");
+		expect(mail.text).toContain("Veränderung: -4,0 kg");
+		expect(mail.text).toContain("Eingetragene Einträge: 2");
+		expect(mail.text).toContain("Abmelden: https://tracker.example/");
+	});
+
+	it("keeps streak results equal to computing from full history", async () => {
+		const user = await setupUser();
+		// A 23-day streak ending on Sunday Jan 11 plus an older unrelated entry.
+		const entries: Array<{ date: string; weightKg: number }> = [];
+		await createWeightEntry(user.id, { date: "2020-01-01", weightKg: 95 });
+		for (let day = 0; day < 23; day += 1) {
+			const iso = new Date(Date.UTC(2025, 11, 20 + day))
+				.toISOString()
+				.slice(0, 10);
+			entries.push({ date: iso, weightKg: 85 - day * 0.1 });
+			await createWeightEntry(user.id, { date: iso, weightKg: 85 - day * 0.1 });
+		}
+		const expected = weekSummary(entries, null, "2026-01-05");
+		expect(expected?.streak).toBe(23);
+
+		await sendWeeklySummaries(monday);
+
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		expect(mail.text).toContain(`Streak: ${expected?.streak} days`);
+	});
+
+	it("keeps goal progress equal when the oldest entry predates the lookback", async () => {
+		const user = await setupUser();
+		await upsertGoalForUser(user.id, {
+			targetWeightKg: 70,
+			startWeightKg: null,
+			targetDate: "2026-06-01",
+		});
+		await createWeightEntry(user.id, { date: "2020-01-01", weightKg: 95 });
+		await createWeightEntry(user.id, { date: "2026-01-11", weightKg: 80 });
+		const expected = weekSummary(
+			[
+				{ date: "2020-01-01", weightKg: 95 },
+				{ date: "2026-01-11", weightKg: 80 },
+			],
+			{ targetWeightKg: 70, startWeightKg: null, targetDate: "2026-06-01" },
+			"2026-01-05",
+		);
+		expect(expected).not.toBeNull();
+		expect(STREAK_LOOKBACK_DAYS).toBe(365);
+
+		await sendWeeklySummaries(monday);
+
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		expect(mail.text).toContain(
+			`Goal progress: ${Math.round(expected?.goalProgress ?? -1)}%`,
+		);
+	});
+
+	it("checks the user's local Monday before loading entries", async () => {
+		const user = await setupUser();
+		await updateReminderSetting(user.id, {
+			enabled: false,
+			timeOfDay: "09:00",
+			weekdays: [1, 2, 3, 4, 5, 6, 7],
+			timezone: "Asia/Tokyo",
+			channel: "EMAIL",
+		});
+		await createWeightEntry(user.id, { date: "2026-01-09", weightKg: 80 });
+		// Sunday 23:30 UTC is already Monday 08:30 in Tokyo.
+		const sundayUtc = new Date("2026-01-11T23:30:00.000Z");
+
+		const result = await sendWeeklySummaries(sundayUtc);
+
+		expect(result).toEqual({ sent: 1, skipped: 0, failed: 0 });
+	});
+
+	it("limits concurrent sends while isolating failures", async () => {
+		const users = [];
+		for (let index = 0; index < 7; index += 1) {
+			const user = await setupUser(`user${index}@example.com`);
+			await createWeightEntry(user.id, { date: "2026-01-10", weightKg: 80 });
+			users.push(user);
+		}
+		let active = 0;
+		let maxActive = 0;
+		mocks.sendEmail.mockImplementation(async (message: { to: string }) => {
+			active += 1;
+			maxActive = Math.max(maxActive, active);
+			await new Promise((resolve) => setTimeout(resolve, 15));
+			active -= 1;
+			if (message.to === "user3@example.com") {
+				throw new Error("SMTP down");
+			}
+			return { messageId: "ok" };
+		});
+
+		const result = await sendWeeklySummaries(monday);
+
+		expect(users).toHaveLength(7);
+		expect(result).toEqual({ sent: 6, skipped: 0, failed: 1 });
+		expect(maxActive).toBeGreaterThan(1);
+		expect(maxActive).toBeLessThanOrEqual(SUMMARY_SEND_CONCURRENCY);
 	});
 
 	it("formats goal progress in the template", () => {

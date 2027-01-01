@@ -17,6 +17,7 @@ import { upsertGoalForUser } from "#/features/goal/server/goal.repo";
 import { upsertMeasurement } from "#/features/measurements/server/measurements.repo";
 import {
 	updateHeightForUser,
+	updateLocaleForUser,
 	updateSettingsForUser,
 	updateWeeklySummaryForUser,
 } from "#/features/settings/server/settings.repo";
@@ -34,6 +35,7 @@ describe("collectExportData", () => {
 		const userB = await createTestUser({ email: "b@example.com", name: "Bob" });
 		await updateSettingsForUser(userA.id, { weightUnit: "LB" });
 		await updateHeightForUser(userA.id, 172);
+		await updateLocaleForUser(userA.id, "de");
 		await updateWeeklySummaryForUser(userA.id, true);
 		await upsertGoalForUser(userA.id, {
 			targetWeightKg: 70,
@@ -88,6 +90,7 @@ describe("collectExportData", () => {
 		expect(data.json.settings).toMatchObject({
 			weightUnit: "LB",
 			heightCm: 172,
+			locale: "de",
 			weeklySummary: true,
 		});
 		expect(data.json.goal).toMatchObject({

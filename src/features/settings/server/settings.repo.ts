@@ -1,5 +1,5 @@
 import { prisma } from "#/db";
-import type { UpdateSettingsInput } from "../schemas";
+import type { AppLocale, UpdateSettingsInput } from "../schemas";
 
 /**
  * Reads a user's settings without creating anything.
@@ -77,6 +77,40 @@ export async function updateWeeklySummaryForUser(
 		where: { userId },
 		update: { weeklySummary },
 		create: { userId, weeklySummary },
+	});
+}
+
+/**
+ * Persists a user's language preference, creating settings on first save.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param locale - The supported locale to store.
+ * @returns The updated settings.
+ */
+export async function updateLocaleForUser(userId: string, locale: AppLocale) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: { locale },
+		create: { userId, locale },
+	});
+}
+
+/**
+ * Creates a settings row with the signup locale without overwriting existing
+ * preferences, for example when settings were already created lazily.
+ *
+ * @param userId - The newly created user's ID.
+ * @param locale - Initial locale derived from the signup request.
+ * @returns The user's settings.
+ */
+export async function initializeSettingsLocale(
+	userId: string,
+	locale: AppLocale,
+) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: {},
+		create: { userId, locale },
 	});
 }
 

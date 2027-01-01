@@ -129,7 +129,12 @@ export function GoalForm({
 			const bandValue = Number(band.replace(",", "."));
 			if (!Number.isFinite(bandValue)) {
 				setErrorField("band");
-				setError(m.band_min());
+				setError(
+					m.band_min({
+						min: formatNumber(toDisplay(0.1, unit)),
+						unit: unitSymbol(unit),
+					}),
+				);
 				return;
 			}
 			bandKg = fromDisplay(bandValue, unit);
@@ -155,7 +160,9 @@ export function GoalForm({
 							? "band"
 							: "form",
 			);
-			setError(localizeValidationMessage(issue?.message ?? m.check_goal()));
+			setError(
+				localizeValidationMessage(issue?.message ?? m.check_goal(), unit),
+			);
 			return;
 		}
 
@@ -165,7 +172,7 @@ export function GoalForm({
 			setErrorField("form");
 			setError(
 				submitError instanceof Error
-					? localizeValidationMessage(submitError.message)
+					? localizeValidationMessage(submitError.message, unit)
 					: m.unable_save(),
 			);
 		}

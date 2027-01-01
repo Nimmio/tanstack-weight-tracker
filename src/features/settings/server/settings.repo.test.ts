@@ -3,7 +3,9 @@ import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	findSettings,
 	getOrCreateSettings,
+	initializeSettingsLocale,
 	updateHeightForUser,
+	updateLocaleForUser,
 	updateSettingsForUser,
 } from "./settings.repo";
 
@@ -28,6 +30,27 @@ describe("settings repository", () => {
 		await updateSettingsForUser(user.id, { weightUnit: "LB" });
 
 		expect((await getOrCreateSettings(user.id)).weightUnit).toBe("LB");
+	});
+
+	it("stores the user's locale, defaulting to English", async () => {
+		const user = await createTestUser();
+
+		expect((await getOrCreateSettings(user.id)).locale).toBe("en");
+		await updateLocaleForUser(user.id, "de");
+		expect((await getOrCreateSettings(user.id)).locale).toBe("de");
+
+		const other = await createTestUser({ email: "other@example.com" });
+		expect((await initializeSettingsLocale(other.id, "de")).locale).toBe("de");
+		expect((await getOrCreateSettings(other.id)).locale).toBe("de");
+	});
+
+	it("initializes signup locale without overwriting existing settings", async () => {
+		const user = await createTestUser();
+		await updateLocaleForUser(user.id, "en");
+
+		const settings = await initializeSettingsLocale(user.id, "de");
+
+		expect(settings.locale).toBe("en");
 	});
 
 	it("stores, updates, and clears optional height", async () => {

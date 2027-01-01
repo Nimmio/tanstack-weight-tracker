@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 	downloadExportZip: vi.fn(),
 	deleteAccount: vi.fn(),
 	toastError: vi.fn(),
+	toastSuccess: vi.fn(),
 	clear: vi.fn(),
 	invalidate: vi.fn(),
 	navigate: vi.fn(),
@@ -61,7 +62,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 vi.mock("sonner", () => ({
-	toast: { success: vi.fn(), error: mocks.toastError },
+	toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
 describe("DataAccountSection", () => {
@@ -73,6 +74,7 @@ describe("DataAccountSection", () => {
 		mocks.deleteAccount.mockReset();
 		mocks.deleteAccount.mockResolvedValue({ deleted: true });
 		mocks.toastError.mockReset();
+		mocks.toastSuccess.mockReset();
 		mocks.clear.mockReset();
 		mocks.invalidate.mockReset();
 		mocks.invalidate.mockResolvedValue(undefined);
@@ -146,6 +148,87 @@ describe("DataAccountSection", () => {
 		});
 		expect(mocks.clear).toHaveBeenCalled();
 		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/login" });
+	});
+
+	it("shows the same exporting state on both export buttons and a success toast", async () => {
+		let resolveExport: () => void = () => {};
+		mocks.downloadExportZip.mockReturnValue(
+			new Promise<void>((resolve) => {
+				resolveExport = resolve;
+			}),
+		);
+		render(<DataAccountSection />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+
+		fireEvent.click(screen.getByRole("button", { name: "Export first" }));
+
+		// The modal dialog hides the card from the accessibility tree, so match
+		// both labels by text to verify the shared state.
+		const exportingLabels = await screen.findAllByText("Exporting...");
+		expect(exportingLabels).toHaveLength(2);
+		for (const label of exportingLabels) {
+			const button = label.closest("button");
+			expect(button).toBeDisabled();
+			expect(button).toHaveAttribute("aria-busy", "true");
+		}
+
+		resolveExport();
+
+		await waitFor(() => {
+			expect(mocks.toastSuccess).toHaveBeenCalledWith("Export downloaded");
+		});
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", {
+					name: /Download all data \(ZIP\)/,
+					hidden: true,
+				}),
+			).toBeEnabled();
+		});
+		expect(
+			screen.getByRole("button", { name: "Export first" }),
+		).not.toHaveAttribute("aria-busy", "true");
+	});
+
+	it("clears the password when the delete dialog is cancelled or succeeds", async () => {
+		render(<DataAccountSection />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+		fireEvent.change(screen.getByLabelText("Confirm your password"), {
+			target: { value: "secret" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => {
+			expect(
+				screen.queryByLabelText("Confirm your password"),
+			).not.toBeInTheDocument();
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+		expect(screen.getByLabelText("Confirm your password")).toHaveValue("");
+
+		fireEvent.change(screen.getByLabelText("Confirm your password"), {
+			target: { value: "secret" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await waitFor(() => {
+			expect(mocks.deleteAccount).toHaveBeenCalledWith({
+				data: { password: "secret" },
+			});
+		});
+		await waitFor(() => {
+			expect(
+				screen.queryByLabelText("Confirm your password"),
+			).not.toBeInTheDocument();
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+		expect(screen.getByLabelText("Confirm your password")).toHaveValue("");
 	});
 
 	it("shows a safe message when deletion fails", async () => {

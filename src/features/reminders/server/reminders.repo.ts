@@ -76,15 +76,48 @@ export async function markReminderSent(
 }
 
 /**
- * Lists enabled reminder settings with their user's email address.
+ * Lists enabled reminder settings with their user's email address and stored
+ * locale for the reminder worker.
  *
- * @returns Enabled settings and recipient emails for the reminder worker.
+ * @returns Enabled settings and recipient details for the reminder worker.
  */
 export async function listEnabledReminderSettings() {
 	return prisma.reminderSetting.findMany({
 		where: { enabled: true },
-		include: { user: { select: { id: true, email: true } } },
+		include: {
+			user: {
+				select: {
+					id: true,
+					email: true,
+					settings: { select: { locale: true } },
+				},
+			},
+		},
 	});
+}
+
+/**
+ * Batch-checks which users already logged a weight for their local day.
+ * One query replaces a per-setting lookup for every due user.
+ *
+ * @param pairs - User IDs paired with their local `YYYY-MM-DD` date.
+ * @returns A set of `userId:date` keys that have a weight entry.
+ */
+export async function listLoggedEntryKeys(
+	pairs: Array<{ userId: string; date: string }>,
+): Promise<Set<string>> {
+	if (pairs.length === 0) return new Set();
+	const userIds = [...new Set(pairs.map((pair) => pair.userId))];
+	const dates = [...new Set(pairs.map((pair) => pair.date))].map(
+		(date) => new Date(`${date}T00:00:00.000Z`),
+	);
+	const rows = await prisma.weightEntry.findMany({
+		where: { userId: { in: userIds }, date: { in: dates } },
+		select: { userId: true, date: true },
+	});
+	return new Set(
+		rows.map((row) => `${row.userId}:${row.date.toISOString().slice(0, 10)}`),
+	);
 }
 
 /**

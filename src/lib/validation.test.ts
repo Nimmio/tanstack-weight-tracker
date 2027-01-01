@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { upsertGoalSchema } from "#/features/goal/schemas";
+import { createWeightSchema } from "#/features/weights/schemas";
 import { overwriteGetLocale } from "#/paraglide/runtime";
 import { idSchema, localizeValidationMessage } from "./validation";
 
@@ -34,6 +36,52 @@ describe("localizeValidationMessage", () => {
 		expect(localizeValidationMessage("Some server detail")).toBe(
 			"Some server detail",
 		);
+	});
+
+	it("maps schema error codes with the display unit", () => {
+		overwriteGetLocale(() => "en");
+		const weight = createWeightSchema.safeParse({
+			date: "2026-01-01",
+			weightKg: 10,
+		});
+		expect(weight.success).toBe(false);
+		const weightMessage = weight.error?.issues[0]?.message ?? "";
+		expect(weightMessage.startsWith("{")).toBe(true);
+		expect(localizeValidationMessage(weightMessage)).toBe(
+			"Weight must be at least 20 kg",
+		);
+		expect(localizeValidationMessage(weightMessage, "LB")).toBe(
+			"Weight must be at least 44.1 lb",
+		);
+
+		const goal = upsertGoalSchema.safeParse({
+			targetWeightKg: 70,
+			bandKg: 0.05,
+		});
+		expect(goal.success).toBe(false);
+		const bandMessage = goal.error?.issues[0]?.message ?? "";
+		expect(localizeValidationMessage(bandMessage, "LB")).toBe(
+			"Band must be at least 0.2 lb",
+		);
+	});
+
+	it("maps schema error codes into German with locale number formatting", () => {
+		overwriteGetLocale(() => "de");
+		const weight = createWeightSchema.safeParse({
+			date: "2026-01-01",
+			weightKg: 600,
+		});
+		expect(
+			localizeValidationMessage(weight.error?.issues[0]?.message ?? "", "LB"),
+		).toBe("Das Gewicht darf höchstens 1.102,3 lb betragen");
+
+		const invalidDate = createWeightSchema.safeParse({
+			date: "2026-02-30",
+			weightKg: 70,
+		});
+		expect(
+			localizeValidationMessage(invalidDate.error?.issues[0]?.message ?? ""),
+		).toBe("Gib ein gültiges Datum ein");
 	});
 });
 

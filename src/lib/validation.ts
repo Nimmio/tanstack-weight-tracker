@@ -1,17 +1,156 @@
 import { z } from "zod";
+import type { WeightUnit } from "#/features/settings/schemas";
+import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
+import { getLocale } from "#/paraglide/runtime";
 
 /** Shared identifier validation: non-empty and bounded to 64 characters. */
 export const idSchema = z.string().min(1).max(64);
+
+/** Parameters attached to a locale-agnostic validation error code. */
+export type ValidationErrorParams = Record<string, string | number>;
+
+type ParsedValidationError = {
+	key: string;
+	params: ValidationErrorParams;
+};
+
+/**
+ * Serializes a stable validation error code and its parameters. Schemas stay
+ * locale- and unit-agnostic; the UI maps the code to a Paraglide message.
+ *
+ * @param key - Stable error code, matching a message mapping.
+ * @param params - Optional parameters such as numeric bounds in kilograms.
+ * @returns The encoded validation error.
+ */
+export function validationError(
+	key: string,
+	params?: ValidationErrorParams,
+): string {
+	return JSON.stringify(params ? { key, params } : { key });
+}
+
+/**
+ * Parses an encoded validation error without trusting arbitrary JSON shapes.
+ *
+ * @param message - A message produced by a validation schema.
+ * @returns The parsed code and params, or null for plain messages.
+ */
+function parseValidationError(message: string): ParsedValidationError | null {
+	if (!message.startsWith("{")) return null;
+	try {
+		const parsed: unknown = JSON.parse(message);
+		if (typeof parsed !== "object" || parsed === null) return null;
+		const record = parsed as { key?: unknown; params?: unknown };
+		if (typeof record.key !== "string") return null;
+		const params: ValidationErrorParams = {};
+		if (typeof record.params === "object" && record.params !== null) {
+			for (const [key, value] of Object.entries(record.params)) {
+				if (typeof value === "string" || typeof value === "number") {
+					params[key] = value;
+				}
+			}
+		}
+		return { key: record.key, params };
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Formats a stored kilogram bound in the user's display unit, without trailing
+ * forced decimals so "20 kg" or "44.1 lb" stay compact.
+ *
+ * @param kg - Bound in kilograms.
+ * @param unit - User's display unit.
+ * @returns The formatted bound value.
+ */
+function formatWeightBound(kg: number, unit: WeightUnit): string {
+	return new Intl.NumberFormat(getLocale(), {
+		maximumFractionDigits: 1,
+	}).format(toDisplay(kg, unit));
+}
+
+/**
+ * Converts a kilogram bound into the message parameters for the display unit.
+ *
+ * @param kg - Bound in kilograms.
+ * @param unit - User's display unit.
+ * @returns The formatted value and unit symbol, or null for invalid input.
+ */
+function weightBoundParams(kg: unknown, unit: WeightUnit) {
+	const value = typeof kg === "number" ? kg : Number(kg);
+	if (!Number.isFinite(value)) return null;
+	return { value: formatWeightBound(value, unit), unit: unitSymbol(unit) };
+}
+
+/**
+ * Maps a parsed validation error code to the active app language.
+ *
+ * @param code - Parsed error code and params.
+ * @param unit - User's display unit.
+ * @returns The localized message, or null when the code is unknown.
+ */
+function localizeValidationError(
+	code: ParsedValidationError,
+	unit: WeightUnit,
+): string | null {
+	switch (code.key) {
+		case "date_invalid":
+			return m.date_invalid();
+		case "date_future":
+			return m.date_future();
+		case "weight_enter":
+			return m.weight_enter();
+		case "weight_min": {
+			const bound = weightBoundParams(code.params.min, unit);
+			return bound
+				? m.weight_min({ min: bound.value, unit: bound.unit })
+				: null;
+		}
+		case "weight_max": {
+			const bound = weightBoundParams(code.params.max, unit);
+			return bound
+				? m.weight_max({ max: bound.value, unit: bound.unit })
+				: null;
+		}
+		case "band_min": {
+			const bound = weightBoundParams(code.params.min ?? 0.1, unit);
+			return bound ? m.band_min({ min: bound.value, unit: bound.unit }) : null;
+		}
+		case "band_max": {
+			const bound = weightBoundParams(code.params.max ?? 20, unit);
+			return bound ? m.band_max({ max: bound.value, unit: bound.unit }) : null;
+		}
+		case "import_error_no_valid_rows":
+			return m.import_error_no_valid_rows();
+		case "import_error_too_many_rows":
+			return m.import_error_too_many_rows();
+		case "import_error_duplicate_date":
+			return m.import_error_duplicate_date();
+		default:
+			return null;
+	}
+}
 
 /**
  * Translates the shared Zod validation messages into the active app language.
  * Schemas stay locale-agnostic so the same messages work on the server.
  *
  * @param message - A message produced by a validation schema.
+ * @param unit - User's display unit for weight bounds, defaulting to kilograms.
  * @returns The localized message, or the original when it is unknown.
  */
-export function localizeValidationMessage(message: string): string {
+export function localizeValidationMessage(
+	message: string,
+	unit: WeightUnit = "KG",
+): string {
+	const parsed = parseValidationError(message);
+	if (parsed) {
+		const localized = localizeValidationError(parsed, unit);
+		if (localized !== null) return localized;
+	}
+
 	switch (message) {
 		case "Email is required":
 			return m.email_required();
@@ -81,12 +220,18 @@ export function localizeValidationMessage(message: string): string {
 
 	const minimum = message.match(/^Weight must be at least (\d+) kg$/);
 	if (minimum) {
-		return m.weight_min({ min: minimum[1] });
+		return m.weight_min({
+			min: formatWeightBound(Number(minimum[1]), unit),
+			unit: unitSymbol(unit),
+		});
 	}
 
 	const maximum = message.match(/^Weight must be at most (\d+) kg$/);
 	if (maximum) {
-		return m.weight_max({ max: maximum[1] });
+		return m.weight_max({
+			max: formatWeightBound(Number(maximum[1]), unit),
+			unit: unitSymbol(unit),
+		});
 	}
 
 	const heightMinimum = message.match(/^Height must be at least (\d+) cm$/);
@@ -99,8 +244,18 @@ export function localizeValidationMessage(message: string): string {
 		return m.height_max({ max: heightMaximum[1] });
 	}
 
-	if (message === "Band must be at least 0.1 kg") return m.band_min();
-	if (message === "Band must be at most 20 kg") return m.band_max();
+	if (message === "Band must be at least 0.1 kg") {
+		return m.band_min({
+			min: formatWeightBound(0.1, unit),
+			unit: unitSymbol(unit),
+		});
+	}
+	if (message === "Band must be at most 20 kg") {
+		return m.band_max({
+			max: formatWeightBound(20, unit),
+			unit: unitSymbol(unit),
+		});
+	}
 
 	return message;
 }

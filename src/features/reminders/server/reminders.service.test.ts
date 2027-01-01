@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { updateLocaleForUser } from "#/features/settings/server/settings.repo";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
 import { createTestUser, resetDatabase } from "#/test/db";
 import { handleReminderCron } from "./cron";
@@ -64,6 +65,7 @@ describe("reminders worker", () => {
 			headers?: Record<string, string>;
 		};
 		expect(mail.to).toBe("ada@example.com");
+		expect(mail.subject).toBe("Time to log your weight");
 		expect(mail.text).toContain("https://tracker.example/");
 		expect(mail.text).toContain("/api/reminders/unsubscribe?token=");
 		expect(mail.headers?.["List-Unsubscribe"]).toMatch(
@@ -77,6 +79,25 @@ describe("reminders worker", () => {
 		const second = await sendDueReminders(now);
 		expect(second).toEqual({ sent: 0, skipped: 1, failed: 0 });
 		expect(mocks.sendEmail).toHaveBeenCalledOnce();
+	});
+
+	it("sends the reminder in the user's stored language", async () => {
+		const user = await createTestUser({ email: "ada@example.com" });
+		await updateReminderSetting(user.id, enabledInput);
+		await updateLocaleForUser(user.id, "de");
+
+		const result = await sendDueReminders(now);
+
+		expect(result).toEqual({ sent: 1, skipped: 0, failed: 0 });
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as {
+			subject: string;
+			text: string;
+		};
+		expect(mail.subject).toBe("Zeit, dein Gewicht einzutragen");
+		expect(mail.text).toContain(
+			"Trage das heutige Gewicht ein: https://tracker.example/",
+		);
+		expect(mail.text).toContain("Abmelden: https://tracker.example/");
 	});
 
 	it("skips a user who already logged a weight today", async () => {

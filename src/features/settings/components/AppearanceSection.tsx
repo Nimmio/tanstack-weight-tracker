@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import {
 	useSettings,
+	useUpdateLocale,
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
@@ -31,6 +32,7 @@ export function AppearanceSection() {
 	const settings = useSettings();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
+	const updateLocale = useUpdateLocale();
 	const [locale, setLocaleState] = useState<LocaleCode>(() =>
 		getLocale() === "de" ? "de" : "en",
 	);
@@ -44,6 +46,12 @@ export function AppearanceSection() {
 		if (next !== "en" && next !== "de") return;
 		setLocaleState(next);
 		void Promise.resolve(setLocale(next));
+		// Best effort persistence: a failed save must not undo the locale switch.
+		try {
+			updateLocale.mutate({ locale: next });
+		} catch {
+			// Keep the immediate language switch even if persistence fails.
+		}
 	};
 
 	const changeTheme = (next: string) => {

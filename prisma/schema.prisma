@@ -97,6 +97,7 @@ model UserSettings {
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   weightUnit        WeightUnit @default(KG)
   heightCm          Float?
+  locale            String     @default("en")
   weeklySummary     Boolean    @default(false)
   lastSummarySentOn DateTime?
   createdAt         DateTime   @default(now())

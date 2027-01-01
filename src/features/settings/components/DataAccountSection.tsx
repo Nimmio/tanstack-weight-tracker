@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { Download } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -60,10 +60,20 @@ export function DataAccountSection() {
 		setExportingZip(true);
 		try {
 			await downloadExportZip();
+			toast.success(m.export_success());
 		} catch {
 			toast.error(m.export_failed());
 		} finally {
 			setExportingZip(false);
+		}
+	};
+
+	// Clear the typed password whenever the dialog closes so it never lingers
+	// in memory or is prefilled the next time the dialog opens.
+	const handleDeleteOpenChange = (open: boolean) => {
+		setDeleteOpen(open);
+		if (!open) {
+			setDeletePassword("");
 		}
 	};
 
@@ -76,6 +86,7 @@ export function DataAccountSection() {
 			await deleteAccount({ data: { password: deletePassword } });
 			queryClient.clear();
 			setDeleteOpen(false);
+			setDeletePassword("");
 			await router.invalidate();
 			await router.navigate({ to: "/login" });
 		} catch (error) {
@@ -104,9 +115,14 @@ export function DataAccountSection() {
 							type="button"
 							onClick={() => void exportZip()}
 							disabled={exportingZip}
+							aria-busy={exportingZip}
 						>
-							<Download className="size-4" aria-hidden="true" />
-							{m.export_all_data()}
+							{exportingZip ? (
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+							) : (
+								<Download className="size-4" aria-hidden="true" />
+							)}
+							{exportingZip ? m.exporting() : m.export_all_data()}
 						</Button>
 					</div>
 					<div className="space-y-2">
@@ -149,7 +165,7 @@ export function DataAccountSection() {
 					<p className="text-sm text-muted-foreground">
 						{m.delete_account_description()}
 					</p>
-					<AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+					<AlertDialog open={deleteOpen} onOpenChange={handleDeleteOpenChange}>
 						<AlertDialogTrigger asChild>
 							<Button type="button" variant="destructive">
 								{m.delete_account()}
@@ -179,9 +195,17 @@ export function DataAccountSection() {
 									size="sm"
 									onClick={() => void exportZip()}
 									disabled={exportingZip}
+									aria-busy={exportingZip}
 								>
-									<Download className="size-4" aria-hidden="true" />
-									{m.export_before_delete()}
+									{exportingZip ? (
+										<Loader2
+											className="size-4 animate-spin"
+											aria-hidden="true"
+										/>
+									) : (
+										<Download className="size-4" aria-hidden="true" />
+									)}
+									{exportingZip ? m.exporting() : m.export_before_delete()}
 								</Button>
 							</div>
 							<div className="space-y-2">

@@ -13,6 +13,7 @@ import {
 } from "#/components/ui/dropdown-menu";
 import { useSignOut } from "#/features/auth/hooks/useSignOut";
 import {
+	useUpdateLocale,
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
@@ -38,6 +39,7 @@ export function AccountMenu() {
 	const signOut = useSignOut();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
+	const updateLocale = useUpdateLocale();
 	const [mode, setMode] = useState<ThemeMode>("auto");
 	const [open, setOpen] = useState(false);
 
@@ -124,7 +126,14 @@ export function AccountMenu() {
 				<DropdownMenuRadioGroup
 					value={getLocale()}
 					onValueChange={(value) => {
-						void setLocale(value as "en" | "de");
+						if (value !== "en" && value !== "de") return;
+						void setLocale(value);
+						// Best effort persistence: a failed save must not undo the switch.
+						try {
+							updateLocale.mutate({ locale: value });
+						} catch {
+							// Keep the immediate language switch even if persistence fails.
+						}
 					}}
 				>
 					<DropdownMenuRadioItem value="en">

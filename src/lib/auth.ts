@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { isPasswordCompromised } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { initializeSettingsLocale } from "#/features/settings/server/settings.repo";
 import { m } from "#/paraglide/messages";
 import { prisma } from "../db";
 import { env } from "../env";
@@ -13,6 +14,7 @@ import {
 	sendEmail,
 } from "./email";
 import { productionLimit } from "./limits";
+import { logError } from "./logging";
 import { consumeRateLimit } from "./rate-limit";
 
 const requireEmailVerification =
@@ -124,10 +126,7 @@ const guardAuthRequests = createAuthMiddleware(async (ctx) => {
 	try {
 		compromised = await isPasswordCompromised(password);
 	} catch (error) {
-		console.error(
-			"[auth] HaveIBeenPwned check failed; allowing password",
-			error,
-		);
+		logError("[auth] HaveIBeenPwned check failed; allowing password:", error);
 		return;
 	}
 
@@ -194,6 +193,24 @@ export const auth = betterAuth({
 	// per-account buckets in guardAuthRequests instead; when a proxy is
 	// configured the IP is trustworthy and the built-in limits add per-IP
 	// protection on top.
+	databaseHooks: {
+		user: {
+			create: {
+				after: async (user, context) => {
+					// Persist the signup language so cron emails can be localized later.
+					// Never fail sign-up when settings initialization fails.
+					try {
+						const locale = emailLocaleFromRequest(
+							context?.request ?? undefined,
+						);
+						await initializeSettingsLocale(user.id, locale);
+					} catch (error) {
+						console.error("[auth] Failed to initialize settings locale", error);
+					}
+				},
+			},
+		},
+	},
 	rateLimit: {
 		enabled: Boolean(env.TRUSTED_PROXY_HEADER),
 		storage: "database",
