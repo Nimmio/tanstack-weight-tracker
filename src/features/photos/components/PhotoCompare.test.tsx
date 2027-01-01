@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoCompare, pickDefaultComparePair } from "./PhotoCompare";
+import { photoOptionLabel } from "./photo-labels";
 
 const mocks = vi.hoisted(() => ({
 	photos: [] as Array<{
@@ -91,6 +92,34 @@ describe("PhotoCompare", () => {
 		expect(screen.getByText("80.0 kg")).toBeInTheDocument();
 		expect(screen.queryByText("-5.0 kg")).not.toBeInTheDocument();
 		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+		expect(
+			screen.getAllByTitle("No weight logged on this day").length,
+		).toBeGreaterThan(0);
+	});
+
+	it("labels compare options with date and angle", () => {
+		expect(photoOptionLabel({ takenOn: "2027-01-02", angle: "FRONT" })).toBe(
+			"2027-01-02 · Front",
+		);
+		expect(photoOptionLabel({ takenOn: "2027-01-02", angle: null })).toBe(
+			"2027-01-02 · Untagged",
+		);
+	});
+
+	it("disables the photo already selected on the other side", async () => {
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+		await screen.findByRole("dialog");
+		fireEvent.pointerDown(screen.getByRole("combobox", { name: "Photo A" }), {
+			button: 0,
+			pointerType: "mouse",
+		});
+
+		const option = await screen.findByRole("option", {
+			name: "2026-02-01 · Untagged",
+		});
+		expect(option).toHaveAttribute("aria-disabled", "true");
 	});
 
 	it("switches between side-by-side and slider views", async () => {

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DatePickerField } from "#/components/DatePickerField";
 import { PhotoPicker } from "#/components/PhotoPicker";
@@ -19,6 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { authClient } from "#/lib/auth-client";
 import { todayIso } from "#/lib/dates";
 import { compressImage } from "#/lib/image";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { uploadFileToS3 } from "#/lib/upload";
 import { m } from "#/paraglide/messages";
 import { photosKeys } from "../queries";
@@ -56,11 +57,17 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 
 	const busy = status !== "idle";
 
+	useEffect(() => {
+		// Upload errors are inline only; never keep a stale error for the next open.
+		if (!open) setError(null);
+	}, [open]);
+
 	const handleOpenChange = (nextOpen: boolean) => {
 		// Do not allow closing the dialog while an upload is in flight.
 		if (!nextOpen && busy) {
 			return;
 		}
+		if (!nextOpen) setError(null);
 		onOpenChange(nextOpen);
 	};
 
@@ -118,10 +125,7 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 			if (uploaded.size > 0) {
 				setFiles((current) => current.filter((file) => !uploaded.has(file)));
 			}
-			const message =
-				uploadError instanceof Error ? uploadError.message : m.upload_failed();
-			setError(message);
-			toast.error(message);
+			setError(toSafeErrorMessage(uploadError, m.upload_failed()));
 		} finally {
 			setStatus("idle");
 			const userId = session?.user.id;
@@ -146,55 +150,61 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 				</DialogHeader>
 
 				<div className="max-h-[65vh] space-y-4 overflow-y-auto px-1">
-					<DatePickerField
-						id="photo-date"
-						label={m.photo_date()}
-						value={takenOn}
-						onChange={setTakenOn}
-					/>
-					<div className="space-y-2">
-						<p className="text-sm font-medium">{m.photo_angle_label()}</p>
-						<ToggleGroup
-							type="single"
-							size="sm"
-							value={angle}
-							onValueChange={(next) => {
-								if (
-									next === "NONE" ||
-									next === "FRONT" ||
-									next === "SIDE" ||
-									next === "BACK"
-								) {
-									setAngle(next);
-								}
-							}}
-							aria-label={m.photo_angle_label()}
-							className="flex flex-wrap gap-1"
-						>
-							<ToggleGroupItem value="NONE" className="min-h-10">
-								{m.photo_angle_untagged()}
-							</ToggleGroupItem>
-							<ToggleGroupItem value="FRONT" className="min-h-10">
-								{m.photo_angle_front()}
-							</ToggleGroupItem>
-							<ToggleGroupItem value="SIDE" className="min-h-10">
-								{m.photo_angle_side()}
-							</ToggleGroupItem>
-							<ToggleGroupItem value="BACK" className="min-h-10">
-								{m.photo_angle_back()}
-							</ToggleGroupItem>
-						</ToggleGroup>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="photo-note">{m.note_optional()}</Label>
-						<Input
-							id="photo-note"
-							value={note}
-							onChange={(event) => setNote(event.target.value)}
-							maxLength={200}
-							disabled={busy}
+					<fieldset
+						disabled={busy}
+						className="m-0 min-w-0 space-y-4 border-0 p-0"
+					>
+						<DatePickerField
+							id="photo-date"
+							label={m.photo_date()}
+							value={takenOn}
+							onChange={setTakenOn}
 						/>
-					</div>
+						<div className="space-y-2">
+							<p className="text-sm font-medium">{m.photo_angle_label()}</p>
+							<ToggleGroup
+								type="single"
+								size="sm"
+								value={angle}
+								disabled={busy}
+								onValueChange={(next) => {
+									if (
+										next === "NONE" ||
+										next === "FRONT" ||
+										next === "SIDE" ||
+										next === "BACK"
+									) {
+										setAngle(next);
+									}
+								}}
+								aria-label={m.photo_angle_label()}
+								className="flex flex-wrap gap-1"
+							>
+								<ToggleGroupItem value="NONE" className="min-h-10">
+									{m.photo_angle_untagged()}
+								</ToggleGroupItem>
+								<ToggleGroupItem value="FRONT" className="min-h-10">
+									{m.photo_angle_front()}
+								</ToggleGroupItem>
+								<ToggleGroupItem value="SIDE" className="min-h-10">
+									{m.photo_angle_side()}
+								</ToggleGroupItem>
+								<ToggleGroupItem value="BACK" className="min-h-10">
+									{m.photo_angle_back()}
+								</ToggleGroupItem>
+							</ToggleGroup>
+						</div>
+						<div className="space-y-2">
+							<Label htmlFor="photo-note">{m.note_optional()}</Label>
+							<Input
+								id="photo-note"
+								value={note}
+								onChange={(event) => setNote(event.target.value)}
+								maxLength={200}
+								disabled={busy}
+							/>
+						</div>
+					</fieldset>
 					<PhotoPicker
 						id="photo-file"
 						files={files}
@@ -230,7 +240,7 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 					<Button
 						type="button"
 						variant="ghost"
-						onClick={() => onOpenChange(false)}
+						onClick={() => handleOpenChange(false)}
 						disabled={busy}
 					>
 						{m.cancel()}

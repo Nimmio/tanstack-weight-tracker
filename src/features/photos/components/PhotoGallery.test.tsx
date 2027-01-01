@@ -8,6 +8,19 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoGallery } from "./PhotoGallery";
 
+type TestPhoto = {
+	id: string;
+	s3Key: string;
+	takenOn: string;
+	weightEntryId: null;
+	angle: "FRONT" | "SIDE" | "BACK" | null;
+	note: string | null;
+	contentType: string;
+	sizeBytes: number;
+	createdAt: string;
+	url: string;
+};
+
 const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	remove: vi.fn(),
@@ -15,9 +28,10 @@ const mocks = vi.hoisted(() => ({
 	query: {
 		isError: false,
 	},
+	photos: [] as TestPhoto[],
 }));
 
-const photos = [
+const photos: TestPhoto[] = [
 	{
 		id: "photo-1",
 		s3Key: "users/user-a/photos/photo-1.jpg",
@@ -46,7 +60,7 @@ const photos = [
 
 vi.mock("../queries", () => ({
 	usePhotos: () => ({
-		data: photos,
+		data: mocks.photos,
 		isLoading: false,
 		isError: mocks.query.isError,
 		refetch: mocks.refetch,
@@ -72,6 +86,7 @@ describe("PhotoGallery", () => {
 		mocks.remove.mockReset();
 		mocks.refetch.mockReset();
 		mocks.query.isError = false;
+		mocks.photos = photos.map((photo) => ({ ...photo }));
 	});
 
 	it("shows a query error with retry instead of the empty state", () => {
@@ -93,6 +108,7 @@ describe("PhotoGallery", () => {
 		expect(image).toHaveAttribute("loading", "lazy");
 		expect(image).toHaveAttribute("decoding", "async");
 		expect(image).toHaveAttribute("src", "https://signed.example/photo-1");
+		expect(screen.getByText("January 1, 2026")).not.toHaveClass("md:opacity-0");
 	});
 
 	it("announces the photo position and keeps focus on the arrow buttons", async () => {
@@ -151,7 +167,7 @@ describe("PhotoGallery", () => {
 		expect(screen.getByLabelText("New date")).toHaveTextContent(
 			"January 3, 2026",
 		);
-		fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(() => {
 			expect(mocks.update).toHaveBeenCalledWith({
@@ -189,7 +205,7 @@ describe("PhotoGallery", () => {
 		fireEvent.change(screen.getByLabelText("Note (optional)"), {
 			target: { value: "  Morning  " },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "Save date" }));
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 		await waitFor(() => {
 			expect(mocks.update).toHaveBeenCalledWith({
@@ -198,6 +214,86 @@ describe("PhotoGallery", () => {
 				angle: "FRONT",
 				note: "Morning",
 			});
+		});
+	});
+
+	it("keeps edit input when the photos refetch with new signed URLs", async () => {
+		const { rerender } = render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Change date" }));
+		fireEvent.click(screen.getByLabelText("New date"));
+		fireEvent.click(
+			await screen.findByRole("button", { name: /January 3rd, 2026/ }),
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "Front" }));
+		fireEvent.change(screen.getByLabelText("Note (optional)"), {
+			target: { value: "  Morning  " },
+		});
+
+		mocks.photos = photos.map((photo) => ({
+			...photo,
+			url: `${photo.url}?fresh=1`,
+		}));
+		rerender(<PhotoGallery />);
+
+		expect(screen.getByLabelText("New date")).toHaveTextContent(
+			"January 3, 2026",
+		);
+		expect(screen.getByRole("radio", { name: "Front" })).toBeChecked();
+		expect(screen.getByLabelText("Note (optional)")).toHaveValue("  Morning  ");
+	});
+
+	it("keeps the selected photo when the list reorders after a refetch", async () => {
+		const { rerender } = render(<PhotoGallery />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: /Progress on January 1, 2026/ }),
+		);
+		expect(
+			within(await screen.findByRole("dialog")).getByText("1 / 2"),
+		).toBeInTheDocument();
+
+		mocks.photos = [
+			{ ...photos[1] },
+			{ ...photos[0], url: "https://signed.example/photo-1-fresh" },
+		];
+		rerender(<PhotoGallery />);
+
+		const dialog = screen.getByRole("dialog");
+		expect(within(dialog).getByText("2 / 2")).toBeInTheDocument();
+		expect(
+			within(dialog).getByRole("img", {
+				name: "Progress on January 1, 2026, Untagged",
+			}),
+		).toHaveAttribute("src", "https://signed.example/photo-1-fresh");
+	});
+
+	it("closes the lightbox when the selected photo leaves the angle filter", async () => {
+		mocks.photos = [
+			{ ...photos[0], angle: "FRONT" },
+			{ ...photos[1], angle: "SIDE" },
+		];
+		const { rerender } = render(<PhotoGallery />);
+
+		fireEvent.click(screen.getByRole("radio", { name: "Front" }));
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: /Progress on January 1, 2026/,
+			}),
+		);
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+		mocks.photos = [
+			{ ...photos[0], angle: "SIDE" },
+			{ ...photos[1], angle: "SIDE" },
+		];
+		rerender(<PhotoGallery />);
+
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 		});
 	});
 

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 	onOpenChange: vi.fn(),
 	confirm: vi.fn(),
 	invalidateQueries: vi.fn(),
+	toastError: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -44,7 +45,7 @@ vi.mock("../server/photos", () => ({
 }));
 
 vi.mock("sonner", () => ({
-	toast: { success: vi.fn(), error: vi.fn() },
+	toast: { success: vi.fn(), error: mocks.toastError },
 }));
 
 describe("AddPhotoDialog", () => {
@@ -53,6 +54,7 @@ describe("AddPhotoDialog", () => {
 		mocks.confirm.mockReset();
 		mocks.invalidateQueries.mockReset();
 		mocks.invalidateQueries.mockResolvedValue(undefined);
+		mocks.toastError.mockReset();
 	});
 
 	it("previews a file and waits for upload confirmation", async () => {
@@ -110,6 +112,8 @@ describe("AddPhotoDialog", () => {
 		await waitFor(() => {
 			expect(mocks.confirm).toHaveBeenCalled();
 		});
+		expect(screen.getByLabelText("Photo date")).toBeDisabled();
+		expect(screen.getByRole("radio", { name: "Front" })).toBeDisabled();
 		const dialog = screen.getByRole("dialog");
 		fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
 		expect(mocks.onOpenChange).not.toHaveBeenCalled();
@@ -138,9 +142,36 @@ describe("AddPhotoDialog", () => {
 		).toHaveLength(2);
 		fireEvent.click(screen.getByRole("button", { name: "Upload" }));
 
-		expect(await screen.findByRole("alert")).toHaveTextContent("second failed");
+		expect(await screen.findByRole("alert")).toHaveTextContent("Upload failed");
+		expect(mocks.toastError).not.toHaveBeenCalled();
 		expect(screen.getAllByAltText("Selected photo preview")).toHaveLength(1);
 		expect(mocks.onOpenChange).not.toHaveBeenCalledWith(false);
 		expect(mocks.invalidateQueries).toHaveBeenCalled();
+	});
+
+	it("clears the inline upload error after the dialog closes", async () => {
+		mocks.confirm.mockRejectedValue(new Error("raw server detail"));
+		const { rerender } = render(
+			<AddPhotoDialog open onOpenChange={mocks.onOpenChange} />,
+		);
+
+		const file = new File(["image"], "progress.png", { type: "image/png" });
+		const input = document.querySelector<HTMLInputElement>("#photo-file");
+		if (!input) {
+			throw new Error("photo input missing");
+		}
+		fireEvent.change(input, { target: { files: [file] } });
+		await screen.findByAltText("Selected photo preview");
+		fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("Upload failed");
+		expect(screen.queryByText("raw server detail")).not.toBeInTheDocument();
+
+		rerender(<AddPhotoDialog open={false} onOpenChange={mocks.onOpenChange} />);
+		await waitFor(() => {
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+		rerender(<AddPhotoDialog open onOpenChange={mocks.onOpenChange} />);
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 });

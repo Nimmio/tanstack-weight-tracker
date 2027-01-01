@@ -26,6 +26,7 @@ import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotos } from "../queries";
 import type { PhotoAngle } from "../schemas";
+import { photoOptionLabel } from "./photo-labels";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -72,9 +73,14 @@ function PhotoMeta({ date, weightKg, unit }: PhotoMetaProps) {
 	return (
 		<div className="space-y-1 text-center text-sm">
 			<p className="font-medium">{formatDate(date, "medium")}</p>
-			<p className="text-muted-foreground">
-				{weightKg === undefined ? "—" : formatWeight(weightKg, unit)}
-			</p>
+			{weightKg === undefined ? (
+				<p className="text-muted-foreground" title={m.compare_no_weight_hint()}>
+					<span aria-hidden="true">—</span>
+					<span className="sr-only">{m.compare_no_weight_hint()}</span>
+				</p>
+			) : (
+				<p className="text-muted-foreground">{formatWeight(weightKg, unit)}</p>
+			)}
 		</div>
 	);
 }
@@ -136,7 +142,7 @@ export function PhotoCompare() {
 			return;
 		}
 		const ids = new Set(photos.map((photo) => photo.id));
-		if (ids.has(leftId) && ids.has(rightId)) return;
+		if (ids.has(leftId) && ids.has(rightId) && leftId !== rightId) return;
 		const pair = pickDefaultComparePair(photos);
 		if (!pair) return;
 		setLeftId(pair.leftId);
@@ -185,7 +191,7 @@ export function PhotoCompare() {
 
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
-					className="max-w-3xl"
+					className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto"
 					onCloseAutoFocus={onCloseAutoFocus}
 				>
 					<DialogHeader>
@@ -194,26 +200,45 @@ export function PhotoCompare() {
 					</DialogHeader>
 
 					<div className="grid grid-cols-2 gap-3">
-						<Select value={leftId} onValueChange={setLeftId}>
+						<Select
+							value={leftId}
+							onValueChange={(value) => {
+								// The other select's photo is disabled, guard state changes too.
+								if (value && value !== rightId) setLeftId(value);
+							}}
+						>
 							<SelectTrigger className="w-full" aria-label={m.photo_a()}>
 								<SelectValue placeholder={m.photo_a()} />
 							</SelectTrigger>
 							<SelectContent>
 								{photos.map((photo) => (
-									<SelectItem key={photo.id} value={photo.id}>
-										{formatDate(photo.takenOn, "medium")}
+									<SelectItem
+										key={photo.id}
+										value={photo.id}
+										disabled={photo.id === rightId}
+									>
+										{photoOptionLabel(photo)}
 									</SelectItem>
 								))}
 							</SelectContent>
 						</Select>
-						<Select value={rightId} onValueChange={setRightId}>
+						<Select
+							value={rightId}
+							onValueChange={(value) => {
+								if (value && value !== leftId) setRightId(value);
+							}}
+						>
 							<SelectTrigger className="w-full" aria-label={m.photo_b()}>
 								<SelectValue placeholder={m.photo_b()} />
 							</SelectTrigger>
 							<SelectContent>
 								{photos.map((photo) => (
-									<SelectItem key={photo.id} value={photo.id}>
-										{formatDate(photo.takenOn, "medium")}
+									<SelectItem
+										key={photo.id}
+										value={photo.id}
+										disabled={photo.id === leftId}
+									>
+										{photoOptionLabel(photo)}
 									</SelectItem>
 								))}
 							</SelectContent>

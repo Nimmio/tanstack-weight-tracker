@@ -5,27 +5,16 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
+import { usePhotoSelection } from "../hooks/use-photo-selection";
 import { usePhotos } from "../queries";
 import type { PhotoAngle } from "../schemas";
 import type { PhotoWithUrl } from "../server/photos.service";
 import { AddPhotoButton } from "./AddPhotoButton";
 import { PhotoLightbox } from "./PhotoLightbox";
+import { angleLabel } from "./photo-labels";
 
 const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
 type AngleFilter = "ALL" | "UNTAGGED" | PhotoAngle;
-
-/**
- * Returns the localized label for a photo angle, or "Untagged" when null.
- *
- * @param angle - Photo angle or null.
- * @returns Display label.
- */
-function angleLabel(angle: PhotoAngle | null | undefined): string {
-	if (angle === "FRONT") return m.photo_angle_front();
-	if (angle === "SIDE") return m.photo_angle_side();
-	if (angle === "BACK") return m.photo_angle_back();
-	return m.photo_angle_untagged();
-}
 
 /**
  * Grid and lightbox for the user's progress photos.
@@ -34,7 +23,6 @@ function angleLabel(angle: PhotoAngle | null | undefined): string {
  */
 export function PhotoGallery() {
 	const { data: photos = [], isLoading, isError, refetch } = usePhotos();
-	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [angleFilter, setAngleFilter] = useState<AngleFilter>("ALL");
 	const galleryRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +33,7 @@ export function PhotoGallery() {
 		}
 		return photos.filter((photo) => photo.angle === angleFilter);
 	}, [photos, angleFilter]);
+	const { selectedId, setSelectedId } = usePhotoSelection(filteredPhotos);
 
 	const groups = useMemo(() => {
 		const map = new Map<string, PhotoWithUrl[]>();
@@ -58,7 +47,7 @@ export function PhotoGallery() {
 	}, [filteredPhotos]);
 
 	const openPhoto = (photo: PhotoWithUrl) => {
-		setSelectedIndex(filteredPhotos.findIndex((item) => item.id === photo.id));
+		setSelectedId(photo.id);
 	};
 
 	const focusFallback = useCallback(
@@ -125,7 +114,7 @@ export function PhotoGallery() {
 							next === "UNTAGGED"
 						) {
 							setAngleFilter(next);
-							setSelectedIndex(null);
+							setSelectedId(null);
 						}
 					}}
 					aria-label={m.photo_angle_filter()}
@@ -181,7 +170,7 @@ export function PhotoGallery() {
 									<span className="absolute top-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
 										{angleLabel(photo.angle)}
 									</span>
-									<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pt-6 pb-1 text-xs text-white transition md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+									<span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pt-6 pb-1 text-xs text-white">
 										{formatDate(photo.takenOn, "long")}
 									</span>
 								</button>
@@ -193,8 +182,8 @@ export function PhotoGallery() {
 
 			<PhotoLightbox
 				photos={filteredPhotos}
-				index={selectedIndex}
-				onIndexChange={setSelectedIndex}
+				selectedId={selectedId}
+				onSelectedIdChange={setSelectedId}
 				focusFallback={focusFallback}
 			/>
 		</>
