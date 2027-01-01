@@ -16,7 +16,7 @@ import { Progress } from "#/components/ui/progress";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
-import { parseIsoDate, todayIso } from "#/lib/dates";
+import { daysBetweenIso, todayIso } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { cn } from "#/lib/utils";
@@ -37,6 +37,8 @@ import { StatCard } from "./StatCard";
 type StatsCardsProps = {
 	entries: WeightEntryDto[];
 	goal: GoalDto | null;
+	/** Whether `goal` is known; without it, null would read as "no goal set". */
+	goalStatus?: "ready" | "loading" | "error";
 	unit: WeightUnit;
 	/** Opens the goal form; true starts a new phase after completing the active one. */
 	onOpenGoal: (startNew?: boolean) => void;
@@ -54,6 +56,7 @@ type StatsCardsProps = {
  *
  * @param props.entries - The user's weight entries.
  * @param props.goal - The user's goal, if any.
+ * @param props.goalStatus - Loading state of the goal; defaults to ready.
  * @param props.unit - The display unit.
  * @param props.onOpenGoal - Opens the goal form.
  * @param props.onMaintainWeight - Sets the target to the current weight.
@@ -64,6 +67,7 @@ type StatsCardsProps = {
 export function StatsCards({
 	entries,
 	goal,
+	goalStatus = "ready",
 	unit,
 	onOpenGoal,
 	onMaintainWeight,
@@ -114,20 +118,29 @@ export function StatsCards({
 	const changeMagnitude =
 		change === null ? null : toDisplay(Math.abs(change), unit);
 
-	const goalDate = goal?.targetDate ? parseIsoDate(goal.targetDate) : null;
-	const daysLeft = goalDate
-		? Math.ceil(
-				(goalDate.getTime() - parseIsoDate(todayIso()).getTime()) /
-					(24 * 60 * 60 * 1000),
-			)
+	const daysLeft = goal?.targetDate
+		? daysBetweenIso(today, goal.targetDate)
 		: null;
+	const goalPlaceholder =
+		goalStatus === "loading"
+			? m.loading()
+			: goalStatus === "error"
+				? m.goal_unavailable()
+				: null;
 
 	const reached =
 		current !== null && effectiveGoal
 			? isGoalReached(current, effectiveGoal)
 			: false;
+	const trendMagnitude =
+		trend === null ? null : toDisplay(Math.abs(trend), unit);
+	// A trend that displays as 0.0 is stable, whatever its sign.
+	const trendDirection =
+		trend === null || trendMagnitude === 0 ? 0 : Math.sign(trend);
 	const eta =
-		effectiveGoal && !reached ? estimatedGoalDate(points, effectiveGoal) : null;
+		effectiveGoal && !reached && trendDirection !== 0
+			? estimatedGoalDate(points, effectiveGoal)
+			: null;
 	const bandHint =
 		goal?.type === "MAINTAIN" && goal.bandKg !== null
 			? m.goal_band_display({
@@ -152,15 +165,13 @@ export function StatsCards({
 	const progressHint =
 		[targetDateHint, etaHint].filter(Boolean).join(" · ") || undefined;
 
-	const trendMagnitude =
-		trend === null ? null : toDisplay(Math.abs(trend), unit);
 	const trendText =
 		trend === null
 			? m.not_enough_data()
-			: trend === 0
+			: trendDirection === 0
 				? m.trend_stable()
 				: m.per_week({
-						value: `${trend > 0 ? "+" : "-"}${formatNumber(trendMagnitude ?? 0)} ${unitSymbol(unit)}`,
+						value: `${trendDirection > 0 ? "+" : "-"}${formatNumber(trendMagnitude ?? 0)} ${unitSymbol(unit)}`,
 					});
 
 	const startWeight =
@@ -171,17 +182,17 @@ export function StatsCards({
 	const targetWeight = goal ? toDisplay(goal.targetWeightKg, unit) : null;
 
 	const trendTowardGoal =
-		trend !== null && trend !== 0 && effectiveGoal && current !== null
+		trendDirection !== 0 && !reached && effectiveGoal && current !== null
 			? effectiveGoal.targetWeightKg < current
-				? trend < 0
-				: trend > 0
+				? trendDirection < 0
+				: trendDirection > 0
 			: null;
 	const TrendIcon: LucideIcon | undefined =
 		trend === null
 			? undefined
-			: trend < 0
+			: trendDirection < 0
 				? TrendingDown
-				: trend > 0
+				: trendDirection > 0
 					? TrendingUp
 					: Minus;
 	const trendHint =
@@ -232,7 +243,11 @@ export function StatsCards({
 				label={m.goal()}
 				icon={Target}
 				muted={!goal}
-				value={goal ? formatNumber(targetWeight ?? 0) : m.not_set()}
+				value={
+					goal
+						? formatNumber(targetWeight ?? 0)
+						: (goalPlaceholder ?? m.not_set())
+				}
 				unit={goal ? unitSymbol(unit) : undefined}
 				hint={goalHint}
 			/>
@@ -340,7 +355,14 @@ export function StatsCards({
 						</div>
 					) : null}
 				</StatCard>
-			) : goal ? null : (
+			) : goal ? null : goalPlaceholder ? (
+				<StatCard
+					className={lastCardClass}
+					label={m.progress()}
+					muted
+					value={goalPlaceholder}
+				/>
+			) : (
 				<Card className={cn(lastCardClass, "border-dashed")}>
 					<CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
 						<p className="text-sm text-muted-foreground">

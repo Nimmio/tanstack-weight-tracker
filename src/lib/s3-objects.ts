@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { addAbortSignal, Readable } from "node:stream";
 import {
 	CopyObjectCommand,
 	DeleteObjectCommand,
@@ -6,6 +6,7 @@ import {
 	GetObjectCommand,
 	HeadObjectCommand,
 	ListObjectsV2Command,
+	PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { env } from "#/env";
 import { AppError } from "./errors";
@@ -14,6 +15,9 @@ import {
 	type AllowedPhotoType,
 	buildPhotoKey,
 	isUserPhotoKey,
+	isUserPhotoOriginalKey,
+	isUserThumbKey,
+	MAX_PHOTO_BYTES,
 	userObjectPrefix,
 } from "./s3-keys";
 
@@ -101,7 +105,7 @@ export async function promotePhotoObject(
 	sourceKey: string,
 	contentType: AllowedPhotoType,
 ): Promise<string> {
-	if (!isUserPhotoKey(userId, sourceKey)) {
+	if (!isUserPhotoOriginalKey(userId, sourceKey)) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 
@@ -133,7 +137,7 @@ export async function readPhotoHeader(
 	userId: string,
 	key: string,
 ): Promise<Uint8Array> {
-	if (!isUserPhotoKey(userId, key)) {
+	if (!isUserPhotoOriginalKey(userId, key)) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 
@@ -163,7 +167,7 @@ export async function getPhotoObjectStream(
 	userId: string,
 	key: string,
 ): Promise<Readable> {
-	if (!isUserPhotoKey(userId, key)) {
+	if (!isUserPhotoOriginalKey(userId, key)) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 	const response = await serverS3Client.send(
@@ -190,7 +194,7 @@ export async function getPhotoObjectStream(
  * @throws Error when the key does not belong to the user.
  */
 export async function headPhotoObject(userId: string, key: string) {
-	if (!isUserPhotoKey(userId, key)) {
+	if (!isUserPhotoOriginalKey(userId, key)) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 
@@ -200,7 +204,77 @@ export async function headPhotoObject(userId: string, key: string) {
 }
 
 /**
- * Deletes an object owned by the user.
+ * Downloads an original photo owned by the user into memory. Used for
+ * server-side thumbnail generation.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - Original photo key from the database.
+ * @param options - Optional abort signal to bound the download.
+ * @returns The raw object bytes.
+ * @throws Error when the key does not belong to the user, the object has no
+ * body, or it is larger than any accepted upload.
+ */
+export async function getPhotoObjectBytes(
+	userId: string,
+	key: string,
+	options: { abortSignal?: AbortSignal } = {},
+): Promise<Uint8Array> {
+	if (!isUserPhotoOriginalKey(userId, key)) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	const response = await serverS3Client.send(
+		new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }),
+		options.abortSignal ? { abortSignal: options.abortSignal } : undefined,
+	);
+	if (!response.Body) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	if ((response.ContentLength ?? 0) > MAX_PHOTO_BYTES) {
+		throw new AppError("Photo must be 10 MB or smaller", "INVALID");
+	}
+	// The SDK signal only covers the request; a stalled body needs its own.
+	if (options.abortSignal && response.Body instanceof Readable) {
+		addAbortSignal(options.abortSignal, response.Body);
+	}
+	return response.Body.transformToByteArray();
+}
+
+/**
+ * Stores a server-generated thumbnail under a key the user owns. Original photo
+ * keys are refused so this can never overwrite an upload.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - Thumbnail key under the user's prefix.
+ * @param body - Object bytes to store.
+ * @param contentType - Content type stored with the object.
+ * @param options - Optional abort signal to bound the upload.
+ * @throws Error when the key is not a thumbnail key of the user.
+ */
+export async function putObject(
+	userId: string,
+	key: string,
+	body: Uint8Array,
+	contentType: string,
+	options: { abortSignal?: AbortSignal } = {},
+): Promise<void> {
+	if (!isUserThumbKey(userId, key)) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+
+	await serverS3Client.send(
+		new PutObjectCommand({
+			Bucket: env.S3_BUCKET,
+			Key: key,
+			Body: body,
+			ContentType: contentType,
+			ContentLength: body.byteLength,
+		}),
+		options.abortSignal ? { abortSignal: options.abortSignal } : undefined,
+	);
+}
+
+/**
+ * Deletes an object owned by the user (original photo or thumbnail).
  *
  * @param userId - The authenticated user's ID.
  * @param key - The object key from the database.

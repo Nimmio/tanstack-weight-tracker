@@ -1,52 +1,55 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { listPhotoPickerOptions } from "#/features/photos/server/photos";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { photosPickerQueryOptions } from "#/features/photos/queries";
 import type { PhotoPickerOption } from "#/features/photos/server/photos.service";
 import { authClient } from "#/lib/auth-client";
 
-/** Photo query key shared with the picker client stream to reuse its cache. */
-export function photosByEntryKey(userId: string) {
-	return ["photos", userId, "picker"] as const;
-}
-
 /**
- * Groups lightweight photo options by their linked weight entry.
+ * Collects the photos linked to one weight entry.
  *
  * @param options - Photo picker options.
- * @returns Map from weight entry id to the linked photo IDs.
+ * @param entryId - The weight entry ID.
+ * @returns IDs of the linked photos.
  */
-export function groupPhotoIdsByEntry(
+export function photoIdsForEntry(
 	options: ReadonlyArray<Pick<PhotoPickerOption, "id" | "weightEntryId">>,
-): Map<string, string[]> {
-	const byEntry = new Map<string, string[]>();
-	for (const option of options) {
-		if (!option.weightEntryId) continue;
-		const existing = byEntry.get(option.weightEntryId);
-		if (existing) {
-			existing.push(option.id);
-		} else {
-			byEntry.set(option.weightEntryId, [option.id]);
-		}
-	}
-	return byEntry;
+	entryId: string,
+): string[] {
+	return options
+		.filter((option) => option.weightEntryId === entryId)
+		.map((option) => option.id);
 }
 
 /**
- * Loads which photos are linked to each weight entry using the lightweight
- * picker query (no presigned URLs) instead of the full photo list.
+ * Looks up which photos are linked to a weight entry using the lightweight
+ * picker query (no presigned URLs). The query is loaded in advance, so lookups
+ * are normally answered from the cache. While it is still loading, was
+ * invalidated, or failed, the lookup waits for the server and rejects when the
+ * links remain unknown; it never reports "no photos" without knowing.
  *
- * @returns Map from weight entry id to linked photo IDs.
+ * @returns A function that resolves to the linked photo IDs of an entry.
  */
-export function usePhotosByEntry(): Map<string, string[]> {
+export function usePhotosByEntry(): (entryId: string) => Promise<string[]> {
+	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const userId = session?.user.id;
 
-	const query = useQuery({
-		queryKey: photosByEntryKey(userId ?? "anonymous"),
-		queryFn: () => listPhotoPickerOptions(),
+	useQuery({
+		...photosPickerQueryOptions(userId ?? "anonymous"),
 		enabled: Boolean(userId),
-		staleTime: 30_000,
 	});
 
-	return useMemo(() => groupPhotoIdsByEntry(query.data ?? []), [query.data]);
+	return useCallback(
+		async (entryId: string) => {
+			if (!userId) throw new Error("Missing session");
+			const options = photosPickerQueryOptions(userId);
+			const state = queryClient.getQueryState(options.queryKey);
+			const photos =
+				state?.data && !state.isInvalidated
+					? state.data
+					: await queryClient.fetchQuery({ ...options, staleTime: 0 });
+			return photoIdsForEntry(photos, entryId);
+		},
+		[queryClient, userId],
+	);
 }

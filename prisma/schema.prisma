@@ -162,6 +162,7 @@ model Photo {
   userId        String
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   s3Key         String       @unique
+  thumbKey      String?
   takenOn       DateTime     @db.Date
   weightEntryId String?
   weightEntry   WeightEntry? @relation(fields: [weightEntryId], references: [id], onDelete: SetNull)

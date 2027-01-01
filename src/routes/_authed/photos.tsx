@@ -2,13 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AddPhotoButton } from "#/features/photos/components/AddPhotoButton";
 import { PhotoCompare } from "#/features/photos/components/PhotoCompare";
 import { PhotoGallery } from "#/features/photos/components/PhotoGallery";
-import { photosQueryOptions } from "#/features/photos/queries";
+import { photosPageQueryOptions } from "#/features/photos/queries";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authed/photos")({
 	loader: async ({ context }) => {
-		await context.queryClient.ensureQueryData(
-			photosQueryOptions(context.user.id),
+		// First page only; further pages load on demand in the gallery.
+		await context.queryClient.ensureInfiniteQueryData(
+			photosPageQueryOptions(context.user.id),
 		);
 	},
 	head: () => ({ meta: [{ title: m.title_photos() }] }),

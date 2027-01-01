@@ -59,6 +59,7 @@ const renderStats = (
 	overrides: {
 		entries?: WeightEntryDto[];
 		goal?: GoalDto | null;
+		goalStatus?: "ready" | "loading" | "error";
 		unit?: "KG" | "LB";
 		maintaining?: boolean;
 		heightCm?: number | null;
@@ -70,6 +71,7 @@ const renderStats = (
 		<StatsCards
 			entries={overrides.entries ?? entries}
 			goal={overrides.goal === undefined ? goal : overrides.goal}
+			goalStatus={overrides.goalStatus}
 			unit={overrides.unit ?? "KG"}
 			onOpenGoal={onOpenGoal}
 			onMaintainWeight={onMaintainWeight}
@@ -299,5 +301,89 @@ describe("StatsCards", () => {
 		renderStats();
 
 		expect(screen.queryByText("BMI")).not.toBeInTheDocument();
+	});
+
+	it("counts calendar days across the autumn clock change", () => {
+		const originalTimeZone = process.env.TZ;
+		process.env.TZ = "Europe/Berlin";
+		try {
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date(2026, 9, 24, 12));
+
+			renderStats({ goal: { ...goal, targetDate: "2026-10-26" } });
+
+			expect(
+				screen.getByText(/by October 26, 2026 · 2 days left/),
+			).toBeInTheDocument();
+		} finally {
+			if (originalTimeZone === undefined) {
+				delete process.env.TZ;
+			} else {
+				process.env.TZ = originalTimeZone;
+			}
+		}
+	});
+
+	it("does not call the trend off track once a goal is passed", () => {
+		const { unmount } = render(
+			<StatsCards
+				entries={entries}
+				goal={{ ...goal, targetWeightKg: 76 }}
+				unit="KG"
+				onOpenGoal={vi.fn()}
+				onMaintainWeight={vi.fn()}
+			/>,
+		);
+		expect(screen.getByText("-2.5 kg/week")).toBeInTheDocument();
+		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
+		unmount();
+
+		renderStats({
+			entries: [
+				entry("2026-01-01", 70),
+				entry("2026-01-08", 72),
+				entry("2026-01-15", 74),
+			],
+			goal: { ...goal, type: "BULK", startWeightKg: 70, targetWeightKg: 73 },
+		});
+		expect(screen.getByText("+2.0 kg/week")).toBeInTheDocument();
+		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
+	});
+
+	it("still warns when an open goal moves away", () => {
+		renderStats({ goal: { ...goal, type: "BULK", targetWeightKg: 90 } });
+
+		expect(screen.getByText(m.off_track())).toBeInTheDocument();
+	});
+
+	it.each([
+		1, -1,
+	])("shows a trend that rounds to zero as stable (%i)", (sign) => {
+		renderStats({
+			entries: [
+				entry("2026-01-01", 75),
+				entry("2026-01-08", 75 + sign * 0.02),
+				entry("2026-01-15", 75 + sign * 0.04),
+			],
+		});
+
+		expect(screen.getByText("Stable")).toBeInTheDocument();
+		expect(screen.queryByText(/0\.0 kg\/week/)).not.toBeInTheDocument();
+		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
+		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
+		expect(screen.queryByText(/Estimated goal date/)).not.toBeInTheDocument();
+	});
+
+	it.each([
+		["loading", "Loading..."],
+		["error", "Unavailable"],
+	] as const)("never prompts for a goal while its state is %s", (goalStatus, text) => {
+		renderStats({ goal: null, goalStatus });
+
+		expect(screen.getAllByText(text)).toHaveLength(2);
+		expect(screen.queryByText("Not set")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Set goal" }),
+		).not.toBeInTheDocument();
 	});
 });

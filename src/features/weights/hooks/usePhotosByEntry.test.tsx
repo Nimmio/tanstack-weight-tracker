@@ -1,12 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	groupPhotoIdsByEntry,
-	photosByEntryKey,
-	usePhotosByEntry,
-} from "./usePhotosByEntry";
+import { photosKeys } from "#/features/photos/queries";
+import { photoIdsForEntry, usePhotosByEntry } from "./usePhotosByEntry";
 
 const mocks = vi.hoisted(() => ({
 	listPhotoPickerOptions: vi.fn(),
@@ -25,12 +22,23 @@ vi.mock("#/features/photos/server/photos", () => ({
 	listPhotoPickerOptions: mocks.listPhotoPickerOptions,
 }));
 
-function wrapper(queryClient: QueryClient) {
-	return function Wrapper({ children }: { children: ReactNode }) {
-		return (
+const linked = {
+	id: "photo-1",
+	takenOn: "2026-01-01",
+	angle: null,
+	weightEntryId: "entry-1",
+};
+
+function setup() {
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const { result } = renderHook(() => usePhotosByEntry(), {
+		wrapper: ({ children }: { children: ReactNode }) => (
 			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-		);
-	};
+		),
+	});
+	return { queryClient, result };
 }
 
 describe("usePhotosByEntry", () => {
@@ -38,43 +46,73 @@ describe("usePhotosByEntry", () => {
 		mocks.listPhotoPickerOptions.mockReset();
 	});
 
-	it("uses the shared picker query key", () => {
-		expect(photosByEntryKey("user-a")).toEqual(["photos", "user-a", "picker"]);
-	});
-
-	it("groups photo ids by linked weight entry and skips unlinked photos", () => {
-		const grouped = groupPhotoIdsByEntry([
+	it("collects linked photo ids and skips unlinked photos", () => {
+		const options = [
 			{ id: "photo-1", weightEntryId: "entry-1" },
 			{ id: "photo-2", weightEntryId: null },
 			{ id: "photo-3", weightEntryId: "entry-1" },
-		]);
+		];
 
-		expect(grouped.get("entry-1")).toEqual(["photo-1", "photo-3"]);
-		expect(grouped.has("entry-2")).toBe(false);
+		expect(photoIdsForEntry(options, "entry-1")).toEqual([
+			"photo-1",
+			"photo-3",
+		]);
+		expect(photoIdsForEntry(options, "entry-2")).toEqual([]);
 	});
 
-	it("loads picker options into a map keyed by weight entry", async () => {
-		mocks.listPhotoPickerOptions.mockResolvedValue([
-			{
-				id: "photo-1",
-				takenOn: "2026-01-01",
-				angle: null,
-				weightEntryId: "entry-1",
-			},
-		]);
-		const queryClient = new QueryClient({
-			defaultOptions: { queries: { retry: false } },
-		});
-		const { result } = renderHook(() => usePhotosByEntry(), {
-			wrapper: wrapper(queryClient),
-		});
-
+	it("answers from the shared picker cache", async () => {
+		mocks.listPhotoPickerOptions.mockResolvedValue([linked]);
+		const { queryClient, result } = setup();
 		await waitFor(() =>
-			expect(result.current.get("entry-1")).toEqual(["photo-1"]),
+			expect(queryClient.getQueryData(photosKeys.picker("user-a"))).toEqual([
+				linked,
+			]),
 		);
-		expect(queryClient.getQueryData(photosByEntryKey("user-a"))).toHaveLength(
-			1,
-		);
+
+		await expect(result.current("entry-1")).resolves.toEqual(["photo-1"]);
+		await expect(result.current("entry-2")).resolves.toEqual([]);
 		expect(mocks.listPhotoPickerOptions).toHaveBeenCalledOnce();
+	});
+
+	it("waits for a running request instead of reporting no photos", async () => {
+		let resolve: (options: unknown[]) => void = () => {};
+		mocks.listPhotoPickerOptions.mockReturnValue(
+			new Promise((done) => {
+				resolve = done;
+			}),
+		);
+		const { result } = setup();
+		const lookup = result.current("entry-1");
+		await act(async () => resolve([linked]));
+
+		await expect(lookup).resolves.toEqual(["photo-1"]);
+		expect(mocks.listPhotoPickerOptions).toHaveBeenCalledOnce();
+	});
+
+	it("asks again after a failure and rejects while links are unknown", async () => {
+		mocks.listPhotoPickerOptions.mockRejectedValue(new Error("offline"));
+		const { queryClient, result } = setup();
+		await waitFor(() =>
+			expect(
+				queryClient.getQueryState(photosKeys.picker("user-a"))?.status,
+			).toBe("error"),
+		);
+
+		await expect(result.current("entry-1")).rejects.toThrow("offline");
+
+		mocks.listPhotoPickerOptions.mockResolvedValue([linked]);
+		await expect(result.current("entry-1")).resolves.toEqual(["photo-1"]);
+	});
+
+	it("reloads invalidated options before answering", async () => {
+		mocks.listPhotoPickerOptions.mockResolvedValue([]);
+		const { queryClient, result } = setup();
+		await waitFor(() =>
+			expect(queryClient.getQueryData(photosKeys.picker("user-a"))).toEqual([]),
+		);
+
+		mocks.listPhotoPickerOptions.mockResolvedValue([linked]);
+		void queryClient.invalidateQueries({ queryKey: photosKeys.list("user-a") });
+		await expect(result.current("entry-1")).resolves.toEqual(["photo-1"]);
 	});
 });

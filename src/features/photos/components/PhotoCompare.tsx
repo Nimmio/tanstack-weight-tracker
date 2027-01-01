@@ -1,5 +1,5 @@
 import { Columns2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -15,7 +15,9 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#/components/ui/select";
+import { Skeleton } from "#/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
+import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
@@ -24,7 +26,9 @@ import { parseIsoDate } from "#/lib/dates";
 import { formatDate, formatNumber } from "#/lib/format";
 import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
-import { usePhotos } from "../queries";
+import { isPhotoNotFoundError } from "../hooks/photo-not-found";
+import { usePhotoUrlRecovery } from "../hooks/use-photo-url-recovery";
+import { usePhoto, usePhotoPickerOptions } from "../queries";
 import type { PhotoAngle } from "../schemas";
 import { photoOptionLabel } from "./photo-labels";
 
@@ -53,6 +57,37 @@ export function pickDefaultComparePair(
 		}
 	}
 	return { leftId: photos[1].id, rightId: photos[0].id };
+}
+
+type ComparePair = { leftId: string; rightId: string };
+type CompareOption = { id: string; angle?: PhotoAngle | null };
+
+/**
+ * Validates the chosen pair against the available photos. When one photo was
+ * deleted, the other one stays and gets a new partner, preferably with the same
+ * angle. Without a valid choice the default pair is used.
+ *
+ * @param options - Photo options ordered newest first.
+ * @param chosen - The user's last choice, or null.
+ * @returns A pair of available photos, or null with fewer than two photos.
+ */
+export function resolveComparePair(
+	options: CompareOption[],
+	chosen: ComparePair | null,
+): ComparePair | null {
+	if (!chosen || options.length < 2) return pickDefaultComparePair(options);
+	const left = options.find((option) => option.id === chosen.leftId);
+	const right = options.find((option) => option.id === chosen.rightId);
+	if (left && right) return chosen;
+	const kept = left ?? right;
+	if (!kept) return pickDefaultComparePair(options);
+	const others = options.filter((option) => option.id !== kept.id);
+	const partner =
+		others.find((option) => kept.angle && option.angle === kept.angle) ??
+		others[0];
+	return left
+		? { leftId: left.id, rightId: partner.id }
+		: { leftId: partner.id, rightId: kept.id };
 }
 
 type PhotoMetaProps = {
@@ -121,33 +156,82 @@ function CompareDelta({ deltaKg, dayCount, unit }: CompareDeltaProps) {
 	);
 }
 
+type ComparePhotoProps = {
+	photo: ReturnType<typeof usePhoto>;
+	/** Renders the image once the photo is available. */
+	children: ReactNode;
+};
+
 /**
- * Side-by-side comparison of two progress photos with weights and deltas.
+ * Loading, error, and deleted states for one compared photo.
+ *
+ * @param props.photo - The single photo query.
+ * @param props.children - The loaded image.
+ * @returns The image or its placeholder state.
+ */
+function ComparePhotoState({ photo, children }: ComparePhotoProps) {
+	if (isPhotoNotFoundError(photo.error)) {
+		return (
+			<p
+				role="alert"
+				className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground"
+			>
+				{m.photo_unavailable()}
+			</p>
+		);
+	}
+	if (photo.data) return children;
+	if (photo.isError) {
+		return (
+			<QueryErrorAlert
+				className="aspect-[3/4] w-full justify-center p-3"
+				onRetry={() => void photo.refetch()}
+				retrying={photo.isFetching}
+			/>
+		);
+	}
+	return (
+		<div>
+			<p className="sr-only">{m.loading()}</p>
+			<Skeleton className="aspect-[3/4] w-full" />
+		</div>
+	);
+}
+
+/**
+ * Side-by-side comparison of two progress photos with weights and deltas. The
+ * pickers use lightweight options; only the two selected photos are signed and
+ * downloaded, and only while the dialog is open.
  *
  * @returns The compare button and its dialog.
  */
 export function PhotoCompare() {
-	const { data: photos = [] } = usePhotos();
+	const picker = usePhotoPickerOptions();
+	const { refetch: refetchOptions } = picker;
+	const photos = picker.data ?? [];
 	const { data: entries = [] } = useWeights();
 	const unit = useWeightUnit();
 	const [open, setOpen] = useState(false);
-	const [leftId, setLeftId] = useState("");
-	const [rightId, setRightId] = useState("");
+	const [chosen, setChosen] = useState<ComparePair | null>(null);
 	const [view, setView] = useState<"side" | "slider">("side");
 	const [slider, setSlider] = useState(50);
 	const { onCloseAutoFocus } = useFocusReturn(open);
 
+	const pair = resolveComparePair(photos, chosen);
+	const leftId = pair?.leftId ?? "";
+	const rightId = pair?.rightId ?? "";
+	const leftPhoto = usePhoto(open ? leftId : null);
+	const rightPhoto = usePhoto(open ? rightId : null);
+	const recoverLeftUrl = usePhotoUrlRecovery(leftPhoto.refetch);
+	const recoverRightUrl = usePhotoUrlRecovery(rightPhoto.refetch);
+
+	// A photo deleted elsewhere is still offered by outdated options.
+	const isPhotoMissing =
+		isPhotoNotFoundError(leftPhoto.error) ||
+		isPhotoNotFoundError(rightPhoto.error);
 	useEffect(() => {
-		if (!open || photos.length < 2) {
-			return;
-		}
-		const ids = new Set(photos.map((photo) => photo.id));
-		if (ids.has(leftId) && ids.has(rightId) && leftId !== rightId) return;
-		const pair = pickDefaultComparePair(photos);
-		if (!pair) return;
-		setLeftId(pair.leftId);
-		setRightId(pair.rightId);
-	}, [open, photos, leftId, rightId]);
+		if (isPhotoMissing) void refetchOptions();
+	}, [isPhotoMissing, refetchOptions]);
 
 	const weightsByDate = useMemo(
 		() => new Map(entries.map((entry) => [entry.date, entry.weightKg])),
@@ -156,7 +240,12 @@ export function PhotoCompare() {
 
 	const left = photos.find((photo) => photo.id === leftId);
 	const right = photos.find((photo) => photo.id === rightId);
-	const disabled = photos.length < 2;
+	// After a failed load the dialog opens anyway and offers a retry.
+	const optionsFailed = picker.isError && !picker.data;
+	const needsPhotos = picker.data !== undefined && photos.length < 2;
+	const bothLoaded = Boolean(
+		leftPhoto.data && rightPhoto.data && !isPhotoMissing,
+	);
 
 	const leftWeightKg = left ? weightsByDate.get(left.takenOn) : undefined;
 	const rightWeightKg = right ? weightsByDate.get(right.takenOn) : undefined;
@@ -181,8 +270,8 @@ export function PhotoCompare() {
 				type="button"
 				variant="outline"
 				size="sm"
-				disabled={disabled}
-				title={disabled ? m.compare_need_two() : undefined}
+				disabled={photos.length < 2 && !optionsFailed}
+				title={needsPhotos ? m.compare_need_two() : undefined}
 				onClick={() => setOpen(true)}
 			>
 				<Columns2 className="size-4" aria-hidden="true" />
@@ -199,12 +288,25 @@ export function PhotoCompare() {
 						<DialogDescription>{m.compare_hint()}</DialogDescription>
 					</DialogHeader>
 
+					{optionsFailed ? (
+						<QueryErrorAlert
+							onRetry={() => void refetchOptions()}
+							retrying={picker.isFetching}
+						/>
+					) : needsPhotos ? (
+						<p className="text-sm text-muted-foreground">
+							{m.compare_need_two()}
+						</p>
+					) : null}
+
 					<div className="grid grid-cols-2 gap-3">
 						<Select
 							value={leftId}
 							onValueChange={(value) => {
 								// The other select's photo is disabled, guard state changes too.
-								if (value && value !== rightId) setLeftId(value);
+								if (value && value !== rightId) {
+									setChosen({ leftId: value, rightId });
+								}
 							}}
 						>
 							<SelectTrigger className="w-full" aria-label={m.photo_a()}>
@@ -225,7 +327,9 @@ export function PhotoCompare() {
 						<Select
 							value={rightId}
 							onValueChange={(value) => {
-								if (value && value !== leftId) setRightId(value);
+								if (value && value !== leftId) {
+									setChosen({ leftId, rightId: value });
+								}
 							}}
 						>
 							<SelectTrigger className="w-full" aria-label={m.photo_b()}>
@@ -264,20 +368,23 @@ export function PhotoCompare() {
 						</ToggleGroupItem>
 					</ToggleGroup>
 
-					{view === "side" ? (
+					{/* The slider needs both images; until then show each photo's state. */}
+					{view === "side" || !bothLoaded ? (
 						<div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-3">
 							<div className="space-y-2">
 								{left ? (
 									<>
-										<img
-											src={left.url}
-											alt={m.photo_alt({
-												date: formatDate(left.takenOn, "long"),
-											})}
-											loading="lazy"
-											decoding="async"
-											className="aspect-[3/4] w-full rounded-lg border object-cover"
-										/>
+										<ComparePhotoState photo={leftPhoto}>
+											<img
+												src={leftPhoto.data?.url}
+												onError={() => recoverLeftUrl(left.id)}
+												alt={m.photo_alt({
+													date: formatDate(left.takenOn, "long"),
+												})}
+												decoding="async"
+												className="aspect-[3/4] w-full rounded-lg border object-cover"
+											/>
+										</ComparePhotoState>
 										<PhotoMeta
 											date={left.takenOn}
 											weightKg={leftWeightKg}
@@ -292,15 +399,17 @@ export function PhotoCompare() {
 							<div className="space-y-2">
 								{right ? (
 									<>
-										<img
-											src={right.url}
-											alt={m.photo_alt({
-												date: formatDate(right.takenOn, "long"),
-											})}
-											loading="lazy"
-											decoding="async"
-											className="aspect-[3/4] w-full rounded-lg border object-cover"
-										/>
+										<ComparePhotoState photo={rightPhoto}>
+											<img
+												src={rightPhoto.data?.url}
+												onError={() => recoverRightUrl(right.id)}
+												alt={m.photo_alt({
+													date: formatDate(right.takenOn, "long"),
+												})}
+												decoding="async"
+												className="aspect-[3/4] w-full rounded-lg border object-cover"
+											/>
+										</ComparePhotoState>
 										<PhotoMeta
 											date={right.takenOn}
 											weightKg={rightWeightKg}
@@ -315,22 +424,22 @@ export function PhotoCompare() {
 							<div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg border bg-muted">
 								{right ? (
 									<img
-										src={right.url}
+										src={rightPhoto.data?.url}
+										onError={() => recoverRightUrl(right.id)}
 										alt={m.photo_alt({
 											date: formatDate(right.takenOn, "long"),
 										})}
-										loading="lazy"
 										decoding="async"
 										className="aspect-[3/4] w-full object-cover"
 									/>
 								) : null}
 								{left ? (
 									<img
-										src={left.url}
+										src={leftPhoto.data?.url}
+										onError={() => recoverLeftUrl(left.id)}
 										alt={m.photo_alt({
 											date: formatDate(left.takenOn, "long"),
 										})}
-										loading="lazy"
 										decoding="async"
 										className="pointer-events-none absolute inset-0 h-full w-full object-cover"
 										style={{

@@ -22,6 +22,12 @@ export type PhotoDto = {
 };
 
 /**
+ * A photo as loaded for server-side use. `thumbKey` stays on the server; clients
+ * only receive the presigned thumbnail URL.
+ */
+export type PhotoRecord = PhotoDto & { thumbKey: string | null };
+
+/**
  * Converts a photo row into a serializable DTO.
  *
  * @param row - A database row.
@@ -52,17 +58,29 @@ function toDto(row: {
 }
 
 /**
+ * Converts a photo row into a server-side record including its thumbnail key.
+ *
+ * @param row - A database row.
+ * @returns The DTO fields plus `thumbKey`.
+ */
+function toRecord(
+	row: Parameters<typeof toDto>[0] & { thumbKey: string | null },
+): PhotoRecord {
+	return { ...toDto(row), thumbKey: row.thumbKey };
+}
+
+/**
  * Lists a user's photos, newest date first.
  *
  * @param userId - The authenticated user's ID.
  * @returns The user's photos.
  */
-export async function listPhotos(userId: string): Promise<PhotoDto[]> {
+export async function listPhotos(userId: string): Promise<PhotoRecord[]> {
 	const rows = await prisma.photo.findMany({
 		where: { userId },
 		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }],
 	});
-	return rows.map(toDto);
+	return rows.map(toRecord);
 }
 
 /**
@@ -74,7 +92,7 @@ export async function listPhotos(userId: string): Promise<PhotoDto[]> {
  */
 export async function findPhoto(userId: string, id: string) {
 	const row = await prisma.photo.findFirst({ where: { id, userId } });
-	return row ? toDto(row) : null;
+	return row ? toRecord(row) : null;
 }
 
 /**
@@ -253,7 +271,7 @@ export type PhotoPageQuery = {
 export async function listPhotosPage(
 	userId: string,
 	query: PhotoPageQuery,
-): Promise<PhotoDto[]> {
+): Promise<PhotoRecord[]> {
 	const where: Prisma.PhotoWhereInput = { userId };
 	if (query.angle === "NONE") {
 		where.angle = null;
@@ -291,7 +309,7 @@ export async function listPhotosPage(
 		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
 		take: query.limit + 1,
 	});
-	return rows.map(toDto);
+	return rows.map(toRecord);
 }
 
 /** One calendar day with photos, used as a chart marker. */
@@ -340,12 +358,12 @@ export async function listPhotoDays(userId: string): Promise<PhotoDay[]> {
 export async function listPhotosForDay(
 	userId: string,
 	date: string,
-): Promise<PhotoDto[]> {
+): Promise<PhotoRecord[]> {
 	const rows = await prisma.photo.findMany({
 		where: { userId, takenOn: new Date(`${date}T00:00:00.000Z`) },
 		orderBy: [{ takenOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
 	});
-	return rows.map(toDto);
+	return rows.map(toRecord);
 }
 
 /** Lightweight photo option for compare pickers, without URLs. */
@@ -376,4 +394,72 @@ export async function listPhotoPickerOptions(
 		angle: row.angle,
 		weightEntryId: row.weightEntryId,
 	}));
+}
+
+/**
+ * Records the thumbnail key of a photo. Scoped by `id` and `userId`.
+ *
+ * @param userId - Owner of the photo.
+ * @param id - The photo ID.
+ * @param thumbKey - Server-derived thumbnail key.
+ * @returns False when the photo no longer exists.
+ */
+export async function setPhotoThumbKey(
+	userId: string,
+	id: string,
+	thumbKey: string,
+): Promise<boolean> {
+	const result = await prisma.photo.updateMany({
+		where: { id, userId },
+		data: { thumbKey },
+	});
+	return result.count === 1;
+}
+
+/**
+ * Lists photos of all users that have no thumbnail, in ID order. For
+ * maintenance scripts only; never expose this to a request.
+ *
+ * @param limit - Maximum number of rows.
+ * @param afterId - Only return photos with a greater ID.
+ * @returns Photo ID, owner, and original key.
+ */
+export function listPhotosWithoutThumb(
+	limit: number,
+	afterId?: string,
+): Promise<Array<{ id: string; userId: string; s3Key: string }>> {
+	return prisma.photo.findMany({
+		where: { thumbKey: null, ...(afterId ? { id: { gt: afterId } } : {}) },
+		select: { id: true, userId: true, s3Key: true },
+		orderBy: { id: "asc" },
+		take: limit,
+	});
+}
+
+/** Keys per query, well below PostgreSQL's bind parameter limit. */
+const KEY_LOOKUP_BATCH = 1000;
+
+/**
+ * Finds which object keys are referenced by any photo row, as original or as
+ * thumbnail. For maintenance scripts only.
+ *
+ * @param keys - Object keys to look up.
+ * @returns The referenced subset.
+ */
+export async function findReferencedObjectKeys(
+	keys: string[],
+): Promise<Set<string>> {
+	const referenced = new Set<string>();
+	for (let index = 0; index < keys.length; index += KEY_LOOKUP_BATCH) {
+		const batch = keys.slice(index, index + KEY_LOOKUP_BATCH);
+		const rows = await prisma.photo.findMany({
+			where: { OR: [{ s3Key: { in: batch } }, { thumbKey: { in: batch } }] },
+			select: { s3Key: true, thumbKey: true },
+		});
+		for (const row of rows) {
+			referenced.add(row.s3Key);
+			if (row.thumbKey) referenced.add(row.thumbKey);
+		}
+	}
+	return referenced;
 }

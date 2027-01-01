@@ -105,6 +105,55 @@ describe("percentComplete", () => {
 	});
 });
 
+describe("percentComplete and isGoalReached", () => {
+	const maintain = {
+		targetWeightKg: 75,
+		startWeightKg: 80,
+		type: "MAINTAIN" as const,
+		bandKg: 1,
+	};
+
+	it("counts the whole maintain band as complete", () => {
+		expect(percentComplete(76, maintain)).toBe(100);
+		expect(percentComplete(74, maintain)).toBe(100);
+		expect(percentComplete(78, maintain)).toBe(50);
+		expect(percentComplete(73, maintain)).toBe(75);
+	});
+
+	it("handles a maintain goal that starts on target", () => {
+		const onTarget = { ...maintain, startWeightKg: 75 };
+		expect(percentComplete(75.5, onTarget)).toBe(100);
+		expect(percentComplete(77, onTarget)).toBe(0);
+	});
+
+	it("uses the goal type when start and target are equal or start is missing", () => {
+		for (const startWeightKg of [70, null]) {
+			const bulk = { targetWeightKg: 70, startWeightKg, type: "BULK" as const };
+			expect(isGoalReached(65, bulk)).toBe(false);
+			expect(percentComplete(65, bulk)).toBe(0);
+			expect(isGoalReached(71, bulk)).toBe(true);
+		}
+	});
+
+	it("reports 100 percent exactly when the goal is reached", () => {
+		const goals = [
+			losingGoal,
+			gainingGoal,
+			maintain,
+			{ targetWeightKg: 70, startWeightKg: 70 },
+			{ targetWeightKg: 70 },
+			{ targetWeightKg: 70, type: "BULK" as const },
+		];
+		for (const goal of goals) {
+			for (let weight = 55; weight <= 90; weight += 0.5) {
+				expect(percentComplete(weight, goal) === 100).toBe(
+					isGoalReached(weight, goal),
+				);
+			}
+		}
+	});
+});
+
 describe("weeklyTrend", () => {
 	it("returns null with fewer than three points", () => {
 		expect(weeklyTrend([])).toBeNull();

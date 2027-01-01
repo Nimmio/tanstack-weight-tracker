@@ -6,31 +6,33 @@ export type WeightLike = {
 	note?: string | null;
 };
 
-export type PhotoLike = {
-	id: string;
-	takenOn: string;
-	url?: string;
+/** Number of photos taken on one plain date. */
+export type PhotoDayLike = {
+	date: string;
+	count: number;
 };
 
 export type ChartPoint = {
 	date: string;
 	weightKg: number | null;
+	/** False on photo-only days, whose weight may be filled in for display. */
+	hasWeight: boolean;
 	avgKg: number | null;
 	note: string | null;
-	photos: PhotoLike[];
+	photoCount: number;
 };
 
 /**
- * Merges weights and photos into one ascending series by date. Photo-only days
+ * Merges weights and photo days into one ascending series by date. Photo-only days
  * keep a null weight so the chart can place them at the nearest recorded weight.
  *
  * @param weights - Weight entries with plain dates.
- * @param photos - Photos with plain `takenOn` dates.
+ * @param photoDays - Photo counts per plain date.
  * @returns One point per date that has a weight or photo.
  */
 export function buildSeries(
 	weights: WeightLike[],
-	photos: PhotoLike[],
+	photoDays: PhotoDayLike[],
 ): ChartPoint[] {
 	const byDate = new Map<string, Omit<ChartPoint, "avgKg">>();
 
@@ -38,37 +40,37 @@ export function buildSeries(
 		const existing = byDate.get(weight.date);
 		if (existing) {
 			existing.weightKg = weight.weightKg;
+			existing.hasWeight = true;
 			existing.note = weight.note ?? null;
 		} else {
 			byDate.set(weight.date, {
 				date: weight.date,
 				weightKg: weight.weightKg,
+				hasWeight: true,
 				note: weight.note ?? null,
-				photos: [],
+				photoCount: 0,
 			});
 		}
 	}
 
-	for (const photo of photos) {
-		const existing = byDate.get(photo.takenOn);
+	for (const day of photoDays) {
+		const existing = byDate.get(day.date);
 		if (existing) {
-			existing.photos.push(photo);
+			existing.photoCount += day.count;
 		} else {
-			byDate.set(photo.takenOn, {
-				date: photo.takenOn,
+			byDate.set(day.date, {
+				date: day.date,
 				weightKg: null,
+				hasWeight: false,
 				note: null,
-				photos: [photo],
+				photoCount: day.count,
 			});
 		}
 	}
 
-	const points = [...byDate.values()]
-		.map((point) => ({
-			...point,
-			photos: [...point.photos].sort((a, b) => a.id.localeCompare(b.id)),
-		}))
-		.sort((a, b) => a.date.localeCompare(b.date));
+	const points = [...byDate.values()].sort((a, b) =>
+		a.date.localeCompare(b.date),
+	);
 	const averages = movingAverage(points);
 	return points.map((point, index) => ({
 		...point,

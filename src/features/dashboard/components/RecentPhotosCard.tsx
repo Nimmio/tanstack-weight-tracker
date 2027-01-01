@@ -3,14 +3,15 @@ import { ImagePlus } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
+import { photoThumbSrc } from "#/features/photos/photo-src";
 import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
+import { DASHBOARD_RECENT_PHOTOS_LIMIT } from "../hooks/keys";
 import { QueryErrorAlert } from "./QueryErrorAlert";
 
-const MAX_PHOTOS = 5;
 const PHOTO_SKELETON_KEYS = Array.from(
-	{ length: MAX_PHOTOS },
+	{ length: DASHBOARD_RECENT_PHOTOS_LIMIT },
 	(_, index) => `photo-skeleton-${index}`,
 );
 
@@ -28,7 +29,7 @@ type RecentPhotosCardProps = {
  * Recent progress photo strip with its own loading and error states so photo
  * query failures never block the rest of the dashboard.
  *
- * @param props.photos - Loaded photos, newest first.
+ * @param props.photos - Recent photos to show, newest first.
  * @param props.isLoading - Whether the photo query is loading.
  * @param props.isError - Whether the photo query failed.
  * @param props.isFetching - Whether a retry is in flight.
@@ -81,8 +82,6 @@ export function RecentPhotosCard({
 		return null;
 	}
 
-	const recentPhotos = photos.slice(0, MAX_PHOTOS);
-
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between">
@@ -93,7 +92,7 @@ export function RecentPhotosCard({
 			</CardHeader>
 			<CardContent>
 				<div className="flex gap-2 overflow-x-auto pb-1">
-					{recentPhotos.map((photo) => (
+					{photos.map((photo) => (
 						<button
 							key={photo.id}
 							type="button"
@@ -101,7 +100,7 @@ export function RecentPhotosCard({
 							onClick={() => onOpenDay(photo.takenOn)}
 						>
 							<img
-								src={photo.url}
+								src={photoThumbSrc(photo)}
 								alt={m.photo_alt({
 									date: formatDate(photo.takenOn, "long"),
 								})}

@@ -4,9 +4,9 @@ import { Client } from "pg";
 /** A password that satisfies the server policy and is not commonly breached. */
 export const E2E_PASSWORD = "correct-horse-battery";
 
-/** A valid 1x1 PNG used for upload tests. */
+/** A valid 60x80 PNG with correct checksums, so the server can decode it. */
 export const TINY_PNG = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=",
+	"iVBORw0KGgoAAAANSUhEUgAAADwAAABQCAIAAADKqIEEAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAApUlEQVRoge2SAQ3AQAyE6unE4akqJ+P6GQkCCGGyPMfUDaI09aJxDyyNe+xRpm4QpakXjXtgadxjjzJ1gyhNvWjcA0vjHnuUqRtEaepF4x5YGvfYo0zdIEpTLxr3wNK4xx5l6gZRmnrRuAeWxj32KFM3iNLUi8Y9sDTusUeZukGUpl407oGlcY89ytQNojT1onEPLI177FGmbhClqReNe2BpfrHHB3u36GnzUq84AAAAAElFTkSuQmCC",
 	"base64",
 );
 

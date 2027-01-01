@@ -81,10 +81,6 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		},
 	},
 	{
-		name: "photos.listPhotos",
-		fn: photos.listPhotos as unknown as ProtectedServerFn,
-	},
-	{
 		name: "photos.updatePhotoDate",
 		fn: photos.updatePhotoDate as unknown as ProtectedServerFn,
 		data: { id: "photo-a", takenOn: "2026-01-01" },

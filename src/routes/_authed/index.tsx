@@ -1,16 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Dashboard } from "#/features/dashboard/components/Dashboard";
+import { recentPhotosQueryOptions } from "#/features/dashboard/hooks/useRecentPhotos";
 import { goalQueryOptions } from "#/features/goal/queries";
-import { photosQueryOptions } from "#/features/photos/queries";
+import { photoDaysQueryOptions } from "#/features/photos/day-queries";
 import { weightsQueryOptions } from "#/features/weights/queries";
 import { m } from "#/paraglide/messages";
 
 export const Route = createFileRoute("/_authed/")({
-	loader: async ({ context }) => {
-		await Promise.all([
-			context.queryClient.ensureQueryData(weightsQueryOptions(context.user.id)),
-			context.queryClient.ensureQueryData(goalQueryOptions(context.user.id)),
-			context.queryClient.ensureQueryData(photosQueryOptions(context.user.id)),
+	loader: async ({ context: { queryClient, user } }) => {
+		// Photo data is secondary: start it early, but never wait for it.
+		// `prefetchQuery` swallows errors; the dashboard shows them inline.
+		void queryClient.prefetchQuery(photoDaysQueryOptions(user.id));
+		void queryClient.prefetchQuery(recentPhotosQueryOptions(user.id));
+
+		// The first paint needs weights and the goal. A failure is left to the
+		// dashboard's own error states instead of failing the whole route.
+		await Promise.allSettled([
+			queryClient.ensureQueryData(weightsQueryOptions(user.id)),
+			queryClient.ensureQueryData(goalQueryOptions(user.id)),
 		]);
 	},
 	head: () => ({ meta: [{ title: m.title_dashboard() }] }),

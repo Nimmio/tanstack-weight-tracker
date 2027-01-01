@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	assertUploadablePhoto,
 	buildPhotoKey,
+	buildPhotoThumbKey,
 	deleteAllUserObjects,
 	deleteObject,
+	getPhotoObjectBytes,
 	isUserPhotoKey,
+	isUserPhotoOriginalKey,
+	isUserThumbKey,
 	presignGet,
 	presignPut,
 	promotePhotoObject,
+	putObject,
 	userObjectPrefix,
 } from "./s3";
 
@@ -159,6 +164,24 @@ describe("s3 keys", () => {
 				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpeg",
 			),
 		).toBe(false);
+	});
+
+	it("derives thumbnail keys and tells them apart from originals", () => {
+		const original = buildPhotoKey("user-a", "image/webp");
+		const thumb = buildPhotoThumbKey("user-a", original);
+
+		expect(thumb).toBe(original.replace(/\.webp$/, ".thumb.webp"));
+		expect(isUserPhotoKey("user-a", thumb)).toBe(true);
+		expect(isUserThumbKey("user-a", thumb)).toBe(true);
+		expect(isUserThumbKey("user-b", thumb)).toBe(false);
+		expect(isUserThumbKey("user-a", original)).toBe(false);
+		expect(isUserPhotoOriginalKey("user-a", original)).toBe(true);
+		expect(isUserPhotoOriginalKey("user-a", thumb)).toBe(false);
+		expect(
+			isUserPhotoKey("user-a", thumb.replace(".thumb.webp", ".thumbXwebp")),
+		).toBe(false);
+		expect(() => buildPhotoThumbKey("user-b", original)).toThrow("Not found");
+		expect(() => buildPhotoThumbKey("user-a", thumb)).toThrow("Not found");
 	});
 
 	it("validates content type and size", () => {
@@ -327,6 +350,42 @@ describe("presigning", () => {
 			),
 		).rejects.toThrow("Not found");
 		expect(mocks.send).not.toHaveBeenCalled();
+	});
+
+	it("stores thumbnails but never overwrites an original", async () => {
+		mocks.send.mockResolvedValue({});
+		const original =
+			"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
+		const body = Uint8Array.from([1, 2, 3]);
+
+		await expect(
+			putObject("user-a", original, body, "image/webp"),
+		).rejects.toThrow("Not found");
+		expect(mocks.send).not.toHaveBeenCalled();
+
+		const thumb = buildPhotoThumbKey("user-a", original);
+		await putObject("user-a", thumb, body, "image/webp");
+		expect(mocks.send.mock.calls[0][0].input).toMatchObject({
+			Key: thumb,
+			ContentType: "image/webp",
+			ContentLength: 3,
+		});
+	});
+
+	it("refuses to buffer an object larger than an accepted upload", async () => {
+		const transformToByteArray = vi.fn();
+		mocks.send.mockResolvedValue({
+			Body: { transformToByteArray },
+			ContentLength: 11 * 1024 * 1024,
+		});
+
+		await expect(
+			getPhotoObjectBytes(
+				"user-a",
+				"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+			),
+		).rejects.toThrow("10 MB");
+		expect(transformToByteArray).not.toHaveBeenCalled();
 	});
 
 	it("refuses to delete another user's key", async () => {

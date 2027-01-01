@@ -9,6 +9,11 @@ type LoadMoreProps = {
 	hasMore: boolean;
 	/** True while the next page request is in flight. */
 	isFetching: boolean;
+	/**
+	 * True after the next page failed. Shows the error, turns the button into a
+	 * retry, and pauses the sentinel so a failing request is not repeated.
+	 */
+	isError?: boolean;
 	onLoadMore: () => void;
 };
 
@@ -21,6 +26,7 @@ type LoadMoreProps = {
  * @param props.status - Localized text with the number of loaded items.
  * @param props.hasMore - Whether another page exists.
  * @param props.isFetching - Whether a next page is loading.
+ * @param props.isError - Whether the last next-page request failed.
  * @param props.onLoadMore - Requests the next page.
  * @returns The pagination controls.
  */
@@ -28,6 +34,7 @@ export function LoadMore({
 	status,
 	hasMore,
 	isFetching,
+	isError = false,
 	onLoadMore,
 }: LoadMoreProps) {
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -36,7 +43,7 @@ export function LoadMore({
 	const sentinelRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
-		if (!hasMore) return;
+		if (!hasMore || isError) return;
 		const sentinel = sentinelRef.current;
 		if (!sentinel || typeof IntersectionObserver === "undefined") return;
 
@@ -50,7 +57,7 @@ export function LoadMore({
 		);
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [hasMore, isFetching, onLoadMore]);
+	}, [hasMore, isError, isFetching, onLoadMore]);
 
 	useEffect(() => {
 		if (!hasMore && buttonFocusedRef.current) {
@@ -62,6 +69,11 @@ export function LoadMore({
 
 	return (
 		<div className="space-y-2 pt-1">
+			{hasMore && isError ? (
+				<p role="alert" className="text-center text-sm text-destructive">
+					{m.query_error()}
+				</p>
+			) : null}
 			{hasMore ? (
 				<div className="flex justify-center">
 					<Button
@@ -80,7 +92,7 @@ export function LoadMore({
 							buttonFocusedRef.current = false;
 						}}
 					>
-						{isFetching ? m.loading() : m.load_more()}
+						{isFetching ? m.loading() : isError ? m.retry() : m.load_more()}
 					</Button>
 				</div>
 			) : null}

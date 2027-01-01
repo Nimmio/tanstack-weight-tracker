@@ -18,9 +18,12 @@ type TestPhoto = {
 const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	remove: vi.fn(),
+	photo: vi.fn(),
+	refetchPhoto: vi.fn(),
 }));
 
 vi.mock("../queries", () => ({
+	usePhoto: mocks.photo,
 	useUpdatePhotoDate: () => ({ mutateAsync: mocks.update, isPending: false }),
 	useRemovePhoto: () => ({ mutateAsync: mocks.remove, isPending: false }),
 }));
@@ -60,6 +63,11 @@ describe("PhotoLightbox", () => {
 	beforeEach(() => {
 		mocks.update.mockReset();
 		mocks.remove.mockReset();
+		mocks.refetchPhoto.mockReset().mockResolvedValue(undefined);
+		mocks.photo.mockReset().mockImplementation((id: string | null) => ({
+			data: id ? { url: `https://signed.example/${id}-renewed` } : undefined,
+			refetch: mocks.refetchPhoto,
+		}));
 	});
 
 	it("announces the date and angle, shows the note, and scrolls on small viewports", async () => {
@@ -146,5 +154,75 @@ describe("PhotoLightbox", () => {
 		expect(
 			screen.getByRole("button", { name: "Change date" }),
 		).toBeInTheDocument();
+	});
+
+	it("renews only the selected photo when its full-size URL has expired", async () => {
+		render(
+			<PhotoLightbox
+				photos={photos}
+				selectedId="photo-1"
+				onSelectedIdChange={vi.fn()}
+			/>,
+		);
+
+		const image = within(await screen.findByRole("dialog")).getByRole("img");
+		expect(image).toHaveAttribute("src", "https://signed.example/photo-1");
+		expect(mocks.photo).toHaveBeenLastCalledWith(null);
+
+		fireEvent.error(image);
+		expect(mocks.photo).toHaveBeenLastCalledWith("photo-1");
+		expect(image).toHaveAttribute(
+			"src",
+			"https://signed.example/photo-1-renewed",
+		);
+
+		// The renewed URL can expire too; a broken image must not loop.
+		fireEvent.error(image);
+		fireEvent.error(image);
+		expect(mocks.refetchPhoto).toHaveBeenCalledOnce();
+	});
+
+	it("shows a selected photo outside the loaded pages without a position", async () => {
+		render(
+			<PhotoLightbox
+				photos={[photos[1]]}
+				detachedPhoto={photos[0]}
+				hasMore
+				selectedId="photo-1"
+				onSelectedIdChange={vi.fn()}
+			/>,
+		);
+
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByText("Morning note")).toBeInTheDocument();
+		expect(within(dialog).queryByText(/\/ 1/)).not.toBeInTheDocument();
+		for (const name of ["Previous", "Next"]) {
+			expect(within(dialog).getByRole("button", { name })).toHaveAttribute(
+				"aria-disabled",
+				"true",
+			);
+		}
+	});
+
+	it("does not move on to a late page once the user edits", async () => {
+		const onSelectedIdChange = vi.fn();
+		const props = {
+			selectedId: "photo-1",
+			onSelectedIdChange,
+			hasMore: true,
+			isLoadingMore: true,
+			onLoadMore: vi.fn(),
+		};
+		const { rerender } = render(
+			<PhotoLightbox {...props} photos={[photos[0]]} />,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+		fireEvent.click(screen.getByRole("button", { name: "Change date" }));
+		rerender(
+			<PhotoLightbox {...props} photos={photos} isLoadingMore={false} />,
+		);
+
+		expect(onSelectedIdChange).not.toHaveBeenCalled();
+		expect(screen.getByLabelText("Note (optional)")).toBeInTheDocument();
 	});
 });

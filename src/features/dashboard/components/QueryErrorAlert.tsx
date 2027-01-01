@@ -9,6 +9,8 @@ type QueryErrorAlertProps = {
 	retrying?: boolean;
 	/** Renders a compact inline banner instead of the full-page block. */
 	compact?: boolean;
+	/** Overrides the generic error text. */
+	message?: string;
 	className?: string;
 };
 
@@ -18,6 +20,7 @@ type QueryErrorAlertProps = {
  * @param props.onRetry - Refetches the failed queries.
  * @param props.retrying - Whether a retry is already in flight.
  * @param props.compact - Uses an inline layout that does not block content.
+ * @param props.message - Replaces the generic error text.
  * @param props.className - Extra classes for the container.
  * @returns The alert element.
  */
@@ -25,6 +28,7 @@ export function QueryErrorAlert({
 	onRetry,
 	retrying = false,
 	compact = false,
+	message,
 	className,
 }: QueryErrorAlertProps) {
 	return (
@@ -46,7 +50,7 @@ export function QueryErrorAlert({
 					)}
 					aria-hidden="true"
 				/>
-				{m.query_error()}
+				{message ?? m.query_error()}
 			</p>
 			<Button
 				type="button"

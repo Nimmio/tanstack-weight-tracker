@@ -6,15 +6,21 @@ type QueryMock = {
 	isLoading: boolean;
 	isError: boolean;
 	isFetching: boolean;
-	data: Array<Record<string, unknown>>;
+	data: Array<Record<string, unknown>> | undefined;
 	refetch: ReturnType<typeof vi.fn>;
+};
+
+type RecentPhotosMock = Omit<QueryMock, "data"> & {
+	data:
+		| { items: Array<Record<string, unknown>>; nextCursor: string | null }
+		| undefined;
 };
 
 type GoalMock = {
 	isLoading: boolean;
 	isError: boolean;
 	isFetching: boolean;
-	data: Record<string, unknown> | null;
+	data: Record<string, unknown> | null | undefined;
 	refetch: ReturnType<typeof vi.fn>;
 };
 
@@ -47,19 +53,28 @@ const mocks = vi.hoisted(() => ({
 		data: [] as Array<Record<string, unknown>>,
 		refetch: vi.fn(),
 	} as QueryMock,
-	photos: {
+	photoDays: {
 		isLoading: false,
 		isError: false,
 		isFetching: false,
-		data: [] as Array<Record<string, unknown>>,
+		data: [] as Array<Record<string, unknown>> | undefined,
 		refetch: vi.fn(),
 	} as QueryMock,
+	recentPhotos: {
+		isLoading: false,
+		isError: false,
+		isFetching: false,
+		data: undefined,
+		refetch: vi.fn(),
+	} as RecentPhotosMock,
 	upsert: vi.fn(),
 	openAddPhotoDialog: vi.fn(),
 	session: {
 		data: { user: { id: "user-1", name: "Test User" } },
 	} as {
 		data: { user: { id: string; name: string } } | null;
+		error?: Error;
+		refetch?: () => void;
 	},
 }));
 
@@ -94,8 +109,11 @@ vi.mock("#/features/goal/queries", () => ({
 		isPending: false,
 	}),
 }));
-vi.mock("#/features/photos/queries", () => ({
-	usePhotos: () => mocks.photos,
+vi.mock("#/features/photos/day-queries", () => ({
+	usePhotoDays: () => mocks.photoDays,
+}));
+vi.mock("../hooks/useRecentPhotos", () => ({
+	useRecentPhotos: () => mocks.recentPhotos,
 }));
 vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
@@ -120,12 +138,15 @@ vi.mock("#/features/weights/components/AddWeightButton", () => ({
 }));
 vi.mock("#/features/progress/components/StatsCards", () => ({
 	StatsCards: ({
+		goalStatus,
 		onMaintainWeight,
 	}: {
+		goalStatus: string;
 		onMaintainWeight: (weightKg: number) => void;
 	}) => (
 		<div>
-			Stats cards
+			<span>Stats cards</span>
+			<span>Goal status: {goalStatus}</span>
 			<button type="button" onClick={() => onMaintainWeight(72)}>
 				Maintain weight
 			</button>
@@ -140,10 +161,30 @@ vi.mock("#/features/progress/components/WelcomeCard", () => ({
 	WelcomeCard: () => <div>Welcome card</div>,
 }));
 vi.mock("#/features/chart/components/WeightChart", () => ({
-	WeightChart: () => <div>Weight chart</div>,
+	WeightChart: ({
+		photoDays,
+		onPhotoDayClick,
+	}: {
+		photoDays: Array<{ date: string }>;
+		onPhotoDayClick: (date: string) => void;
+	}) => (
+		<div>
+			<div>Weight chart</div>
+			{photoDays.map((day) => (
+				<button
+					key={day.date}
+					type="button"
+					onClick={() => onPhotoDayClick(day.date)}
+				>
+					Marker {day.date}
+				</button>
+			))}
+		</div>
+	),
 }));
 vi.mock("#/features/chart/components/PhotoDayDialog", () => ({
-	PhotoDayDialog: () => null,
+	PhotoDayDialog: ({ date }: { date: string | null }) =>
+		date ? <div role="dialog">Photo day {date}</div> : null,
 }));
 vi.mock("#/features/weights/components/WeightTable", () => ({
 	WeightTable: () => <div>Weight table</div>,
@@ -175,6 +216,13 @@ const emptyQuery = (): QueryMock => ({
 	refetch: vi.fn(),
 });
 
+const recentPhotosQuery = (
+	items: Array<Record<string, unknown>> = [],
+): RecentPhotosMock => ({
+	...emptyQuery(),
+	data: { items, nextCursor: null },
+});
+
 describe("Dashboard", () => {
 	beforeEach(() => {
 		mocks.weights = emptyQuery();
@@ -187,19 +235,24 @@ describe("Dashboard", () => {
 		};
 		mocks.goals = emptyQuery();
 		mocks.settings = emptyQuery();
-		mocks.photos = emptyQuery();
+		mocks.photoDays = emptyQuery();
+		mocks.recentPhotos = recentPhotosQuery();
 		mocks.upsert.mockReset();
 		mocks.openAddPhotoDialog.mockReset();
 		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
 	});
 
 	it("shows a layout skeleton while the core queries load", () => {
-		mocks.weights = { ...emptyQuery(), isLoading: true };
+		mocks.weights = { ...emptyQuery(), isLoading: true, data: undefined };
 		mocks.goal = {
 			...mocks.goal,
 			isLoading: true,
 		};
-		mocks.photos = { ...emptyQuery(), isLoading: true };
+		mocks.recentPhotos = {
+			...emptyQuery(),
+			isLoading: true,
+			data: undefined,
+		};
 
 		const { container } = render(<Dashboard />);
 
@@ -207,6 +260,38 @@ describe("Dashboard", () => {
 			container.querySelectorAll('[data-slot="skeleton"]').length,
 		).toBeGreaterThanOrEqual(9);
 		expect(screen.queryByText("Welcome card")).not.toBeInTheDocument();
+	});
+
+	it("shows the skeleton, not the welcome card, while the session is unknown", () => {
+		// A disabled query has no data but does not report `isLoading`.
+		mocks.weights = { ...emptyQuery(), data: undefined };
+
+		const { container } = render(<Dashboard />);
+
+		expect(
+			container.querySelector('[data-slot="skeleton"]'),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Welcome card")).not.toBeInTheDocument();
+	});
+
+	it("offers a retry when the session cannot be loaded", () => {
+		const refetch = vi.fn();
+		mocks.weights = { ...emptyQuery(), data: undefined };
+		mocks.session = { data: null, error: new Error("offline"), refetch };
+
+		render(<Dashboard />);
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+		expect(refetch).toHaveBeenCalledOnce();
+	});
+
+	it("passes the goal query state to the stats", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.goal = { ...mocks.goal, isError: true, data: undefined };
+
+		render(<Dashboard />);
+
+		expect(screen.getByText("Goal status: error")).toBeInTheDocument();
 	});
 
 	it("shows the welcome card without a duplicate empty entries card", () => {
@@ -218,7 +303,6 @@ describe("Dashboard", () => {
 			data: null,
 			refetch: vi.fn(),
 		};
-		mocks.photos = emptyQuery();
 
 		render(<Dashboard />);
 
@@ -238,21 +322,18 @@ describe("Dashboard", () => {
 			data: goal,
 			refetch: vi.fn(),
 		};
-		mocks.photos = {
-			...emptyQuery(),
-			data: [
-				{
-					id: "photo-1",
-					s3Key: "users/user-a/photos/p.jpg",
-					takenOn: "2026-01-01",
-					weightEntryId: null,
-					contentType: "image/jpeg",
-					sizeBytes: 100,
-					createdAt: "2026-01-01T00:00:00.000Z",
-					url: "https://signed.example/p",
-				},
-			],
-		};
+		mocks.recentPhotos = recentPhotosQuery([
+			{
+				id: "photo-1",
+				s3Key: "users/user-a/photos/p.jpg",
+				takenOn: "2026-01-01",
+				weightEntryId: null,
+				contentType: "image/jpeg",
+				sizeBytes: 100,
+				createdAt: "2026-01-01T00:00:00.000Z",
+				url: "https://signed.example/p",
+			},
+		]);
 
 		render(<Dashboard />);
 
@@ -271,7 +352,6 @@ describe("Dashboard", () => {
 
 	it("renders the weight history link in recent entries", async () => {
 		mocks.weights = { ...emptyQuery(), data: [entry] };
-		mocks.photos = emptyQuery();
 
 		render(<Dashboard />);
 
@@ -284,7 +364,11 @@ describe("Dashboard", () => {
 
 	it("keeps the dashboard visible when photos fail and shows an inline error", async () => {
 		mocks.weights = { ...emptyQuery(), data: [entry] };
-		mocks.photos = { ...emptyQuery(), isError: true };
+		mocks.recentPhotos = {
+			...emptyQuery(),
+			isError: true,
+			data: undefined,
+		};
 
 		render(<Dashboard />);
 
@@ -295,7 +379,7 @@ describe("Dashboard", () => {
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-		expect(mocks.photos.refetch).toHaveBeenCalledOnce();
+		expect(mocks.recentPhotos.refetch).toHaveBeenCalledOnce();
 	});
 
 	it("shows the blocking error with a disabled retry while refetching", () => {
@@ -303,6 +387,7 @@ describe("Dashboard", () => {
 			...emptyQuery(),
 			isError: true,
 			isFetching: true,
+			data: undefined,
 		};
 
 		render(<Dashboard />);
@@ -311,6 +396,80 @@ describe("Dashboard", () => {
 			"Couldn't load your data.",
 		);
 		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
+		expect(screen.queryByText("Stats cards")).not.toBeInTheDocument();
+	});
+
+	it("keeps loaded entries visible when a background refresh fails", async () => {
+		mocks.weights = { ...emptyQuery(), isError: true, data: [entry] };
+
+		render(<Dashboard />);
+
+		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(mocks.weights.refetch).toHaveBeenCalledOnce();
+	});
+
+	it("renders the chart with an inline retry when the photo days fail", async () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.photoDays = { ...emptyQuery(), isError: true, data: undefined };
+
+		render(<Dashboard />);
+
+		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Couldn't load the photo days.",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(mocks.photoDays.refetch).toHaveBeenCalledOnce();
+	});
+
+	it("opens the day dialog from a chart marker", async () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.photoDays = {
+			...emptyQuery(),
+			data: [{ date: "2026-01-01", count: 1, firstPhotoId: "photo-1" }],
+		};
+
+		render(<Dashboard />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Marker 2026-01-01" }),
+		);
+
+		expect(screen.getByRole("dialog")).toHaveTextContent(
+			"Photo day 2026-01-01",
+		);
+	});
+
+	it("shows strip thumbnails, falls back to originals, and opens the day", () => {
+		mocks.recentPhotos = recentPhotosQuery([
+			{
+				id: "photo-1",
+				takenOn: "2026-01-02",
+				url: "https://signed.example/original-1",
+				thumbUrl: "https://signed.example/thumb-1",
+			},
+			{
+				id: "photo-2",
+				takenOn: "2026-01-01",
+				url: "https://signed.example/original-2",
+			},
+		]);
+
+		render(<Dashboard />);
+
+		const first = screen.getByRole("img", {
+			name: "Progress on January 2, 2026",
+		});
+		expect(first).toHaveAttribute("src", "https://signed.example/thumb-1");
+		expect(
+			screen.getByRole("img", { name: "Progress on January 1, 2026" }),
+		).toHaveAttribute("src", "https://signed.example/original-2");
+
+		fireEvent.click(first);
+		expect(screen.getByRole("dialog")).toHaveTextContent(
+			"Photo day 2026-01-02",
+		);
 	});
 
 	it("handles goals and settings errors without blocking the dashboard", async () => {
@@ -339,7 +498,7 @@ describe("Dashboard", () => {
 			isLoading: false,
 			isError: true,
 			isFetching: false,
-			data: null,
+			data: undefined,
 			refetch: vi.fn(),
 		};
 
@@ -394,16 +553,13 @@ describe("Dashboard", () => {
 	});
 
 	it("opens the shared add-photo action from recent photos", () => {
-		mocks.photos = {
-			...emptyQuery(),
-			data: [
-				{
-					id: "photo-1",
-					takenOn: "2026-01-01",
-					url: "https://signed.example/p",
-				},
-			],
-		};
+		mocks.recentPhotos = recentPhotosQuery([
+			{
+				id: "photo-1",
+				takenOn: "2026-01-01",
+				url: "https://signed.example/p",
+			},
+		]);
 
 		render(<Dashboard />);
 		fireEvent.click(screen.getByRole("button", { name: "Add more photos" }));
@@ -420,14 +576,14 @@ describe("Dashboard", () => {
 			isLoading: true,
 			isError: false,
 			isFetching: true,
-			data: null,
+			data: undefined,
 			refetch: vi.fn(),
 		};
 
 		render(<Dashboard />);
 
 		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Set goal" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Goal" })).toBeDisabled();
 	});
 
 	it("hides next steps when the goal query fails", () => {
@@ -436,13 +592,15 @@ describe("Dashboard", () => {
 			isLoading: false,
 			isError: true,
 			isFetching: false,
-			data: null,
+			data: undefined,
 			refetch: vi.fn(),
 		};
 
 		render(<Dashboard />);
 
 		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
+		// Opening an empty goal form here could overwrite the existing goal.
+		expect(screen.getByRole("button", { name: "Goal" })).toBeDisabled();
 	});
 
 	it("shows next steps once the goal query resolves without a goal", () => {
@@ -462,7 +620,6 @@ describe("Dashboard", () => {
 			data: goal,
 			refetch: vi.fn(),
 		};
-		mocks.photos = emptyQuery();
 		mocks.upsert.mockResolvedValue({});
 
 		render(<Dashboard />);
@@ -473,6 +630,8 @@ describe("Dashboard", () => {
 				targetWeightKg: 72,
 				startWeightKg: 80,
 				targetDate: null,
+				type: "MAINTAIN",
+				bandKg: null,
 			});
 		});
 	});

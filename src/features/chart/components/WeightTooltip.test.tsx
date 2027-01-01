@@ -27,6 +27,24 @@ describe("WeightTooltipContent", () => {
 		expect(screen.getByText("After run")).toBeInTheDocument();
 	});
 
+	it("does not present a filled-in weight as logged on photo-only days", () => {
+		render(
+			<WeightTooltipContent
+				active
+				unit="kg"
+				payload={[
+					{
+						value: 75,
+						payload: { date: "2026-01-02", weight: 75, hasWeight: false },
+					},
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("January 2, 2026")).toBeInTheDocument();
+		expect(screen.queryByText("75.0 kg")).not.toBeInTheDocument();
+	});
+
 	it("truncates long notes to about 80 characters", () => {
 		const longNote = "a".repeat(120);
 		render(

@@ -107,17 +107,11 @@ export function HistoryPage() {
 			) : (
 				<>
 					<WeightTable entries={entries} unit={unit} changes={changes} />
-					{weights.isFetchNextPageError ? (
-						<QueryErrorAlert
-							compact
-							onRetry={loadMore}
-							retrying={weights.isFetchingNextPage}
-						/>
-					) : null}
 					<LoadMore
 						status={m.entries_loaded({ count: entries.length })}
 						hasMore={Boolean(weights.hasNextPage)}
 						isFetching={weights.isFetchingNextPage}
+						isError={weights.isFetchNextPageError}
 						onLoadMore={loadMore}
 					/>
 				</>

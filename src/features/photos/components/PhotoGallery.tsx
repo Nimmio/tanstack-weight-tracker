@@ -1,50 +1,90 @@
 import { Images } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Button } from "#/components/ui/button";
+import { LoadMore } from "#/components/LoadMore";
 import { Skeleton } from "#/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
+import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
 import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 import { usePhotoSelection } from "../hooks/use-photo-selection";
-import { usePhotos } from "../queries";
-import type { PhotoAngle } from "../schemas";
+import { usePhotoUrlRecovery } from "../hooks/use-photo-url-recovery";
+import { photoThumbSrc } from "../photo-src";
+import { usePhotoPickerOptions, usePhotosPage } from "../queries";
+import type { PhotoAngleFilter } from "../schemas";
 import type { PhotoWithUrl } from "../server/photos.service";
 import { AddPhotoButton } from "./AddPhotoButton";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { angleLabel } from "./photo-labels";
 
 const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
-type AngleFilter = "ALL" | "UNTAGGED" | PhotoAngle;
+type AngleFilter = "ALL" | PhotoAngleFilter;
+
+const ANGLE_FILTERS: ReadonlyArray<{
+	value: AngleFilter;
+	label: () => string;
+}> = [
+	{ value: "ALL", label: () => m.photo_filter_all() },
+	{ value: "FRONT", label: () => m.photo_angle_front() },
+	{ value: "SIDE", label: () => m.photo_angle_side() },
+	{ value: "BACK", label: () => m.photo_angle_back() },
+	{ value: "NONE", label: () => m.photo_angle_untagged() },
+];
 
 /**
- * Grid and lightbox for the user's progress photos.
+ * Grid and lightbox for the user's progress photos. Photos are filtered on the
+ * server and loaded page by page.
  *
  * @returns The photo gallery page content.
  */
 export function PhotoGallery() {
-	const { data: photos = [], isLoading, isError, refetch } = usePhotos();
 	const [angleFilter, setAngleFilter] = useState<AngleFilter>("ALL");
 	const galleryRef = useRef<HTMLDivElement>(null);
+	const query = usePhotosPage(
+		angleFilter === "ALL" ? {} : { angle: angleFilter },
+	);
+	const { fetchNextPage, isFetching, refetch } = query;
+	const hasMore = Boolean(query.hasNextPage);
+	const photos = useMemo(
+		() => query.data?.pages.flatMap((page) => page.items) ?? [],
+		[query.data],
+	);
+	const recoverUrl = usePhotoUrlRecovery(refetch);
 
-	const filteredPhotos = useMemo(() => {
-		if (angleFilter === "ALL") return photos;
-		if (angleFilter === "UNTAGGED") {
-			return photos.filter((photo) => !photo.angle);
-		}
-		return photos.filter((photo) => photo.angle === angleFilter);
-	}, [photos, angleFilter]);
-	const { selectedId, setSelectedId } = usePhotoSelection(filteredPhotos);
+	// An empty filter result does not tell whether the user has any photos; the
+	// unfiltered picker options do.
+	const { data: allPhotos } = usePhotoPickerOptions();
+	const isEmpty = query.data !== undefined && photos.length === 0 && !hasMore;
+	const hasNoPhotos =
+		isEmpty && (angleFilter === "ALL" || allPhotos?.length === 0);
+	// The filter is hidden without photos, so the next upload must not meet a
+	// leftover selection.
+	if (hasNoPhotos && angleFilter !== "ALL") setAngleFilter("ALL");
+
+	const matchesFilter = useCallback(
+		(photo: PhotoWithUrl) =>
+			angleFilter === "ALL" || (photo.angle ?? "NONE") === angleFilter,
+		[angleFilter],
+	);
+	const { selectedId, setSelectedId, detachedPhoto } = usePhotoSelection(
+		photos,
+		{ hasMore, matchesFilter },
+	);
+
+	const loadMore = useCallback(() => {
+		// Fetching a page during a refetch would cancel that refetch.
+		if (hasMore && !isFetching) void fetchNextPage();
+	}, [hasMore, isFetching, fetchNextPage]);
 
 	const groups = useMemo(() => {
 		const map = new Map<string, PhotoWithUrl[]>();
-		for (const photo of filteredPhotos) {
+		for (const photo of photos) {
 			const key = photo.takenOn.slice(0, 7);
 			const bucket = map.get(key) ?? [];
 			bucket.push(photo);
 			map.set(key, bucket);
 		}
 		return [...map.entries()];
-	}, [filteredPhotos]);
+	}, [photos]);
 
 	const openPhoto = (photo: PhotoWithUrl) => {
 		setSelectedId(photo.id);
@@ -57,95 +97,75 @@ export function PhotoGallery() {
 		[],
 	);
 
-	if (isLoading) {
-		return (
-			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-				{SKELETON_KEYS.map((key) => (
-					<Skeleton key={key} className="aspect-[3/4] w-full" />
-				))}
-			</div>
-		);
-	}
-
-	if (isError) {
-		return (
-			<div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-8 text-sm">
-				<p className="text-muted-foreground">{m.query_error()}</p>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() => {
-						void refetch();
-					}}
-				>
-					{m.retry()}
-				</Button>
-			</div>
-		);
-	}
-
-	if (photos.length === 0) {
-		return (
-			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
-				<Images className="size-8 text-muted-foreground" aria-hidden="true" />
-				<p className="font-medium">{m.no_photos_yet()}</p>
-				<p className="max-w-sm text-sm text-muted-foreground">
-					{m.add_photo_empty_hint()}
-				</p>
-				<AddPhotoButton />
-			</div>
-		);
-	}
-
 	return (
 		<>
 			<div ref={galleryRef} tabIndex={-1} className="space-y-8 outline-none">
-				<ToggleGroup
-					type="single"
-					size="sm"
-					value={angleFilter}
-					onValueChange={(next) => {
-						if (
-							next === "ALL" ||
-							next === "FRONT" ||
-							next === "SIDE" ||
-							next === "BACK" ||
-							next === "UNTAGGED"
-						) {
-							setAngleFilter(next);
-							setSelectedId(null);
-						}
-					}}
-					aria-label={m.photo_angle_filter()}
-					className="flex flex-wrap gap-1"
-				>
-					<ToggleGroupItem value="ALL" className="min-h-10">
-						{m.photo_filter_all()}
-					</ToggleGroupItem>
-					<ToggleGroupItem value="FRONT" className="min-h-10">
-						{m.photo_angle_front()}
-					</ToggleGroupItem>
-					<ToggleGroupItem value="SIDE" className="min-h-10">
-						{m.photo_angle_side()}
-					</ToggleGroupItem>
-					<ToggleGroupItem value="BACK" className="min-h-10">
-						{m.photo_angle_back()}
-					</ToggleGroupItem>
-					<ToggleGroupItem value="UNTAGGED" className="min-h-10">
-						{m.photo_angle_untagged()}
-					</ToggleGroupItem>
-				</ToggleGroup>
-				{filteredPhotos.length === 0 ? (
-					<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-						{m.photo_filter_empty()}
-					</p>
+				{hasNoPhotos ? (
+					<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
+						<Images
+							className="size-8 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						<p className="font-medium">{m.no_photos_yet()}</p>
+						<p className="max-w-sm text-sm text-muted-foreground">
+							{m.add_photo_empty_hint()}
+						</p>
+						<AddPhotoButton />
+					</div>
+				) : (
+					<ToggleGroup
+						type="single"
+						size="sm"
+						value={angleFilter}
+						onValueChange={(next) => {
+							const option = ANGLE_FILTERS.find(({ value }) => value === next);
+							if (option) {
+								setAngleFilter(option.value);
+								setSelectedId(null);
+							}
+						}}
+						aria-label={m.photo_angle_filter()}
+						className="flex flex-wrap gap-1"
+					>
+						{ANGLE_FILTERS.map(({ value, label }) => (
+							<ToggleGroupItem key={value} value={value} className="min-h-10">
+								{label()}
+							</ToggleGroupItem>
+						))}
+					</ToggleGroup>
+				)}
+				{/* Stays mounted so a new filter's state is announced. */}
+				<div aria-live="polite" className="empty:absolute">
+					{query.isPending ? (
+						<>
+							<p className="sr-only">{m.loading()}</p>
+							<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+								{SKELETON_KEYS.map((key) => (
+									<Skeleton key={key} className="aspect-[3/4] w-full" />
+								))}
+							</div>
+						</>
+					) : isEmpty && !hasNoPhotos ? (
+						<p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+							{m.photo_filter_empty()}
+						</p>
+					) : null}
+				</div>
+				{query.isError && !query.isFetchNextPageError ? (
+					<QueryErrorAlert
+						compact={query.data !== undefined}
+						onRetry={() => void refetch()}
+						retrying={isFetching}
+					/>
 				) : null}
-				{groups.map(([month, monthPhotos]) => (
+				{groups.map(([month, monthPhotos], groupIndex) => (
 					<section key={month} className="space-y-3">
 						<h2 className="text-sm font-semibold text-muted-foreground">
 							{formatDate(`${month}-01`, "monthYear")} ·{" "}
-							{m.photo_count({ count: monthPhotos.length })}
+							{/* The last month may continue on the next page. */}
+							{hasMore && groupIndex === groups.length - 1
+								? m.photos_loaded({ count: monthPhotos.length })
+								: m.photo_count({ count: monthPhotos.length })}
 						</h2>
 						<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 							{monthPhotos.map((photo) => (
@@ -157,7 +177,8 @@ export function PhotoGallery() {
 									onClick={() => openPhoto(photo)}
 								>
 									<img
-										src={photo.url}
+										src={photoThumbSrc(photo)}
+										onError={() => recoverUrl(photo.id)}
 										alt={m.photo_alt({
 											date: formatDate(photo.takenOn, "long"),
 										})}
@@ -178,10 +199,24 @@ export function PhotoGallery() {
 						</div>
 					</section>
 				))}
+				{query.data && !isEmpty ? (
+					<LoadMore
+						status={m.photos_loaded({ count: photos.length })}
+						hasMore={hasMore}
+						isFetching={isFetching}
+						isError={query.isFetchNextPageError}
+						onLoadMore={loadMore}
+					/>
+				) : null}
 			</div>
 
 			<PhotoLightbox
-				photos={filteredPhotos}
+				photos={photos}
+				detachedPhoto={detachedPhoto}
+				hasMore={hasMore}
+				isLoadingMore={isFetching}
+				loadMoreFailed={query.isFetchNextPageError}
+				onLoadMore={loadMore}
 				selectedId={selectedId}
 				onSelectedIdChange={setSelectedId}
 				focusFallback={focusFallback}

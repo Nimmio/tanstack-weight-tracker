@@ -7,6 +7,8 @@ type WeightTooltipDatum = {
 	date?: string;
 	weight?: number | null;
 	weightKg?: number | null;
+	/** False when the plotted weight was filled in for a photo-only day. */
+	hasWeight?: boolean;
 	avg?: number | null;
 	note?: string | null;
 };
@@ -59,11 +61,13 @@ export function WeightTooltipContent({
 	}
 
 	const weight =
-		typeof datum.weight === "number"
-			? datum.weight
-			: typeof item?.value === "number"
-				? item.value
-				: null;
+		datum.hasWeight === false
+			? null
+			: typeof datum.weight === "number"
+				? datum.weight
+				: typeof item?.value === "number"
+					? item.value
+					: null;
 	const average = typeof datum.avg === "number" ? datum.avg : null;
 	const note = datum.note?.trim();
 

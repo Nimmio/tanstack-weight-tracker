@@ -5,7 +5,7 @@ import { ChartContainer, ChartTooltip } from "#/components/ui/chart";
 import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
-import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
+import type { PhotoDay } from "#/features/photos/server/photos.repo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -24,24 +24,25 @@ export {
 	getYAxisDomain,
 	goalBoundaryDates,
 	type RangeKey,
+	snapBoundaryDates,
 } from "./useChartModel";
 
 const AVERAGE_PREFERENCE_KEY = "weight-tracker.chart-average";
 
 type WeightChartProps = {
 	entries: WeightEntryDto[];
-	photos: PhotoWithUrl[];
+	photoDays: PhotoDay[];
 	goal: GoalDto | null;
 	goals?: GoalDto[];
 	unit: WeightUnit;
-	onPhotoDayClick?: (date: string, photos: PhotoWithUrl[]) => void;
+	onPhotoDayClick?: (date: string) => void;
 };
 
 /**
  * Weight trend chart with a goal line and time range selector.
  *
  * @param props.entries - Weight entries.
- * @param props.photos - Photos for day markers.
+ * @param props.photoDays - Days with photos for markers.
  * @param props.goal - The user's active goal, used for the reference line.
  * @param props.goals - Goal history used for phase boundary lines.
  * @param props.unit - The display unit.
@@ -50,7 +51,7 @@ type WeightChartProps = {
  */
 export function WeightChart({
 	entries,
-	photos,
+	photoDays,
 	goal,
 	goals = [],
 	unit,
@@ -101,7 +102,7 @@ export function WeightChart({
 		hasAverage,
 	} = useChartModel({
 		entries,
-		photos,
+		photoDays,
 		goal,
 		goals,
 		unit,
@@ -109,7 +110,7 @@ export function WeightChart({
 		showAverage,
 	});
 
-	if (entries.length === 0 && photos.length === 0) {
+	if (entries.length === 0 && photoDays.length === 0) {
 		return (
 			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
 				<LineChartIcon
@@ -124,7 +125,7 @@ export function WeightChart({
 	}
 
 	const openPhotoDay = (point: ChartPoint) => {
-		onPhotoDayClick?.(point.date, point.photos as PhotoWithUrl[]);
+		onPhotoDayClick?.(point.date);
 	};
 
 	return (
@@ -221,7 +222,7 @@ export function WeightChart({
 							isAnimationActive={!prefersReducedMotion}
 							dot={(props) => {
 								const point = props.payload as ChartPoint;
-								if (point?.photos?.length && onPhotoDayClick) {
+								if (point?.photoCount > 0 && onPhotoDayClick) {
 									return (
 										<ChartPhotoMarker
 											point={point}

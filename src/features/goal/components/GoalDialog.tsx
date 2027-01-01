@@ -11,6 +11,7 @@ import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
 import { useFocusReturn } from "#/hooks/use-focus-return";
+import { formatIsoDate } from "#/lib/dates";
 import { formatDate } from "#/lib/format";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
@@ -42,6 +43,17 @@ function goalTargetText(goal: GoalDto, unit: WeightUnit): string {
 		return `${formatWeight(goal.targetWeightKg, unit)} ± ${formatWeight(goal.bandKg, unit)}`;
 	}
 	return formatWeight(goal.targetWeightKg, unit);
+}
+
+/**
+ * Formats the user's local calendar day of a timestamp. Its UTC date can be a
+ * day off.
+ *
+ * @param timestamp - ISO 8601 instant.
+ * @returns The localized date.
+ */
+function formatTimestampDate(timestamp: string): string {
+	return formatDate(formatIsoDate(new Date(timestamp)), "medium");
 }
 
 export type GoalDialogProps = {
@@ -144,20 +156,11 @@ export function GoalDialog({
 										<p className="text-xs text-muted-foreground">
 											{item.endedAt
 												? m.goal_history_range({
-														start: formatDate(
-															item.createdAt.slice(0, 10),
-															"medium",
-														),
-														end: formatDate(
-															item.endedAt.slice(0, 10),
-															"medium",
-														),
+														start: formatTimestampDate(item.createdAt),
+														end: formatTimestampDate(item.endedAt),
 													})
 												: m.goal_history_started({
-														start: formatDate(
-															item.createdAt.slice(0, 10),
-															"medium",
-														),
+														start: formatTimestampDate(item.createdAt),
 													})}
 										</p>
 									</div>

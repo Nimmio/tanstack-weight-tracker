@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 	photosByEntry: new Map<string, string[]>(),
+	findLinkedPhotos: vi.fn(),
 }));
 
 vi.mock("../queries", () => ({
@@ -37,7 +38,7 @@ vi.mock("#/features/photos/queries", () => ({
 }));
 
 vi.mock("../hooks/usePhotosByEntry", () => ({
-	usePhotosByEntry: () => mocks.photosByEntry,
+	usePhotosByEntry: () => mocks.findLinkedPhotos,
 }));
 
 vi.mock("#/features/photos/server/photos", () => ({
@@ -80,6 +81,11 @@ describe("WeightTable", () => {
 		mocks.toastSuccess.mockReset();
 		mocks.toastError.mockReset();
 		mocks.photosByEntry = new Map();
+		mocks.findLinkedPhotos
+			.mockReset()
+			.mockImplementation(
+				async (id: string) => mocks.photosByEntry.get(id) ?? [],
+			);
 	});
 
 	afterEach(() => {
@@ -250,6 +256,59 @@ describe("WeightTable", () => {
 			await screen.findByText("Delete entry with photos?"),
 		).toBeInTheDocument();
 		expect(mocks.remove).not.toHaveBeenCalled();
+	});
+
+	it("waits for the photo lookup before deleting", async () => {
+		let resolve: (ids: string[]) => void = () => {};
+		mocks.findLinkedPhotos.mockReturnValue(
+			new Promise<string[]>((done) => {
+				resolve = done;
+			}),
+		);
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		const button = screen.getAllByRole("button", {
+			name: /Delete entry from/,
+		})[0];
+		fireEvent.click(button);
+		fireEvent.click(button);
+		expect(mocks.findLinkedPhotos).toHaveBeenCalledOnce();
+		expect(mocks.remove).not.toHaveBeenCalled();
+
+		resolve(["photo-1"]);
+		expect(
+			await screen.findByText("Delete entry with photos?"),
+		).toBeInTheDocument();
+		expect(mocks.remove).not.toHaveBeenCalled();
+	});
+
+	it("asks for confirmation when the photo lookup fails", async () => {
+		mocks.findLinkedPhotos.mockRejectedValue(new Error("offline"));
+		mocks.remove.mockResolvedValue({ removed: true });
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		fireEvent.click(
+			screen.getAllByRole("button", { name: /Delete entry from/ })[0],
+		);
+		expect(
+			await screen.findByText(/couldn't check whether photos are linked/),
+		).toBeInTheDocument();
+		expect(mocks.remove).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("entry-1"));
 	});
 
 	it("reports when photos cannot be re-linked after undo", async () => {

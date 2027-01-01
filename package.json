@@ -18,6 +18,8 @@
     "lint": "biome lint",
     "check": "biome check",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
     "test:watch": "vitest",
     "post-cta-init": "npx -y create-db@latest --user-agent tanstack/tsrouter",
     "db:generate": "dotenv -e .env.local -- prisma generate",
@@ -30,6 +32,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "photos:cleanup": "dotenv -e .env.local -- tsx scripts/cleanup-orphan-photos.ts",
+    "photos:backfill-thumbs": "dotenv -e .env.local -- tsx scripts/backfill-thumbnails.ts",
     "user:reset-link": "dotenv -e .env.local -- tsx scripts/user-reset-link.ts"
   },
   "dependencies": {
@@ -64,6 +67,7 @@
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.2.0",
     "recharts": "^3.8.0",
+    "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.1.18",

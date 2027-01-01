@@ -41,17 +41,18 @@ export function currentWeight(entries: WeightPoint[]): number | null {
 }
 
 /**
- * Determines whether the goal is to gain weight.
+ * Determines whether the goal is to gain weight. The start weight decides the
+ * direction; the goal type is used when the start is missing or equals the
+ * target.
  *
  * @param goal - The goal.
- * @returns True when the target is above the start weight.
+ * @returns True when the target should be reached from below.
  */
 function isGainingGoal(goal: GoalLike): boolean {
-	return (
-		goal.startWeightKg !== null &&
-		goal.startWeightKg !== undefined &&
-		goal.targetWeightKg > goal.startWeightKg
-	);
+	const start = goal.startWeightKg ?? goal.targetWeightKg;
+	return start === goal.targetWeightKg
+		? goal.type === "BULK"
+		: goal.targetWeightKg > start;
 }
 
 /**
@@ -87,21 +88,25 @@ export function isGoalReached(currentKg: number, goal: GoalLike): boolean {
 }
 
 /**
- * Calculates progress from the start weight to the target.
+ * Calculates progress from the start weight to the target. Returns 100 exactly
+ * when {@link isGoalReached} is true, so a maintain goal counts its band.
  *
  * @param currentKg - Current weight in kilograms.
  * @param goal - The user's goal, including an optional start weight.
  * @returns A percentage from 0 to 100.
  */
 export function percentComplete(currentKg: number, goal: GoalLike): number {
-	const start = goal.startWeightKg;
-	if (start === null || start === undefined || start === goal.targetWeightKg) {
-		return currentKg === goal.targetWeightKg ? 100 : 0;
+	const remaining = remainingKg(currentKg, goal);
+	if (remaining === 0) {
+		return 100;
 	}
-
-	const total = Math.abs(goal.targetWeightKg - start);
-	const travelled = isGainingGoal(goal) ? currentKg - start : start - currentKg;
-	return Math.min(100, Math.max(0, (travelled / total) * 100));
+	const start = goal.startWeightKg;
+	const total =
+		start === null || start === undefined ? 0 : remainingKg(start, goal);
+	if (total === 0) {
+		return 0;
+	}
+	return Math.max(0, ((total - remaining) / total) * 100);
 }
 
 /**

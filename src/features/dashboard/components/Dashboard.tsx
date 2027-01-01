@@ -8,8 +8,7 @@ import { Card, CardContent } from "#/components/ui/card";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
 import { useGoal, useGoals, useUpsertGoal } from "#/features/goal/queries";
-import { usePhotos } from "#/features/photos/queries";
-import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
+import { usePhotoDays } from "#/features/photos/day-queries";
 import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
 import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
@@ -23,6 +22,7 @@ import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 import { greetingName } from "../greeting";
+import { useRecentPhotos } from "../hooks/useRecentPhotos";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { LazyWeightChart } from "./LazyWeightChart";
 import { QueryErrorAlert } from "./QueryErrorAlert";
@@ -82,23 +82,24 @@ export function Dashboard() {
 	const goal = useGoal();
 	const goals = useGoals();
 	const upsertGoal = useUpsertGoal();
-	const photos = usePhotos();
+	const photoDays = usePhotoDays();
+	const recentPhotos = useRecentPhotos();
 	const unit = useWeightUnit();
 	const settings = useSettings();
-	const { data: session } = authClient.useSession();
+	const {
+		data: session,
+		error: sessionError,
+		refetch: refetchSession,
+	} = authClient.useSession();
 	const [goalOpen, setGoalOpen] = useState(false);
 	const [goalStartNew, setGoalStartNew] = useState(false);
-	const [photoDay, setPhotoDay] = useState<{
-		date: string;
-		photos: PhotoWithUrl[];
-	} | null>(null);
+	const [photoDay, setPhotoDay] = useState<string | null>(null);
 
 	const isRetrying = Boolean(
 		weights.isFetching ||
 			goal.isFetching ||
 			goals.isFetching ||
-			settings.isFetching ||
-			photos.isFetching,
+			settings.isFetching,
 	);
 
 	const refetchAll = () => {
@@ -107,48 +108,48 @@ export function Dashboard() {
 			goal.refetch(),
 			goals.refetch(),
 			settings.refetch(),
-			photos.refetch(),
 		]);
 	};
 
-	// Only the core weight query blocks the dashboard; goal, goal history,
-	// photos, and settings render inline states so one failure cannot hide the
-	// welcome card or the add-weight flow.
-	if (weights.isError) {
+	// Only a missing weight list blocks the dashboard; a failed background
+	// refresh keeps the loaded entries. Goal, goal history, photos, and settings
+	// render inline states so one failure cannot hide the rest.
+	if (weights.isError && !weights.data) {
 		return <QueryErrorAlert onRetry={refetchAll} retrying={isRetrying} />;
 	}
 
-	if (weights.isLoading) {
+	// Without a session the queries stay disabled, so nothing would ever load.
+	if (sessionError && !session) {
+		return <QueryErrorAlert onRetry={() => void refetchSession()} />;
+	}
+
+	// The session is unknown during SSR and hydration, which leaves the query
+	// disabled and not "loading". Missing data must not look like no entries.
+	if (!weights.data) {
 		return <DashboardSkeleton />;
 	}
 
-	const entries = weights.data ?? [];
-	const photoList = photos.data ?? [];
+	const entries = weights.data;
 	const goalData = goal.data ?? null;
 	const goalHistory = goals.data ?? [];
 	// Treat an unresolved goal query as "has goal" so the onboarding card does
 	// not flash before the answer arrives, then disappear again.
-	const goalResolved = !goal.isLoading && !goal.isError;
-	const secondaryError = goal.isError || goals.isError || settings.isError;
-	const secondaryFetching = Boolean(
-		goal.isFetching || goals.isFetching || settings.isFetching,
-	);
-
-	const retrySecondary = () => {
-		void Promise.allSettled([
-			goal.refetch(),
-			goals.refetch(),
-			settings.refetch(),
-		]);
-	};
+	const goalResolved = goal.data !== undefined;
+	const inlineError =
+		weights.isError || goal.isError || goals.isError || settings.isError;
 
 	const greeting = greetingName(session?.user.name);
 
-	const openDay = (date: string) => {
-		setPhotoDay({
-			date,
-			photos: photoList.filter((photo) => photo.takenOn === date),
-		});
+	// Saving from an empty form would overwrite a goal that failed to load, so
+	// the form only opens once it is known whether a goal exists.
+	const openGoal = (startNew = false) => {
+		if (!goalResolved) {
+			toast.error(m.query_error());
+			void goal.refetch();
+			return;
+		}
+		setGoalStartNew(startNew);
+		setGoalOpen(true);
 	};
 
 	const maintainWeight = async (weightKg: number) => {
@@ -160,6 +161,9 @@ export function Dashboard() {
 				targetWeightKg: weightKg,
 				startWeightKg: goalData.startWeightKg,
 				targetDate: goalData.targetDate,
+				// Without a type the server would store a weight-loss goal.
+				type: "MAINTAIN",
+				bandKg: goalData.type === "MAINTAIN" ? goalData.bandKg : null,
 			});
 			toast.success(m.goal_saved());
 		} catch {
@@ -177,23 +181,16 @@ export function Dashboard() {
 					type="button"
 					variant="outline"
 					size="sm"
-					disabled={goal.isLoading}
-					onClick={() => {
-						setGoalStartNew(false);
-						setGoalOpen(true);
-					}}
+					disabled={!goalResolved}
+					onClick={() => openGoal()}
 				>
 					<Target className="size-4" aria-hidden="true" />
-					{goalData ? m.edit_goal() : m.set_goal()}
+					{goalData ? m.edit_goal() : goalResolved ? m.set_goal() : m.goal()}
 				</Button>
 			</div>
 
-			{secondaryError ? (
-				<QueryErrorAlert
-					compact
-					onRetry={retrySecondary}
-					retrying={secondaryFetching}
-				/>
+			{inlineError ? (
+				<QueryErrorAlert compact onRetry={refetchAll} retrying={isRetrying} />
 			) : null}
 
 			{entries.length === 0 ? (
@@ -203,10 +200,7 @@ export function Dashboard() {
 					<NextStepsCard
 						entryCount={entries.length}
 						hasGoal={goalResolved ? Boolean(goalData) : true}
-						onOpenGoal={() => {
-							setGoalStartNew(false);
-							setGoalOpen(true);
-						}}
+						onOpenGoal={() => openGoal()}
 					/>
 					<section aria-labelledby="dashboard-stats-heading">
 						<h2 id="dashboard-stats-heading" className="sr-only">
@@ -215,11 +209,11 @@ export function Dashboard() {
 						<StatsCards
 							entries={entries}
 							goal={goalData}
+							goalStatus={
+								goalResolved ? "ready" : goal.isError ? "error" : "loading"
+							}
 							unit={unit}
-							onOpenGoal={(startNew) => {
-								setGoalStartNew(Boolean(startNew));
-								setGoalOpen(true);
-							}}
+							onOpenGoal={openGoal}
 							onMaintainWeight={maintainWeight}
 							maintaining={upsertGoal.isPending}
 							heightCm={settings.data?.heightCm ?? null}
@@ -233,17 +227,23 @@ export function Dashboard() {
 					{m.weight_trend()}
 				</h2>
 				<Card>
-					<CardContent className="pt-6">
+					<CardContent className="space-y-3 pt-6">
 						<LazyWeightChart
 							entries={entries}
-							photos={photoList}
+							photoDays={photoDays.data ?? []}
 							goal={goalData}
 							goals={goalHistory}
 							unit={unit}
-							onPhotoDayClick={(date, dayPhotos) =>
-								setPhotoDay({ date, photos: dayPhotos })
-							}
+							onPhotoDayClick={setPhotoDay}
 						/>
+						{photoDays.isError && !photoDays.data ? (
+							<QueryErrorAlert
+								compact
+								message={m.photo_days_error()}
+								onRetry={() => void photoDays.refetch()}
+								retrying={photoDays.isFetching}
+							/>
+						) : null}
 					</CardContent>
 				</Card>
 			</section>
@@ -255,12 +255,12 @@ export function Dashboard() {
 			) : null}
 
 			<RecentPhotosCard
-				photos={photoList}
-				isLoading={photos.isLoading}
-				isError={photos.isError}
-				isFetching={Boolean(photos.isFetching)}
-				onRetry={() => void photos.refetch()}
-				onOpenDay={openDay}
+				photos={recentPhotos.data?.items ?? []}
+				isLoading={recentPhotos.isLoading}
+				isError={recentPhotos.isError && !recentPhotos.data}
+				isFetching={recentPhotos.isFetching}
+				onRetry={() => void recentPhotos.refetch()}
+				onOpenDay={setPhotoDay}
 				onAddPhoto={openAddPhotoDialog}
 			/>
 
@@ -270,8 +270,7 @@ export function Dashboard() {
 				startNew={goalStartNew}
 			/>
 			<PhotoDayDialog
-				date={photoDay?.date ?? null}
-				photos={photoDay?.photos ?? []}
+				date={photoDay}
 				onOpenChange={(open) => !open && setPhotoDay(null)}
 			/>
 		</div>

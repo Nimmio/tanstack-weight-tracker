@@ -19,7 +19,6 @@ import {
 	listPhotoDaysForUser,
 	listPhotoPickerOptionsForUser,
 	listPhotosForDayForUser,
-	listPhotosForUser,
 	listPhotosPageForUser,
 	relinkPhotosForUser,
 	removePhotoForUser,
@@ -57,14 +56,6 @@ export const confirmPhotoUpload = createServerFn({ method: "POST" })
 			"Too many upload confirmations. Try again later.",
 		);
 		return confirmUploadForUser(user.id, data);
-	});
-
-/** Lists the current user's photos with presigned URLs. */
-export const listPhotos = createServerFn({ method: "GET" })
-	.middleware([safeErrors])
-	.handler(async () => {
-		const user = await requireUser();
-		return listPhotosForUser(user.id);
 	});
 
 /** Changes a photo's date. */

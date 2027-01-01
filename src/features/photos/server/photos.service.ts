@@ -6,7 +6,8 @@ import {
 	assertUploadablePhoto,
 	deleteObject,
 	headPhotoObject,
-	isUserPhotoKey,
+	isUserPhotoOriginalKey,
+	isUserThumbKey,
 	MAX_BYTES_PER_USER,
 	MAX_PHOTOS_PER_USER,
 	PENDING_UPLOAD_TTL_SECONDS,
@@ -42,22 +43,46 @@ import {
 	findPhoto,
 	listPhotoDays,
 	listPhotoPickerOptions,
-	listPhotos,
 	listPhotosForDay,
 	listPhotosPage,
+	type PhotoDto,
+	type PhotoRecord,
 	relinkPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
 import { getPendingUsage, getPhotoUsage } from "./photos.usage";
+import { createPhotoThumbnail, THUMB_CONTENT_TYPE } from "./thumbnails";
 
 /** Maximum number of unconfirmed uploads a user may have open at once. */
 export const MAX_PENDING_UPLOADS = 5;
 
-export type PhotoWithUrl = Awaited<ReturnType<typeof listPhotos>>[number] & {
+export type PhotoWithUrl = PhotoDto & {
 	url: string;
-	/** Small derivative for grids; absent until a photo has a generated thumbnail. */
+	/** Small derivative for grids; null when the photo has no thumbnail. */
 	thumbUrl?: string | null;
 };
+
+/**
+ * Adds short-lived download URLs for the original and its thumbnail, and drops
+ * the internal thumbnail key.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param photo - A photo loaded with a query scoped to the user.
+ * @returns The photo as sent to the client.
+ */
+async function withUrls(
+	userId: string,
+	{ thumbKey, ...photo }: PhotoRecord,
+): Promise<PhotoWithUrl> {
+	const [url, thumbUrl] = await Promise.all([
+		presignGet(userId, photo.s3Key, photo.contentType),
+		// An unexpected key must only cost the thumbnail, not the whole list.
+		thumbKey && isUserThumbKey(userId, thumbKey)
+			? presignGet(userId, thumbKey, THUMB_CONTENT_TYPE)
+			: null,
+	]);
+	return { ...photo, url, thumbUrl };
+}
 
 /**
  * Issues a presigned upload for the given user.
@@ -128,7 +153,8 @@ async function rejectUpload(
 
 /**
  * Confirms an upload: the key must be in the user's prefix and the object must
- * exist with an accepted type and size before a database row is created.
+ * exist with an accepted type and size before a database row is created. The
+ * thumbnail is best effort: the photo is kept when it cannot be created.
  *
  * @param userId - The authenticated user's ID.
  * @param input - Upload metadata from the client.
@@ -138,7 +164,7 @@ export async function confirmUploadForUser(
 	userId: string,
 	input: ConfirmUploadInput,
 ) {
-	if (!isUserPhotoKey(userId, input.key)) {
+	if (!isUserPhotoOriginalKey(userId, input.key)) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
 
@@ -188,8 +214,9 @@ export async function confirmUploadForUser(
 	// S3 work stays outside the database transaction; cleanup below removes the
 	// promoted object if the photo row cannot be committed.
 	const confirmedKey = await promotePhotoObject(userId, input.key, declared);
+	let photo: PhotoDto;
 	try {
-		return await createPhotoFromPending(
+		photo = await createPhotoFromPending(
 			userId,
 			{
 				...input,
@@ -207,24 +234,15 @@ export async function confirmUploadForUser(
 		}
 		throw error;
 	}
-}
 
-/**
- * Lists a user's photos with short-lived download URLs.
- *
- * @param userId - The authenticated user's ID.
- * @returns Photos with presigned URLs.
- */
-export async function listPhotosForUser(
-	userId: string,
-): Promise<PhotoWithUrl[]> {
-	const photos = await listPhotos(userId);
-	return Promise.all(
-		photos.map(async (photo) => ({
-			...photo,
-			url: await presignGet(userId, photo.s3Key, photo.contentType),
-		})),
-	);
+	// Only after the commit: a slow thumbnail must not keep the pending row open,
+	// because a client retry in that window would reject the whole upload.
+	try {
+		await createPhotoThumbnail(userId, photo);
+	} catch (error) {
+		logError("[photos] Failed to create thumbnail:", error);
+	}
+	return photo;
 }
 
 /**
@@ -268,7 +286,7 @@ export function relinkPhotosForUser(userId: string, input: RelinkPhotosInput) {
 }
 
 /**
- * Deletes the S3 object and then the database row. Ownership is checked using a
+ * Deletes the S3 objects (original and thumbnail) and then the database row. Ownership is checked using a
  * scoped query before any S3 call.
  *
  * @param userId - The authenticated user's ID.
@@ -285,6 +303,7 @@ export async function removePhotoForUser(
 	}
 
 	await deleteObject(userId, photo.s3Key);
+	if (photo.thumbKey) await deleteObject(userId, photo.thumbKey);
 	const deleted = await deletePhotoRow(userId, id);
 	if (!deleted) {
 		throw new AppError("Not found", "NOT_FOUND");
@@ -322,10 +341,7 @@ export async function listPhotosPageForUser(
 	// Drop the look-ahead row before presigning so S3 calls match the page size.
 	const pageRows = hasMore ? rows.slice(0, limit) : rows;
 	const items = await Promise.all(
-		pageRows.map(async (photo) => ({
-			...photo,
-			url: await presignGet(userId, photo.s3Key, photo.contentType),
-		})),
+		pageRows.map((photo) => withUrls(userId, photo)),
 	);
 	const last = pageRows.at(-1);
 	const nextCursor =
@@ -361,12 +377,7 @@ export async function listPhotosForDayForUser(
 	input: ListPhotosForDayInput,
 ): Promise<PhotoWithUrl[]> {
 	const photos = await listPhotosForDay(userId, input.date);
-	return Promise.all(
-		photos.map(async (photo) => ({
-			...photo,
-			url: await presignGet(userId, photo.s3Key, photo.contentType),
-		})),
-	);
+	return Promise.all(photos.map((photo) => withUrls(userId, photo)));
 }
 
 /**
@@ -385,10 +396,7 @@ export async function getPhotoForUser(
 	if (!photo) {
 		throw new AppError("Not found", "NOT_FOUND");
 	}
-	return {
-		...photo,
-		url: await presignGet(userId, photo.s3Key, photo.contentType),
-	};
+	return withUrls(userId, photo);
 }
 
 /** Lightweight photo option for compare pickers, without URLs. */

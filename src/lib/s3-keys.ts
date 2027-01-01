@@ -46,12 +46,24 @@ export function userObjectPrefix(userId: string): string {
 	return `users/${userId}/`;
 }
 
-/** Exact shape of keys created by {@link buildPhotoKey}. */
-export const PHOTO_KEY_PATTERN =
-	/^users\/([^/]+)\/photos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic)$/;
+/** Suffix of the WebP derivative generated for a photo. */
+export const PHOTO_THUMB_SUFFIX = ".thumb.webp";
+
+const PHOTO_UUID_PATTERN =
+	"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 /**
- * Checks that an object key belongs to the given user.
+ * Exact shape of keys created by {@link buildPhotoKey} or
+ * {@link buildPhotoThumbKey}. Capture groups: user ID, UUID, suffix.
+ */
+export const PHOTO_KEY_PATTERN = new RegExp(
+	`^users\\/([^/]+)\\/photos\\/(${PHOTO_UUID_PATTERN})(\\.(?:jpg|png|webp|heic)|${PHOTO_THUMB_SUFFIX.replaceAll(".", "\\.")})$`,
+);
+
+/**
+ * Checks that an object key belongs to the given user. Accepts both original
+ * photos and their `.thumb.webp` derivatives, but only with the exact
+ * server-generated UUID shape under the user's own prefix.
  *
  * @param userId - The authenticated user's ID.
  * @param key - The S3 object key.
@@ -60,6 +72,52 @@ export const PHOTO_KEY_PATTERN =
 export function isUserPhotoKey(userId: string, key: string): boolean {
 	const match = PHOTO_KEY_PATTERN.exec(key);
 	return match !== null && match[1] === userId;
+}
+
+/**
+ * Checks that an object key is an original photo (not a thumbnail) owned by
+ * the user. Upload confirmation and promotion only accept originals.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The S3 object key.
+ * @returns True when the key is an original photo of the given user.
+ */
+export function isUserPhotoOriginalKey(userId: string, key: string): boolean {
+	const match = PHOTO_KEY_PATTERN.exec(key);
+	return (
+		match !== null && match[1] === userId && match[3] !== PHOTO_THUMB_SUFFIX
+	);
+}
+
+/**
+ * Checks that an object key is a generated thumbnail of the given user.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param key - The S3 object key.
+ * @returns True when the key is a thumbnail of the given user.
+ */
+export function isUserThumbKey(userId: string, key: string): boolean {
+	const match = PHOTO_KEY_PATTERN.exec(key);
+	return (
+		match !== null && match[1] === userId && match[3] === PHOTO_THUMB_SUFFIX
+	);
+}
+
+/**
+ * Derives the thumbnail key for an original photo. The derivative lives under
+ * the user's prefix so account deletion and orphan cleanup remove it too.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param photoKey - Original photo key owned by the user.
+ * @returns The thumbnail key.
+ * @throws {AppError} When the source key is not an original photo of the user.
+ */
+export function buildPhotoThumbKey(userId: string, photoKey: string): string {
+	const match = PHOTO_KEY_PATTERN.exec(photoKey);
+	if (!match || match[1] !== userId || match[3] === PHOTO_THUMB_SUFFIX) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	return `${userPhotoPrefix(userId)}${match[2]}${PHOTO_THUMB_SUFFIX}`;
 }
 
 /**

@@ -5,7 +5,7 @@ import {
 	useTable,
 } from "@tanstack/react-table";
 import { Pencil, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -80,14 +80,16 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<{
 		entry: WeightEntryDto;
-		photoIds: string[];
+		/** Linked photos, or null when the lookup failed. */
+		photoIds: string[] | null;
 	} | null>(null);
+	const lookupRef = useRef(false);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
-	const photoIdsByEntry = usePhotosByEntry();
+	const findLinkedPhotos = usePhotosByEntry();
 	const { onCloseAutoFocus } = useFocusReturn(Boolean(editing));
 
 	const performDelete = useCallback(
@@ -146,14 +148,22 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 
 	const requestDelete = useCallback(
 		(entry: WeightEntryDto) => {
-			const photoIds = photoIdsByEntry.get(entry.id) ?? [];
-			if (photoIds.length > 0) {
-				setPendingDelete({ entry, photoIds });
-				return;
-			}
-			performDelete(entry, []);
+			// The lookup may wait for the server; ignore further clicks meanwhile.
+			if (lookupRef.current) return;
+			lookupRef.current = true;
+			void findLinkedPhotos(entry.id)
+				.catch(() => null)
+				.then((photoIds) => {
+					lookupRef.current = false;
+					if (photoIds?.length === 0) {
+						performDelete(entry, []);
+					} else {
+						// Also confirm when the links are unknown instead of assuming none.
+						setPendingDelete({ entry, photoIds });
+					}
+				});
 		},
-		[photoIdsByEntry, performDelete],
+		[findLinkedPhotos, performDelete],
 	);
 
 	const columns = useMemo(
@@ -371,10 +381,14 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
-							{m.delete_entry_with_photos_title()}
+							{pendingDelete?.photoIds === null
+								? m.delete_entry()
+								: m.delete_entry_with_photos_title()}
 						</AlertDialogTitle>
 						<AlertDialogDescription>
-							{m.delete_entry_with_photos_description()}
+							{pendingDelete?.photoIds === null
+								? m.delete_entry_photos_unknown_description()
+								: m.delete_entry_with_photos_description()}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
@@ -382,7 +396,10 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 						<AlertDialogAction
 							onClick={() => {
 								if (pendingDelete) {
-									performDelete(pendingDelete.entry, pendingDelete.photoIds);
+									performDelete(
+										pendingDelete.entry,
+										pendingDelete.photoIds ?? [],
+									);
 									setPendingDelete(null);
 								}
 							}}

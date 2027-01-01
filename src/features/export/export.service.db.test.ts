@@ -62,6 +62,8 @@ describe("collectExportData", () => {
 			data: {
 				userId: userA.id,
 				s3Key: "users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg",
+				thumbKey:
+					"users/user-a/photos/11111111-1111-4111-8111-111111111111.thumb.webp",
 				takenOn: new Date("2026-01-01T00:00:00.000Z"),
 				contentType: "image/jpeg",
 				sizeBytes: 1234,
@@ -129,6 +131,8 @@ describe("collectExportData", () => {
 		expect(JSON.stringify(data.json)).not.toContain("Bob only");
 		expect(JSON.stringify(data.json)).not.toContain("user-b");
 		expect(data.photos.map((photo) => photo.s3Key)).toEqual([photoA.s3Key]);
+		// Thumbnails are derived data and must not appear in the export.
+		expect(JSON.stringify(data)).not.toContain("thumb");
 		expect(data.totalPhotoBytes).toBe(1234);
 		expect(data.csv).toBe(
 			'"date","weight (kg)","note"\n"2026-01-01","73",""\n"2026-01-02","72.4","Morning"',

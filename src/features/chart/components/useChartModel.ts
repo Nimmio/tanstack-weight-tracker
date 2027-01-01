@@ -1,10 +1,10 @@
 import type { AxisDomain } from "recharts/types/util/types";
 import type { ChartConfig } from "#/components/ui/chart";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
-import type { PhotoWithUrl } from "#/features/photos/server/photos.service";
+import type { PhotoDay } from "#/features/photos/server/photos.repo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
-import { todayIso } from "#/lib/dates";
+import { addDaysIso, formatIsoDate, todayIso } from "#/lib/dates";
 import { formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
@@ -18,7 +18,7 @@ export type ChartDatum = ChartPoint & {
 };
 
 /**
- * Filters a series to the selected range ending today.
+ * Filters a series to the selected number of calendar days, including today.
  *
  * @param series - Ascending chart points.
  * @param range - Days to keep, or "all".
@@ -33,10 +33,8 @@ export function filterByRange(
 	if (range === "all") {
 		return series;
 	}
-	const cutoff = new Date(`${today}T00:00:00.000Z`);
-	cutoff.setUTCDate(cutoff.getUTCDate() - Number(range));
-	const cutoffIso = cutoff.toISOString().slice(0, 10);
-	return series.filter((point) => point.date >= cutoffIso);
+	const cutoff = addDaysIso(today, 1 - Number(range));
+	return series.filter((point) => point.date >= cutoff);
 }
 
 /**
@@ -47,23 +45,17 @@ export function filterByRange(
  * @returns Points with a numeric weight wherever any weight exists.
  */
 export function fillNearestWeight(series: ChartPoint[]): ChartPoint[] {
-	const weights = series
-		.map((point, index) => ({ index, weight: point.weightKg }))
-		.filter(
-			(item): item is { index: number; weight: number } => item.weight !== null,
-		);
-
-	if (weights.length === 0) {
+	let nearest = series.find((point) => point.weightKg !== null)?.weightKg;
+	if (nearest === undefined) {
 		return series;
 	}
 
-	return series.map((point, index) => {
+	return series.map((point) => {
 		if (point.weightKg !== null) {
+			nearest = point.weightKg;
 			return point;
 		}
-		const previous = [...weights].reverse().find((item) => item.index < index);
-		const next = weights.find((item) => item.index > index);
-		return { ...point, weightKg: (previous ?? next)?.weight ?? null };
+		return { ...point, weightKg: nearest ?? null };
 	});
 }
 
@@ -91,7 +83,8 @@ export function getYAxisDomain(
 }
 
 /**
- * Collects unique plain dates where goal phases start or end.
+ * Collects unique local calendar dates where goal phases start or end. The
+ * timestamps are instants, so their UTC date can be a day off for the user.
  *
  * @param goals - Goal history.
  * @returns Sorted unique boundary dates.
@@ -99,15 +92,38 @@ export function getYAxisDomain(
 export function goalBoundaryDates(goals: GoalDto[]): string[] {
 	const dates = new Set<string>();
 	for (const goal of goals) {
-		dates.add(goal.createdAt.slice(0, 10));
-		if (goal.endedAt) dates.add(goal.endedAt.slice(0, 10));
+		dates.add(formatIsoDate(new Date(goal.createdAt)));
+		if (goal.endedAt) dates.add(formatIsoDate(new Date(goal.endedAt)));
 	}
 	return [...dates].sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * Moves phase boundaries onto dates that exist on the chart's category axis.
+ * Recharts cannot draw a line at a date without a point, so each boundary uses
+ * the first charted date on or after it.
+ *
+ * @param boundaries - Plain boundary dates.
+ * @param chartDates - Ascending dates of the charted points.
+ * @returns Unique charted dates; boundaries outside the chart are dropped.
+ */
+export function snapBoundaryDates(
+	boundaries: string[],
+	chartDates: string[],
+): string[] {
+	const first = chartDates[0];
+	const snapped = new Set<string>();
+	for (const boundary of boundaries) {
+		if (first === undefined || boundary < first) continue;
+		const match = chartDates.find((date) => date >= boundary);
+		if (match) snapped.add(match);
+	}
+	return [...snapped];
+}
+
 type ChartModelInput = {
 	entries: WeightEntryDto[];
-	photos: PhotoWithUrl[];
+	photoDays: PhotoDay[];
 	goal: GoalDto | null;
 	goals: GoalDto[];
 	unit: WeightUnit;
@@ -119,24 +135,26 @@ type ChartModelInput = {
  * Prepares the chart series, domain, series config, and summary values for the
  * current range and unit.
  *
- * @param input - Entries, photos, goal history, unit, range, and average toggle.
+ * @param input - Entries, photo days, goal history, unit, range, and average toggle.
  * @returns Display-ready data and precomputed summary values.
  */
 export function useChartModel({
 	entries,
-	photos,
+	photoDays,
 	goal,
 	goals,
 	unit,
 	range,
 	showAverage,
 }: ChartModelInput) {
-	const series = fillNearestWeight(
-		filterByRange(buildSeries(entries, photos), range),
+	// Fill before filtering so a photo day can use a weight from before the range.
+	const series = filterByRange(
+		fillNearestWeight(buildSeries(entries, photoDays)),
+		range,
 	);
-	const dataDates = new Set(series.map((point) => point.date));
-	const boundaryDates = goalBoundaryDates(goals).filter((date) =>
-		dataDates.has(date),
+	const boundaryDates = snapBoundaryDates(
+		goalBoundaryDates(goals),
+		series.map((point) => point.date),
 	);
 	const symbol = unitSymbol(unit);
 	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
@@ -163,8 +181,10 @@ export function useChartModel({
 		},
 	} satisfies ChartConfig;
 
+	// Only logged weights count for the summary, not values filled for markers.
 	const weightedPoints = data.filter(
-		(point): point is ChartDatum & { weight: number } => point.weight !== null,
+		(point): point is ChartDatum & { weight: number } =>
+			point.hasWeight && point.weight !== null,
 	);
 	const firstWeight = weightedPoints[0]?.weight;
 	const lastWeight = weightedPoints[weightedPoints.length - 1]?.weight;
@@ -176,7 +196,7 @@ export function useChartModel({
 		weightChange === null
 			? null
 			: `${weightChange > 0 ? "+" : weightChange < 0 ? "-" : ""}${formatNumber(Math.abs(weightChange))} ${symbol}`;
-	const photoPoints = data.filter((point) => point.photos.length > 0);
+	const photoPoints = data.filter((point) => point.photoCount > 0);
 	const averagePoints = data.filter(
 		(point): point is ChartDatum & { avg: number } => point.avg !== null,
 	);

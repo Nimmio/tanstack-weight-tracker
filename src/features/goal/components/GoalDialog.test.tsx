@@ -168,4 +168,35 @@ describe("GoalDialog", () => {
 			});
 		});
 	});
+
+	it("shows history dates in the user's local calendar", () => {
+		const originalTimeZone = process.env.TZ;
+		process.env.TZ = "Europe/Berlin";
+		try {
+			mocks.goal = null;
+			mocks.goals = [
+				{
+					id: "goal-done",
+					targetWeightKg: 75,
+					startWeightKg: 80,
+					targetDate: null,
+					type: "CUT",
+					status: "DONE",
+					bandKg: null,
+					createdAt: "2026-06-01T22:30:00.000Z",
+					endedAt: "2026-06-30T22:30:00.000Z",
+					updatedAt: "2026-06-30T22:30:00.000Z",
+				},
+			];
+			render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+			expect(screen.getByText(/Jun 2, 2026.*Jul 1, 2026/)).toBeInTheDocument();
+		} finally {
+			if (originalTimeZone === undefined) {
+				delete process.env.TZ;
+			} else {
+				process.env.TZ = originalTimeZone;
+			}
+		}
+	});
 });

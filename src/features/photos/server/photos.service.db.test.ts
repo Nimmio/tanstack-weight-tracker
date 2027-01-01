@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "#/db";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
 import {
@@ -10,7 +11,7 @@ import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	confirmUploadForUser,
 	findPhotoForUser,
-	listPhotosForUser,
+	listPhotosPageForUser,
 	relinkPhotosForUser,
 	removePhotoForUser,
 	requestUploadForUser,
@@ -20,6 +21,8 @@ import {
 const s3 = vi.hoisted(() => ({
 	head: vi.fn(),
 	delete: vi.fn(),
+	getBytes: vi.fn(),
+	put: vi.fn(),
 	presignGet: vi.fn(),
 	presignPut: vi.fn(),
 	promote: vi.fn(),
@@ -29,44 +32,21 @@ const s3 = vi.hoisted(() => ({
 const PHOTO_KEY =
 	"users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
 
-vi.mock("#/lib/s3", () => ({
-	MAX_PHOTO_BYTES: 10 * 1024 * 1024,
-	MAX_PHOTOS_PER_USER: 200,
-	MAX_BYTES_PER_USER: 500 * 1024 * 1024,
-	ALLOWED_PHOTO_TYPES: {
-		"image/jpeg": "jpg",
-		"image/png": "png",
-		"image/webp": "webp",
-		"image/heic": "heic",
-	},
-	isUserPhotoKey: (userId: string, key: string) => {
-		const match =
-			/^users\/([^/]+)\/photos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|heic)$/.exec(
-				key,
-			);
-		return match !== null && match[1] === userId;
-	},
-	assertUploadablePhoto: (contentType: string, sizeBytes: number) => {
-		if (
-			!["image/jpeg", "image/png", "image/webp", "image/heic"].includes(
-				contentType,
-			)
-		) {
-			throw new Error("Unsupported image type");
-		}
-		if (sizeBytes <= 0 || sizeBytes > 10 * 1024 * 1024) {
-			throw new Error("Photo must be 10 MB or smaller");
-		}
-		return contentType;
-	},
-	PENDING_UPLOAD_TTL_SECONDS: 15 * 60,
+vi.mock("#/lib/s3", async () => ({
+	// Key and limit helpers are pure, so the real ones are used.
+	...(await vi.importActual<typeof import("#/lib/s3-keys")>("#/lib/s3-keys")),
 	headPhotoObject: s3.head,
 	readPhotoHeader: s3.readHeader,
+	getPhotoObjectBytes: s3.getBytes,
+	putObject: s3.put,
 	deleteObject: s3.delete,
 	presignGet: s3.presignGet,
 	presignPut: s3.presignPut,
 	promotePhotoObject: s3.promote,
 }));
+
+const THUMB_KEY =
+	"users/user-a/photos/11111111-1111-4111-8111-111111111111.thumb.webp";
 
 const JPEG_HEADER = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
 const HTML_HEADER = new TextEncoder().encode("<html><body>hi</body></html>");
@@ -118,6 +98,16 @@ async function rejectionMessage(
 	}
 }
 
+/**
+ * Lists the first page of a user's photos.
+ *
+ * @param userId - Owner of the photos.
+ * @returns Photos with URLs, newest first.
+ */
+async function listAll(userId: string) {
+	return (await listPhotosPageForUser(userId, {})).items;
+}
+
 describe("photo server logic", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
@@ -134,6 +124,97 @@ describe("photo server logic", () => {
 			url: "https://signed.example/put",
 		});
 		s3.promote.mockImplementation(async (_userId: string, key: string) => key);
+		s3.getBytes.mockResolvedValue(
+			await sharp({
+				create: { width: 60, height: 80, channels: 3, background: "red" },
+			})
+				.jpeg()
+				.toBuffer(),
+		);
+		s3.put.mockResolvedValue(undefined);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("stores a thumbnail for a confirmed upload and presigns it", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+		s3.presignGet.mockImplementation(
+			async (_userId: string, key: string, type: string) => `${key}#${type}`,
+		);
+
+		const photo = await confirmUploadForUser(user.id, {
+			...uploadInput,
+			// A forged key from the client must be ignored.
+			thumbKey: "users/user-b/photos/stolen.thumb.webp",
+		} as typeof uploadInput);
+
+		expect(s3.put).toHaveBeenCalledWith(
+			user.id,
+			THUMB_KEY,
+			expect.any(Uint8Array),
+			"image/webp",
+			expect.anything(),
+		);
+		expect(photo).not.toHaveProperty("thumbKey");
+		const [listed] = await listAll(user.id);
+		expect(listed).toMatchObject({
+			url: `${PHOTO_KEY}#image/jpeg`,
+			thumbUrl: `${THUMB_KEY}#image/webp`,
+		});
+		expect(listed).not.toHaveProperty("thumbKey");
+	});
+
+	it("keeps the upload and logs when the thumbnail cannot be stored", async () => {
+		const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+		s3.put.mockRejectedValue(new Error("S3 down"));
+
+		await confirmUploadForUser(user.id, uploadInput);
+
+		const row = await prisma.photo.findFirstOrThrow();
+		expect(row.thumbKey).toBeNull();
+		expect(errorLog).toHaveBeenCalledWith(
+			expect.stringContaining("Failed to create thumbnail"),
+		);
+		expect((await listAll(user.id))[0].thumbUrl).toBeNull();
+	});
+
+	it("keeps an upload that cannot be decoded, without a thumbnail", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+		s3.getBytes.mockResolvedValue(JPEG_HEADER);
+
+		await confirmUploadForUser(user.id, uploadInput);
+
+		expect((await prisma.photo.findFirstOrThrow()).thumbKey).toBeNull();
+		expect(s3.put).not.toHaveBeenCalled();
+	});
+
+	it("removes the thumbnail again when the photo is deleted meanwhile", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id);
+		s3.put.mockImplementation(async () => {
+			await prisma.photo.deleteMany();
+		});
+
+		await confirmUploadForUser(user.id, uploadInput);
+
+		expect(s3.delete).toHaveBeenCalledWith(user.id, THUMB_KEY);
+	});
+
+	it("rejects a thumbnail key as an upload key", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		await seedPending(user.id, THUMB_KEY);
+
+		await expect(
+			confirmUploadForUser(user.id, { ...uploadInput, key: THUMB_KEY }),
+		).rejects.toThrow("Not found");
+		expect(s3.head).not.toHaveBeenCalled();
 	});
 
 	it("confirms an upload under the user's own key", async () => {
@@ -146,9 +227,7 @@ describe("photo server logic", () => {
 		expect(photo.takenOn).toBe("2026-01-01");
 		expect(photo.angle).toBeNull();
 		expect(photo.note).toBeNull();
-		expect((await listPhotosForUser(user.id))[0].url).toBe(
-			"https://signed.example/get",
-		);
+		expect((await listAll(user.id))[0].url).toBe("https://signed.example/get");
 		expect(s3.presignGet).toHaveBeenCalledWith(
 			user.id,
 			uploadInput.key,
@@ -276,7 +355,7 @@ describe("photo server logic", () => {
 			"Invalid upload",
 		);
 		expect(s3.delete).toHaveBeenCalledWith(user.id, uploadInput.key);
-		expect(await listPhotosForUser(user.id)).toHaveLength(0);
+		expect(await listAll(user.id)).toHaveLength(0);
 	});
 
 	it("rejects a key whose extension does not match the content type", async () => {
@@ -311,8 +390,8 @@ describe("photo server logic", () => {
 		await seedPending(userA.id);
 		await confirmUploadForUser(userA.id, uploadInput);
 
-		expect(await listPhotosForUser(userA.id)).toHaveLength(1);
-		expect(await listPhotosForUser(userB.id)).toHaveLength(0);
+		expect(await listAll(userA.id)).toHaveLength(1);
+		expect(await listAll(userB.id)).toHaveLength(0);
 	});
 
 	it("does not let user B delete or update user A's photo", async () => {
@@ -331,7 +410,7 @@ describe("photo server logic", () => {
 			}),
 		).rejects.toThrow("Not found");
 		expect(s3.delete).not.toHaveBeenCalled();
-		expect(await listPhotosForUser(userA.id)).toHaveLength(1);
+		expect(await listAll(userA.id)).toHaveLength(1);
 	});
 
 	it("gives the same error for a foreign photo and a missing photo", async () => {
@@ -359,7 +438,8 @@ describe("photo server logic", () => {
 		await removePhotoForUser(user.id, photo.id);
 
 		expect(s3.delete).toHaveBeenCalledWith(user.id, uploadInput.key);
-		expect(await listPhotosForUser(user.id)).toHaveLength(0);
+		expect(s3.delete).toHaveBeenCalledWith(user.id, THUMB_KEY);
+		expect(await listAll(user.id)).toHaveLength(0);
 	});
 
 	it("rejects linking another user's weight entry and rolls back pending state", async () => {
@@ -387,6 +467,8 @@ describe("photo server logic", () => {
 		expect(await prisma.photo.count({ where: { userId: userB.id } })).toBe(0);
 		// The promoted object is cleaned up outside the transaction.
 		expect(s3.delete).toHaveBeenCalledWith(userB.id, key);
+		// No thumbnail is written before the row is committed.
+		expect(s3.put).not.toHaveBeenCalled();
 	});
 
 	it("rejects confirmation without a pending upload", async () => {

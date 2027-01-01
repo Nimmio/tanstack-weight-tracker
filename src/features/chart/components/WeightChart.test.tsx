@@ -1,12 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
 	filterByRange,
 	getYAxisDomain,
 	goalBoundaryDates,
+	snapBoundaryDates,
 	WeightChart,
 } from "./WeightChart";
 
@@ -27,7 +28,7 @@ const series = buildSeries(
 		{ date: "2025-01-01", weightKg: 80 },
 		{ date: "2026-01-01", weightKg: 75 },
 	],
-	[{ id: "p1", takenOn: "2026-03-01" }],
+	[{ date: "2026-03-01", count: 1 }],
 );
 
 describe("filterByRange", () => {
@@ -35,6 +36,21 @@ describe("filterByRange", () => {
 		expect(
 			filterByRange(series, "90", "2026-03-15").map((point) => point.date),
 		).toEqual(["2026-01-01", "2026-03-01"]);
+	});
+
+	it("covers exactly the selected number of days including today", () => {
+		const days = buildSeries(
+			[
+				{ date: "2026-02-13", weightKg: 80 },
+				{ date: "2026-02-14", weightKg: 79 },
+				{ date: "2026-03-15", weightKg: 78 },
+			],
+			[],
+		);
+
+		expect(
+			filterByRange(days, "30", "2026-03-15").map((point) => point.date),
+		).toEqual(["2026-02-14", "2026-03-15"]);
 	});
 
 	it("keeps everything for all", () => {
@@ -48,6 +64,21 @@ describe("fillNearestWeight", () => {
 		expect(filled.find((point) => point.date === "2026-03-01")?.weightKg).toBe(
 			75,
 		);
+	});
+});
+
+describe("snapBoundaryDates", () => {
+	const dates = ["2026-01-05", "2026-01-10"];
+
+	it("moves a boundary to the next charted date", () => {
+		expect(snapBoundaryDates(["2026-01-05", "2026-01-07"], dates)).toEqual(
+			dates,
+		);
+	});
+
+	it("drops boundaries outside the chart", () => {
+		expect(snapBoundaryDates(["2026-01-01", "2026-01-11"], dates)).toEqual([]);
+		expect(snapBoundaryDates(["2026-01-01"], [])).toEqual([]);
 	});
 });
 
@@ -112,6 +143,38 @@ describe("goalBoundaryDates", () => {
 	});
 });
 
+describe("goalBoundaryDates time zone", () => {
+	const originalTimeZone = process.env.TZ;
+	afterEach(() => {
+		if (originalTimeZone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimeZone;
+		}
+	});
+
+	it("uses the local calendar day of the goal timestamps", () => {
+		process.env.TZ = "Europe/Berlin";
+
+		expect(
+			goalBoundaryDates([
+				{
+					id: "g1",
+					targetWeightKg: 70,
+					startWeightKg: 80,
+					targetDate: null,
+					type: "CUT",
+					status: "ACTIVE",
+					bandKg: null,
+					endedAt: null,
+					createdAt: "2026-06-01T22:30:00.000Z",
+					updatedAt: "2026-06-01T22:30:00.000Z",
+				},
+			]),
+		).toEqual(["2026-06-02"]);
+	});
+});
+
 const averageEntries = [
 	chartEntry("e1", "2026-01-01", 80),
 	chartEntry("e2", "2026-01-02", 78),
@@ -127,7 +190,7 @@ describe("WeightChart", () => {
 		render(
 			<WeightChart
 				entries={[chartEntry("e1", "2026-01-01", 75)]}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -147,7 +210,7 @@ describe("WeightChart", () => {
 					chartEntry("e2", "2026-01-08", 74),
 					chartEntry("e3", "2026-01-15", 73),
 				]}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -163,7 +226,7 @@ describe("WeightChart", () => {
 		render(
 			<WeightChart
 				entries={averageEntries}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -183,7 +246,7 @@ describe("WeightChart", () => {
 					chartEntry("e2", "2026-01-08", 78),
 					chartEntry("e3", "2026-01-15", 75),
 				]}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -204,7 +267,7 @@ describe("WeightChart", () => {
 		const { container } = render(
 			<WeightChart
 				entries={averageEntries}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -219,7 +282,7 @@ describe("WeightChart", () => {
 		const { container } = render(
 			<WeightChart
 				entries={averageEntries}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -239,7 +302,7 @@ describe("WeightChart", () => {
 		const { container } = render(
 			<WeightChart
 				entries={averageEntries}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="LB"
 			/>,
@@ -259,7 +322,7 @@ describe("WeightChart", () => {
 					chartEntry("e1", "2026-01-01", 80),
 					chartEntry("e2", "2026-01-02", 78),
 				]}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -289,7 +352,7 @@ describe("WeightChart", () => {
 			const { container } = render(
 				<WeightChart
 					entries={averageEntries}
-					photos={[]}
+					photoDays={[]}
 					goal={null}
 					unit="KG"
 				/>,
@@ -310,7 +373,7 @@ describe("WeightChart", () => {
 		const { container } = render(
 			<WeightChart
 				entries={averageEntries}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -355,7 +418,7 @@ describe("WeightChart", () => {
 			render(
 				<WeightChart
 					entries={averageEntries}
-					photos={[]}
+					photoDays={[]}
 					goal={goal}
 					unit="KG"
 				/>,
@@ -382,7 +445,7 @@ describe("WeightChart", () => {
 						updatedAt: "2026-01-01T00:00:00.000Z",
 					},
 				]}
-				photos={[]}
+				photoDays={[]}
 				goal={null}
 				unit="KG"
 			/>,
@@ -404,20 +467,7 @@ describe("WeightChart", () => {
 					chartEntry("e2", "2026-01-08", 74),
 					chartEntry("e3", "2026-01-15", 73),
 				]}
-				photos={[
-					{
-						id: "p1",
-						s3Key: "users/user-a/photos/p1.jpg",
-						takenOn: "2026-01-08",
-						weightEntryId: null,
-						angle: null,
-						note: null,
-						contentType: "image/jpeg",
-						sizeBytes: 100,
-						createdAt: "2026-01-08T00:00:00.000Z",
-						url: "https://signed.example/p1",
-					},
-				]}
+				photoDays={[{ date: "2026-01-08", count: 1, firstPhotoId: "p1" }]}
 				goal={null}
 				unit="KG"
 				onPhotoDayClick={onPhotoDayClick}
@@ -431,14 +481,55 @@ describe("WeightChart", () => {
 		expect(marker).toHaveAttribute("tabindex", "0");
 		expect(marker).toHaveClass("chart-photo-marker");
 		fireEvent.keyDown(marker, { key: "Enter" });
-		expect(onPhotoDayClick).toHaveBeenCalledWith(
-			"2026-01-08",
-			expect.any(Array),
+		expect(onPhotoDayClick).toHaveBeenCalledWith("2026-01-08");
+	});
+
+	it("does not count photo-only days as logged weights", () => {
+		render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-08", 78),
+				]}
+				photoDays={[{ date: "2026-01-10", count: 2, firstPhotoId: "p1" }]}
+				goal={null}
+				unit="KG"
+				onPhotoDayClick={vi.fn()}
+			/>,
 		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			screen.getByText("Not enough data in this range."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", {
+				name: "Show photos from January 10, 2026",
+			}),
+		).toBeInTheDocument();
+	});
+
+	it("opens a photo day from the non-SVG buttons", () => {
+		const onPhotoDayClick = vi.fn();
+		render(
+			<WeightChart
+				entries={averageEntries}
+				photoDays={[{ date: "2026-01-02", count: 1, firstPhotoId: "p1" }]}
+				goal={null}
+				unit="KG"
+				onPhotoDayClick={onPhotoDayClick}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Open photos from January 2, 2026" }),
+		);
+
+		expect(onPhotoDayClick).toHaveBeenCalledWith("2026-01-02");
 	});
 
 	it("shows an empty state without data", () => {
-		render(<WeightChart entries={[]} photos={[]} goal={null} unit="KG" />);
+		render(<WeightChart entries={[]} photoDays={[]} goal={null} unit="KG" />);
 		expect(
 			screen.getByText("Add a weight entry to see your trend."),
 		).toBeInTheDocument();

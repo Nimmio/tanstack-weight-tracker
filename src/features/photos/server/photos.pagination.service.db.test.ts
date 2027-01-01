@@ -14,19 +14,8 @@ const s3 = vi.hoisted(() => ({
 	readHeader: vi.fn(),
 }));
 
-vi.mock("#/lib/s3", () => ({
-	MAX_PHOTO_BYTES: 10 * 1024 * 1024,
-	MAX_PHOTOS_PER_USER: 200,
-	MAX_BYTES_PER_USER: 500 * 1024 * 1024,
-	ALLOWED_PHOTO_TYPES: {
-		"image/jpeg": "jpg",
-		"image/png": "png",
-		"image/webp": "webp",
-		"image/heic": "heic",
-	},
-	isUserPhotoKey: () => true,
-	assertUploadablePhoto: (contentType: string) => contentType,
-	PENDING_UPLOAD_TTL_SECONDS: 15 * 60,
+vi.mock("#/lib/s3", async () => ({
+	...(await vi.importActual<typeof import("#/lib/s3-keys")>("#/lib/s3-keys")),
 	headPhotoObject: s3.head,
 	readPhotoHeader: s3.readHeader,
 	deleteObject: s3.delete,
@@ -294,5 +283,43 @@ describe("paginated photo service", () => {
 			},
 		]);
 		expect(s3.presignGet).not.toHaveBeenCalled();
+	});
+
+	it("fills thumbUrl in every function that returns photo URLs", async () => {
+		const uuid = "11111111-1111-4111-8111-111111111111";
+		const thumbKey = `users/user-a/photos/${uuid}.thumb.webp`;
+		for (const id of ["with", "without", "malformed"]) {
+			await seedPhoto(userId, {
+				id,
+				takenOn: "2026-01-01",
+				createdAt: "2026-01-01T10:00:00.000Z",
+			});
+		}
+		await prisma.photo.update({ where: { id: "with" }, data: { thumbKey } });
+		await prisma.photo.update({
+			where: { id: "malformed" },
+			data: { thumbKey: `users/user-b/photos/${uuid}.thumb.webp` },
+		});
+
+		const lists = [
+			(await listPhotosPageForUser(userId, {})).items,
+			await listPhotosForDayForUser(userId, { date: "2026-01-01" }),
+			await Promise.all(
+				["with", "without", "malformed"].map((id) =>
+					getPhotoForUser(userId, id),
+				),
+			),
+		];
+		for (const photos of lists) {
+			const thumbs = Object.fromEntries(
+				photos.map((photo) => [photo.id, photo.thumbUrl]),
+			);
+			expect(thumbs).toEqual({
+				with: `https://signed.example/${thumbKey}`,
+				without: null,
+				malformed: null,
+			});
+			for (const photo of photos) expect(photo).not.toHaveProperty("thumbKey");
+		}
 	});
 });

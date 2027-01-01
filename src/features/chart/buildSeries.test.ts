@@ -9,8 +9,8 @@ describe("buildSeries", () => {
 				{ date: "2026-01-01", weightKg: 73 },
 			],
 			[
-				{ id: "p1", takenOn: "2026-01-02" },
-				{ id: "p2", takenOn: "2026-01-01" },
+				{ date: "2026-01-02", count: 1 },
+				{ date: "2026-01-01", count: 2 },
 			],
 		);
 
@@ -19,22 +19,17 @@ describe("buildSeries", () => {
 			"2026-01-02",
 			"2026-01-03",
 		]);
-		expect(series[0]).toMatchObject({ weightKg: 73, photos: [{ id: "p2" }] });
-		expect(series[1]).toMatchObject({ weightKg: null, photos: [{ id: "p1" }] });
-		expect(series[2]).toMatchObject({ weightKg: 71, photos: [] });
-	});
-
-	it("groups multiple photos on the same day", () => {
-		const series = buildSeries(
-			[],
-			[
-				{ id: "b", takenOn: "2026-01-01" },
-				{ id: "a", takenOn: "2026-01-01" },
-			],
-		);
-
-		expect(series).toHaveLength(1);
-		expect(series[0].photos.map((photo) => photo.id)).toEqual(["a", "b"]);
+		expect(series[0]).toMatchObject({
+			weightKg: 73,
+			hasWeight: true,
+			photoCount: 2,
+		});
+		expect(series[1]).toMatchObject({
+			weightKg: null,
+			hasWeight: false,
+			photoCount: 1,
+		});
+		expect(series[2]).toMatchObject({ weightKg: 71, photoCount: 0 });
 	});
 
 	it("carries the entry note for tooltips", () => {
@@ -53,7 +48,7 @@ describe("buildSeries", () => {
 				{ date: "2026-01-02", weightKg: 78 },
 				{ date: "2026-01-03", weightKg: 76 },
 			],
-			[{ id: "p1", takenOn: "2026-01-04" }],
+			[{ date: "2026-01-04", count: 1 }],
 		);
 
 		expect(series.map((point) => point.avgKg)).toEqual([null, null, 78, 78]);
@@ -76,8 +71,8 @@ describe("buildSeries", () => {
 	});
 
 	it("does not mutate the inputs", () => {
-		const photos = [{ id: "p1", takenOn: "2026-01-01" }];
-		buildSeries([], photos);
-		expect(photos).toEqual([{ id: "p1", takenOn: "2026-01-01" }]);
+		const days = [{ date: "2026-01-01", count: 1 }];
+		buildSeries([{ date: "2026-01-01", weightKg: 70 }], days);
+		expect(days).toEqual([{ date: "2026-01-01", count: 1 }]);
 	});
 });

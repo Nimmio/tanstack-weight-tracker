@@ -25,6 +25,13 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 		timeout: 10_000,
 	});
 
+	// The grid must show the generated WebP derivative, served by real S3.
+	const thumbnail = page.getByRole("img", { name: /Progress on/ });
+	await expect(thumbnail).toHaveAttribute("src", /\.thumb\.webp/);
+	await expect
+		.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add photo/ }).click();
 	await page.locator("#photo-file").setInputFiles(photo);

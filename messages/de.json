@@ -265,6 +265,7 @@
   "delete_photo_title": "Dieses Foto löschen?",
   "delete_photo_description": "Das Foto wird aus der Galerie und dem Objektspeicher entfernt.",
   "photo_deleted": "Foto gelöscht",
+  "photo_unavailable": "Dieses Foto ist nicht mehr verfügbar.",
   "delete_photo_error": "Foto konnte nicht gelöscht werden",
   "new_date": "Neues Datum",
   "auth_brand_tagline": "Verfolge deinen Fortschritt privat",
@@ -293,6 +294,7 @@
   "delete_entry_error": "Eintrag konnte nicht gelöscht werden",
   "delete_entry_with_photos_title": "Eintrag mit Fotos löschen?",
   "delete_entry_with_photos_description": "Der Eintrag wird gelöscht. Die Fotos bleiben in deiner Galerie und können beim Rückgängigmachen wieder verknüpft werden.",
+  "delete_entry_photos_unknown_description": "Wir konnten nicht prüfen, ob Fotos mit diesem Eintrag verknüpft sind. Wenn du ihn löschst, bleiben seine Fotos in der Galerie, lassen sich beim Rückgängigmachen aber nicht wieder verknüpfen.",
   "edit_entry_aria": "Eintrag vom {date} bearbeiten",
   "delete_entry_aria": "Eintrag vom {date} löschen",
   "entry_photo_failed": "Eintrag gespeichert, aber das Foto ist fehlgeschlagen: {message}",
@@ -327,6 +329,10 @@
   "not_found_title": "Seite nicht gefunden",
   "not_found_body": "Die angeforderte Seite existiert nicht.",
   "photo_on_day_single": "1 Foto an diesem Tag",
+  "photo_open_full_size": "Foto {index} von {total}: in voller Größe öffnen (öffnet in einem neuen Tab)",
+  "goal_unavailable": "Nicht verfügbar",
+  "photo_day_empty": "Keine Fotos an diesem Tag",
+  "photo_days_error": "Die Fototage konnten nicht geladen werden.",
   "skip_to_content": "Zum Inhalt springen",
   "history": "Verlauf",
   "filter_month": "Monat",
@@ -344,6 +350,16 @@
       "match": {
         "countPlural=one": "{count} Eintrag geladen",
         "countPlural=*": "{count} Einträge geladen"
+      }
+    }
+  ],
+  "photos_loaded": [
+    {
+      "declarations": ["local countPlural = count:plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Foto geladen",
+        "countPlural=*": "{count} Fotos geladen"
       }
     }
   ],

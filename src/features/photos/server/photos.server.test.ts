@@ -45,7 +45,6 @@ vi.mock("#/lib/limits", async (importOriginal) => {
 });
 vi.mock("./photos.service", () => ({
 	confirmUploadForUser: mocks.confirmUploadForUser,
-	listPhotosForUser: vi.fn(),
 	relinkPhotosForUser: vi.fn(),
 	removePhotoForUser: vi.fn(),
 	requestUploadForUser: vi.fn(),

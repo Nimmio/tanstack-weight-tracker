@@ -207,6 +207,7 @@ npm run db:studio       # Prisma Studio
 npm run infra:up        # Docker services and one-shot bucket setup
 npm run infra:down      # stop Docker services
 npm run photos:cleanup  # delete unconfirmed S3 objects older than 24 hours
+npm run photos:backfill-thumbs  # create thumbnails for photos without one
 ```
 
 Integration tests push the Prisma schema to `TEST_DATABASE_URL` before running
@@ -223,9 +224,29 @@ It creates objects under a throwaway `users/s3-integration-*` prefix and deletes
 them afterwards.
 
 `npm run photos:cleanup` removes objects under `users/` that are older than 24
-hours and have no `photo` row, covering uploads that were started but never
-confirmed. In production, run it from cron (for example nightly):
+hours and are not referenced by a `photo` row as original or thumbnail, covering
+uploads that were started but never confirmed. In production, run it from cron
+(for example nightly):
 `ORPHAN_PHOTO_MAX_AGE_HOURS=24 npm run photos:cleanup`.
+
+### Photo thumbnails
+
+When an upload is confirmed, the server renders a WebP thumbnail (at most
+480x640, upright, without metadata) with `sharp` and stores it next to the
+original as `users/{userId}/photos/{uuid}.thumb.webp`. This is best effort: if it
+fails, the error is logged and the photo is shown with its original. This is the
+expected result for HEIC files: according to the `sharp` documentation they need
+a custom libvips build. Thumbnails do not count towards the storage quota and are not part of the data export.
+
+Photos uploaded before this feature, or whose thumbnail failed, are handled by
+`npm run photos:backfill-thumbs`. Run it once after deploying the
+`photo_thumb_key` migration. It processes one photo at a time, skips photos that
+already have a thumbnail, and can be stopped and started again at any time.
+Photos that fail are logged and counted in the summary, and the exit code is 1
+if there were any. Do not run it at the same time as `photos:cleanup`.
+
+Deploy this version before the next scheduled `photos:cleanup`: older versions of
+that script do not know thumbnails and delete them as orphans.
 
 ## Releases
 
@@ -268,8 +289,8 @@ authenticated `userId` as its first argument.
   per user and date.
 - `Goal` — goal phases per user (type, status, band and target weights,
   optional target date), with at most one active phase.
-- `Photo` — private S3 key, `takenOn` date, angle/note, optional link to a
-  weight entry (indexed by `weightEntryId`).
+- `Photo` — private S3 key, optional thumbnail key, `takenOn` date, angle/note,
+  optional link to a weight entry (indexed by `weightEntryId`).
 - `Measurement` — waist/chest/hip/neck/body-fat readings, unique per user, date
   and type.
 - `PendingUpload`, `ReminderSetting`, `RateLimit` — unfinished uploads,

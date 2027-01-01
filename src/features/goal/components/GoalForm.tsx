@@ -6,7 +6,7 @@ import { Label } from "#/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useMediaQuery } from "#/hooks/use-media-query";
-import { parseIsoDate, todayIso } from "#/lib/dates";
+import { daysBetweenIso, todayIso } from "#/lib/dates";
 import { formatNumber } from "#/lib/format";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
@@ -101,13 +101,7 @@ export function GoalForm({
 	}, [finePointer]);
 
 	const target = Number(targetWeight.replace(",", "."));
-	const days = targetDate
-		? Math.ceil(
-				(parseIsoDate(targetDate).getTime() -
-					parseIsoDate(todayIso()).getTime()) /
-					(24 * 60 * 60 * 1000),
-			)
-		: null;
+	const days = targetDate ? daysBetweenIso(todayIso(), targetDate) : null;
 	const rateKgPerWeek =
 		currentWeightKg !== undefined &&
 		Number.isFinite(target) &&

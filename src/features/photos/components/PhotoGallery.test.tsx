@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
 	query: {
 		isError: false,
 	},
+	/** Stable per photo array, like cached query data. */
+	pages: new WeakMap<object, Map<string, unknown>>(),
 	photos: [] as TestPhoto[],
 }));
 
@@ -59,11 +61,39 @@ const photos: TestPhoto[] = [
 ];
 
 vi.mock("../queries", () => ({
-	usePhotos: () => ({
-		data: mocks.photos,
-		isLoading: false,
-		isError: mocks.query.isError,
-		refetch: mocks.refetch,
+	usePhotosPage: ({ angle }: { angle?: string } = {}) => {
+		const cache = mocks.pages.get(mocks.photos) ?? new Map();
+		mocks.pages.set(mocks.photos, cache);
+		const key = angle ?? "ALL";
+		if (!cache.has(key)) {
+			cache.set(key, {
+				pages: [
+					{
+						items: mocks.photos.filter(
+							(photo) => !angle || (photo.angle ?? "NONE") === angle,
+						),
+						nextCursor: null,
+					},
+				],
+			});
+		}
+		return {
+			data: mocks.query.isError ? undefined : cache.get(key),
+			isPending: false,
+			isFetching: false,
+			isError: mocks.query.isError,
+			isFetchNextPageError: false,
+			hasNextPage: false,
+			fetchNextPage: vi.fn(),
+			refetch: mocks.refetch,
+		};
+	},
+	usePhotoPickerOptions: () => ({ data: mocks.photos }),
+	usePhoto: () => ({
+		data: undefined,
+		error: null,
+		isFetching: false,
+		refetch: vi.fn(),
 	}),
 	useUpdatePhotoDate: () => ({
 		mutateAsync: mocks.update,
@@ -84,7 +114,7 @@ describe("PhotoGallery", () => {
 	beforeEach(() => {
 		mocks.update.mockReset();
 		mocks.remove.mockReset();
-		mocks.refetch.mockReset();
+		mocks.refetch.mockReset().mockResolvedValue(undefined);
 		mocks.query.isError = false;
 		mocks.photos = photos.map((photo) => ({ ...photo }));
 	});
