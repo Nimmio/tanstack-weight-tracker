@@ -19,6 +19,7 @@ import {
 	updateHeightForUser,
 	updateLocaleForUser,
 	updateSettingsForUser,
+	updateTimezoneForUser,
 	updateWeeklySummaryForUser,
 } from "#/features/settings/server/settings.repo";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
@@ -36,6 +37,7 @@ describe("collectExportData", () => {
 		await updateSettingsForUser(userA.id, { weightUnit: "LB" });
 		await updateHeightForUser(userA.id, 172);
 		await updateLocaleForUser(userA.id, "de");
+		await updateTimezoneForUser(userA.id, "Europe/Berlin");
 		await updateWeeklySummaryForUser(userA.id, true);
 		await upsertGoalForUser(userA.id, {
 			targetWeightKg: 70,
@@ -91,6 +93,7 @@ describe("collectExportData", () => {
 			weightUnit: "LB",
 			heightCm: 172,
 			locale: "de",
+			timezone: "Europe/Berlin",
 			weeklySummary: true,
 		});
 		expect(data.json.goal).toMatchObject({

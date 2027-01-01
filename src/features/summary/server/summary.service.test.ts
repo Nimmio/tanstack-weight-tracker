@@ -6,6 +6,7 @@ import { currentStreak } from "#/features/progress/streak";
 import { updateReminderSetting } from "#/features/reminders/server/reminders.repo";
 import {
 	updateLocaleForUser,
+	updateTimezoneForUser,
 	updateWeeklySummaryForUser,
 } from "#/features/settings/server/settings.repo";
 import { createWeightEntry } from "#/features/weights/server/weights.repo";
@@ -266,6 +267,71 @@ describe("weekly summary emails", () => {
 		const result = await sendWeeklySummaries(sundayUtc);
 
 		expect(result).toEqual({ sent: 1, skipped: 0, failed: 0 });
+	});
+
+	it("uses the settings timezone without a reminder setting", async () => {
+		const auckland = await setupUser("auckland@example.com");
+		const losAngeles = await setupUser("la@example.com");
+		await updateTimezoneForUser(auckland.id, "Pacific/Auckland");
+		await updateTimezoneForUser(losAngeles.id, "America/Los_Angeles");
+		await createWeightEntry(auckland.id, {
+			date: "2026-01-09",
+			weightKg: 80,
+		});
+		await createWeightEntry(losAngeles.id, {
+			date: "2026-01-09",
+			weightKg: 80,
+		});
+		// Sunday 23:30 UTC is already Monday 12:30 in Auckland, still Sunday in LA.
+		const sundayUtc = new Date("2026-01-11T23:30:00.000Z");
+
+		const result = await sendWeeklySummaries(sundayUtc);
+
+		expect(result).toEqual({ sent: 1, skipped: 1, failed: 0 });
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { to: string };
+		expect(mail.to).toBe("auckland@example.com");
+	});
+
+	it("prefers the settings timezone over the reminder timezone", async () => {
+		const user = await setupUser();
+		await updateTimezoneForUser(user.id, "America/Los_Angeles");
+		await updateReminderSetting(user.id, {
+			enabled: false,
+			timeOfDay: "09:00",
+			weekdays: [1, 2, 3, 4, 5, 6, 7],
+			timezone: "Pacific/Auckland",
+			channel: "EMAIL",
+		});
+		await createWeightEntry(user.id, { date: "2026-01-09", weightKg: 80 });
+		// Monday in Auckland but still Sunday in Los Angeles.
+		const sundayUtc = new Date("2026-01-11T23:30:00.000Z");
+
+		const result = await sendWeeklySummaries(sundayUtc);
+
+		expect(result).toEqual({ sent: 0, skipped: 1, failed: 0 });
+		expect(mocks.sendEmail).not.toHaveBeenCalled();
+	});
+
+	it("falls back to the reminder timezone and then UTC", async () => {
+		const tokyo = await setupUser("tokyo@example.com");
+		const utcUser = await setupUser("utc@example.com");
+		await updateReminderSetting(tokyo.id, {
+			enabled: false,
+			timeOfDay: "09:00",
+			weekdays: [1, 2, 3, 4, 5, 6, 7],
+			timezone: "Asia/Tokyo",
+			channel: "EMAIL",
+		});
+		await createWeightEntry(tokyo.id, { date: "2026-01-09", weightKg: 80 });
+		await createWeightEntry(utcUser.id, { date: "2026-01-09", weightKg: 80 });
+		// Sunday 23:30 UTC: Monday in Tokyo, still Sunday in UTC.
+		const sundayUtc = new Date("2026-01-11T23:30:00.000Z");
+
+		const result = await sendWeeklySummaries(sundayUtc);
+
+		expect(result).toEqual({ sent: 1, skipped: 1, failed: 0 });
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { to: string };
+		expect(mail.to).toBe("tokyo@example.com");
 	});
 
 	it("limits concurrent sends while isolating failures", async () => {

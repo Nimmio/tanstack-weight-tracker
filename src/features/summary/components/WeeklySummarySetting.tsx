@@ -30,10 +30,22 @@ export function WeeklySummarySetting({
 		setEnabled(initialEnabled);
 	}, [initialEnabled]);
 
+	// Best effort: a missing browser timezone must not block saving the opt-in.
+	let browserTimezone: string | undefined;
+	try {
+		browserTimezone =
+			Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+	} catch {
+		browserTimezone = undefined;
+	}
+
 	const toggle = async (checked: boolean) => {
 		setEnabled(checked);
 		try {
-			await mutation.mutateAsync({ weeklySummary: checked });
+			await mutation.mutateAsync({
+				weeklySummary: checked,
+				...(browserTimezone ? { timezone: browserTimezone } : {}),
+			});
 			toast.success(m.saved());
 		} catch {
 			setEnabled(!checked);
@@ -51,6 +63,11 @@ export function WeeklySummarySetting({
 			<CardContent className="space-y-3">
 				<p className="text-sm text-muted-foreground">
 					{m.weekly_summary_description()}
+				</p>
+				<p className="text-xs text-muted-foreground">
+					{m.weekly_summary_timezone_hint({
+						timezone: browserTimezone ?? "UTC",
+					})}
 				</p>
 				{!emailConfigured ? (
 					<p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">

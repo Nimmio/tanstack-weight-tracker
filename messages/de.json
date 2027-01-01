@@ -115,6 +115,7 @@
   "weekly_summary_description": "Erhalte jeden Montag eine Textzusammenfassung der letzten Woche per E-Mail.",
   "weekly_summary_label": "Wochenübersicht per E-Mail",
   "weekly_summary_email_not_configured": "E-Mail ist auf diesem Server nicht eingerichtet, daher können Wochenübersichten erst gesendet werden, wenn der Administrator SMTP einrichtet.",
+  "weekly_summary_timezone_hint": "Zusammenfassungen werden am Montag in deiner Zeitzone ({timezone}) gesendet.",
   "progress": "Fortschritt",
   "not_set": "Nicht gesetzt",
   "not_enough_data": "Nicht genug Daten",

@@ -115,6 +115,7 @@
   "weekly_summary_description": "Get a plain-text email summary of last week every Monday.",
   "weekly_summary_label": "Weekly summary email",
   "weekly_summary_email_not_configured": "Email is not configured on this server, so weekly summaries cannot be sent until the administrator sets up SMTP.",
+  "weekly_summary_timezone_hint": "Summaries are sent on Monday in your timezone ({timezone}).",
   "progress": "Progress",
   "not_set": "Not set",
   "not_enough_data": "Not enough data",

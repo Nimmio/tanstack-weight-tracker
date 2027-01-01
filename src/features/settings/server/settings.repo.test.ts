@@ -7,6 +7,7 @@ import {
 	updateHeightForUser,
 	updateLocaleForUser,
 	updateSettingsForUser,
+	updateTimezoneForUser,
 } from "./settings.repo";
 
 describe("settings repository", () => {
@@ -42,6 +43,22 @@ describe("settings repository", () => {
 		const other = await createTestUser({ email: "other@example.com" });
 		expect((await initializeSettingsLocale(other.id, "de")).locale).toBe("de");
 		expect((await getOrCreateSettings(other.id)).locale).toBe("de");
+	});
+
+	it("stores and updates the user's timezone, defaulting to null", async () => {
+		const user = await createTestUser();
+
+		expect((await getOrCreateSettings(user.id)).timezone).toBeNull();
+		expect(
+			(await updateTimezoneForUser(user.id, "Europe/Berlin")).timezone,
+		).toBe("Europe/Berlin");
+		expect((await getOrCreateSettings(user.id)).timezone).toBe("Europe/Berlin");
+
+		const other = await createTestUser({ email: "tz@example.com" });
+		expect(
+			(await updateTimezoneForUser(other.id, "Pacific/Auckland")).timezone,
+		).toBe("Pacific/Auckland");
+		expect((await getOrCreateSettings(user.id)).timezone).toBe("Europe/Berlin");
 	});
 
 	it("initializes signup locale without overwriting existing settings", async () => {

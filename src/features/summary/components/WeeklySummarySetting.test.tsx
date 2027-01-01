@@ -19,6 +19,8 @@ vi.mock("sonner", () => ({
 	toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
 describe("WeeklySummarySetting", () => {
 	beforeEach(() => {
 		mocks.update.mockReset();
@@ -37,10 +39,23 @@ describe("WeeklySummarySetting", () => {
 		fireEvent.click(toggle);
 
 		await waitFor(() => {
-			expect(mocks.update).toHaveBeenCalledWith({ weeklySummary: true });
+			expect(mocks.update).toHaveBeenCalledWith({
+				weeklySummary: true,
+				timezone,
+			});
 		});
 		expect(toggle).toBeChecked();
 		expect(mocks.toastSuccess).toHaveBeenCalledWith("Saved");
+	});
+
+	it("shows which timezone the summary is sent in", () => {
+		render(<WeeklySummarySetting initialEnabled={false} emailConfigured />);
+
+		expect(
+			screen.getByText(
+				`Summaries are sent on Monday in your timezone (${timezone}).`,
+			),
+		).toBeInTheDocument();
 	});
 
 	it("explains when email is not configured", () => {

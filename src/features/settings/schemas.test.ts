@@ -5,8 +5,10 @@ import {
 	localeSchema,
 	nameSchema,
 	normalizeLocale,
+	timezoneSchema,
 	updateHeightSchema,
 	updateLocaleSchema,
+	updateWeeklySummarySchema,
 } from "./schemas";
 
 describe("nameSchema", () => {
@@ -59,5 +61,35 @@ describe("locale schemas", () => {
 		expect(normalizeLocale("en")).toBe("en");
 		expect(normalizeLocale("fr")).toBe("en");
 		expect(normalizeLocale(null)).toBe("en");
+	});
+});
+
+describe("timezone schema", () => {
+	it("accepts valid IANA timezone names and trims them", () => {
+		expect(timezoneSchema.parse(" Europe/Berlin ")).toBe("Europe/Berlin");
+		expect(timezoneSchema.safeParse("Pacific/Auckland").success).toBe(true);
+	});
+
+	it("rejects empty and invalid timezone names", () => {
+		expect(timezoneSchema.safeParse("").success).toBe(false);
+		expect(timezoneSchema.safeParse("Mars/Olympus").success).toBe(false);
+	});
+
+	it("accepts weekly summary updates with or without a timezone", () => {
+		expect(
+			updateWeeklySummarySchema.safeParse({ weeklySummary: true }).success,
+		).toBe(true);
+		expect(
+			updateWeeklySummarySchema.safeParse({
+				weeklySummary: true,
+				timezone: "America/Los_Angeles",
+			}).success,
+		).toBe(true);
+		expect(
+			updateWeeklySummarySchema.safeParse({
+				weeklySummary: true,
+				timezone: "Not/AZone",
+			}).success,
+		).toBe(false);
 	});
 });

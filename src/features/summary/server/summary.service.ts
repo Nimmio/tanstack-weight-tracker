@@ -392,6 +392,7 @@ export async function sendWeeklySummaries(
 			userId: true,
 			weightUnit: true,
 			locale: true,
+			timezone: true,
 			lastSummarySentOn: true,
 			user: {
 				select: {
@@ -414,10 +415,10 @@ export async function sendWeeklySummaries(
 	const candidates: SummaryCandidate[] = [];
 	for (const row of rows) {
 		try {
-			// The reminder settings row captures the browser's IANA timezone when
-			// reminders are saved. Users who never saved reminders have no stored
-			// timezone in UserSettings, so they receive the summary on UTC Monday.
-			const timezone = row.user.reminderSetting?.timezone ?? "UTC";
+			// Prefer the timezone stored when weekly summaries (or reminders) were
+			// saved. Legacy users without either fall back to UTC Monday.
+			const timezone =
+				row.timezone ?? row.user.reminderSetting?.timezone ?? "UTC";
 			let localDate: string;
 			try {
 				localDate = localDateInTimeZone(now, timezone);

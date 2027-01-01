@@ -81,6 +81,21 @@ export async function updateWeeklySummaryForUser(
 }
 
 /**
+ * Persists a user's IANA timezone, creating settings on first save.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param timezone - Validated IANA timezone name.
+ * @returns The updated settings.
+ */
+export async function updateTimezoneForUser(userId: string, timezone: string) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: { timezone },
+		create: { userId, timezone },
+	});
+}
+
+/**
  * Persists a user's language preference, creating settings on first save.
  *
  * @param userId - The authenticated user's ID.

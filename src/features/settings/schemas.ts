@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_NAME_LENGTH } from "#/features/auth/schemas";
+import { isValidTimeZone } from "#/features/reminders/schemas";
 import { locales } from "#/paraglide/runtime";
 
 /** Validate a trimmed account display name. */
@@ -30,9 +31,19 @@ export const updateHeightSchema = z.object({
 	heightCm: heightCmSchema.nullable(),
 });
 
+/** IANA timezone name accepted by Intl, stored for weekly summary scheduling. */
+export const timezoneSchema = z
+	.string()
+	.trim()
+	.min(1, "Enter a timezone")
+	.max(100)
+	.refine(isValidTimeZone, "Enter a valid timezone");
+
 /** Validation for opting into or out of weekly summary emails. */
 export const updateWeeklySummarySchema = z.object({
 	weeklySummary: z.boolean(),
+	// Optional so older clients keep working; the UI sends the browser timezone.
+	timezone: timezoneSchema.optional(),
 });
 
 /** Supported UI and email locales, derived from the Paraglide project. */

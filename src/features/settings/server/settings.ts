@@ -15,6 +15,7 @@ import {
 	updateSettingsForUser,
 	updateWeeklySummaryForUser,
 } from "./settings.repo";
+import { persistTimezoneBestEffort } from "./timezone";
 
 /** Server function that returns the current user's settings. */
 export const getSettings = createServerFn({ method: "GET" })
@@ -53,6 +54,7 @@ export const updateWeeklySummary = createServerFn({ method: "POST" })
 			data.weeklySummary,
 		);
 		await persistLocaleFromRequest(user.id);
+		await persistTimezoneBestEffort(user.id, data.timezone);
 		return settings;
 	});
 

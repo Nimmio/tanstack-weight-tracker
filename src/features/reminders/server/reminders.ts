@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { persistLocaleFromRequest } from "#/features/settings/server/locale";
+import { persistTimezoneBestEffort } from "#/features/settings/server/timezone";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import { saveReminderSchema } from "../schemas";
@@ -21,5 +22,6 @@ export const saveReminder = createServerFn({ method: "POST" })
 		const user = await requireUser();
 		const saved = await saveReminderForUser(user.id, data);
 		await persistLocaleFromRequest(user.id);
+		await persistTimezoneBestEffort(user.id, data.timezone);
 		return saved;
 	});
