@@ -63,6 +63,7 @@ const renderStats = (
 		unit?: "KG" | "LB";
 		maintaining?: boolean;
 		heightCm?: number | null;
+		showStreak?: boolean;
 	} = {},
 ) => {
 	const onOpenGoal = vi.fn();
@@ -77,6 +78,7 @@ const renderStats = (
 			onMaintainWeight={onMaintainWeight}
 			maintaining={overrides.maintaining}
 			heightCm={overrides.heightCm}
+			showStreak={overrides.showStreak}
 		/>,
 	);
 	return { onOpenGoal, onMaintainWeight };
@@ -313,6 +315,15 @@ describe("StatsCards", () => {
 		expect(screen.getByText("Streak")).toBeInTheDocument();
 		expect(screen.getByText("2 days")).toBeInTheDocument();
 		expect(screen.getByText("2 of 7 days logged")).toBeInTheDocument();
+	});
+
+	it("hides the streak card when switched off", () => {
+		renderStats({
+			entries: [entry("2026-01-14", 80), entry("2026-01-15", 79)],
+			showStreak: false,
+		});
+
+		expect(screen.queryByText("Streak")).not.toBeInTheDocument();
 	});
 
 	it("hides the streak card for new users", () => {

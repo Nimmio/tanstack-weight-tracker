@@ -67,6 +67,7 @@ const mocks = vi.hoisted(() => ({
 		data: undefined,
 		refetch: vi.fn(),
 	} as RecentPhotosMock,
+	sections: {} as Record<string, boolean>,
 	upsert: vi.fn(),
 	startNew: vi.fn(),
 	openAddPhotoDialog: vi.fn(),
@@ -120,7 +121,7 @@ vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
 	useSettings: () => ({
 		...mocks.settings,
-		data: { weightUnit: "KG", heightCm: null },
+		data: { weightUnit: "KG", heightCm: 175, ...mocks.sections },
 	}),
 }));
 vi.mock("#/features/goal/components/GoalDialog", () => ({
@@ -141,13 +142,19 @@ vi.mock("#/features/progress/components/StatsCards", () => ({
 	StatsCards: ({
 		goalStatus,
 		onMaintainWeight,
+		heightCm,
+		showStreak,
 	}: {
 		goalStatus: string;
+		heightCm: number | null;
+		showStreak: boolean;
 		onMaintainWeight: (weightKg: number) => void;
 	}) => (
 		<div>
 			<span>Stats cards</span>
 			<span>Goal status: {goalStatus}</span>
+			{heightCm === null ? null : <span>BMI height</span>}
+			{showStreak ? <span>Streak</span> : null}
 			<button type="button" onClick={() => onMaintainWeight(72)}>
 				Maintain weight
 			</button>
@@ -155,6 +162,9 @@ vi.mock("#/features/progress/components/StatsCards", () => ({
 	),
 }));
 
+vi.mock("#/features/summary/components/WeekSummaryCard", () => ({
+	WeekSummaryCard: () => <div>Week summary</div>,
+}));
 vi.mock("sonner", () => ({
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -236,11 +246,37 @@ describe("Dashboard", () => {
 		};
 		mocks.goals = emptyQuery();
 		mocks.settings = emptyQuery();
+		mocks.sections = {};
 		mocks.photoDays = emptyQuery();
 		mocks.recentPhotos = recentPhotosQuery();
 		mocks.upsert.mockReset();
 		mocks.openAddPhotoDialog.mockReset();
 		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
+	});
+
+	it("shows BMI, streak, and the week summary by default", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		render(<Dashboard />);
+
+		expect(screen.getByText("BMI height")).toBeInTheDocument();
+		expect(screen.getByText("Streak")).toBeInTheDocument();
+		expect(screen.getByText("Week summary")).toBeInTheDocument();
+	});
+
+	it("leaves out sections the user has hidden", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.sections = {
+			showBmi: false,
+			showStreak: false,
+			showWeekSummary: false,
+		};
+		render(<Dashboard />);
+
+		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.queryByText("BMI height")).not.toBeInTheDocument();
+		expect(screen.queryByText(/Add your height/)).not.toBeInTheDocument();
+		expect(screen.queryByText("Streak")).not.toBeInTheDocument();
+		expect(screen.queryByText("Week summary")).not.toBeInTheDocument();
 	});
 
 	it("shows a layout skeleton while the core queries load", () => {

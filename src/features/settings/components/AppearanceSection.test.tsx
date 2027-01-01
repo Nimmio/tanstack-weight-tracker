@@ -7,10 +7,13 @@ const mocks = vi.hoisted(() => ({
 	setThemeMode: vi.fn(),
 	updateUnit: vi.fn(),
 	updateLocale: vi.fn(),
+	showBmi: true,
 }));
 
 vi.mock("#/features/settings/queries", () => ({
-	useSettings: () => ({ data: { heightCm: 175, weightUnit: "KG" } }),
+	useSettings: () => ({
+		data: { heightCm: 175, weightUnit: "KG", showBmi: mocks.showBmi },
+	}),
 	useWeightUnit: () => "KG",
 	useUpdateWeightUnit: () => ({
 		mutate: mocks.updateUnit,
@@ -67,6 +70,17 @@ describe("AppearanceSection", () => {
 		mocks.setThemeMode.mockReset();
 		mocks.updateUnit.mockReset();
 		mocks.updateLocale.mockReset();
+		mocks.showBmi = true;
+	});
+
+	it("asks for the height only while the BMI is shown", () => {
+		const { unmount } = render(<AppearanceSection />);
+		expect(screen.getByText("Height form")).toBeInTheDocument();
+		unmount();
+
+		mocks.showBmi = false;
+		render(<AppearanceSection />);
+		expect(screen.queryByText("Height form")).not.toBeInTheDocument();
 	});
 
 	it("renders a titled section with all appearance controls", () => {

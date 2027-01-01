@@ -650,5 +650,11 @@
   "import_existing_skip": "Überspringen",
   "import_existing_replace": "Ersetzen",
   "import_existing_skip_hint": "Deine gespeicherten Einträge bleiben unverändert.",
-  "import_existing_replace_hint": "Ersetzen überschreibt die Gewichte, die du für diese Tage schon gespeichert hast. Das lässt sich nicht rückgängig machen. Fotos bleiben erhalten, Notizen auch, sofern die Datei keine neue enthält."
+  "import_existing_replace_hint": "Ersetzen überschreibt die Gewichte, die du für diese Tage schon gespeichert hast. Das lässt sich nicht rückgängig machen. Fotos bleiben erhalten, Notizen auch, sofern die Datei keine neue enthält.",
+  "settings_sections_title": "Optionale Bereiche",
+  "settings_sections_description": "Zeige nur, was du nutzt. Beim Ausblenden werden keine Daten gelöscht.",
+  "sections_bmi_hint": "In der Übersicht, sobald du deine Körpergröße eingetragen hast.",
+  "sections_streak_hint": "Wie viele Tage in Folge du dein Gewicht eingetragen hast.",
+  "sections_week_summary_hint": "Rückblick auf die vergangene Woche in der Übersicht.",
+  "sections_measurements_hint": "Taille, Brust, Hüfte, Hals und Körperfett unter deinem Verlauf."
 }

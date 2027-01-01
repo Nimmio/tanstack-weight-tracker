@@ -8,6 +8,7 @@ import {
 	timezoneSchema,
 	updateHeightSchema,
 	updateLocaleSchema,
+	updateSectionsSchema,
 	updateWeeklySummarySchema,
 } from "./schemas";
 
@@ -91,5 +92,19 @@ describe("timezone schema", () => {
 				timezone: "Not/AZone",
 			}).success,
 		).toBe(false);
+	});
+});
+
+describe("updateSectionsSchema", () => {
+	it("accepts single sections and drops unknown fields", () => {
+		expect(
+			updateSectionsSchema.parse({ showBmi: false, userId: "user-b" }),
+		).toEqual({ showBmi: false });
+	});
+
+	it("rejects values that are not boolean", () => {
+		expect(updateSectionsSchema.safeParse({ showBmi: "no" }).success).toBe(
+			false,
+		);
 	});
 });

@@ -21,6 +21,8 @@ type NextStepsCardProps = {
 	entryCount: number;
 	/** Whether the user already has a goal. */
 	hasGoal: boolean;
+	/** Whether to suggest adding the height, which is only used for the BMI. */
+	showHeightStep?: boolean;
 	/** Opens the goal dialog. */
 	onOpenGoal: () => void;
 };
@@ -31,12 +33,14 @@ type NextStepsCardProps = {
  *
  * @param props.entryCount - Current number of weight entries.
  * @param props.hasGoal - Whether a goal exists.
+ * @param props.showHeightStep - Whether to suggest adding the height.
  * @param props.onOpenGoal - Opens the goal dialog from the dashboard.
  * @returns The next-steps card, or null when hidden.
  */
 export function NextStepsCard({
 	entryCount,
 	hasGoal,
+	showHeightStep = true,
 	onOpenGoal,
 }: NextStepsCardProps) {
 	const dismissed = useNextStepsDismissed();
@@ -85,17 +89,19 @@ export function NextStepsCard({
 							{m.set_goal()}
 						</Button>
 					</li>
-					<li className="flex flex-wrap items-center justify-between gap-2">
-						<span>{m.next_steps_height()}</span>
-						<Link
-							to="/settings"
-							hash="appearance"
-							aria-label={`${m.next_steps_open_settings()}: ${m.next_steps_height()}`}
-							className="text-sm font-medium underline"
-						>
-							{m.next_steps_open_settings()}
-						</Link>
-					</li>
+					{showHeightStep ? (
+						<li className="flex flex-wrap items-center justify-between gap-2">
+							<span>{m.next_steps_height()}</span>
+							<Link
+								to="/settings"
+								hash="appearance"
+								aria-label={`${m.next_steps_open_settings()}: ${m.next_steps_height()}`}
+								className="text-sm font-medium underline"
+							>
+								{m.next_steps_open_settings()}
+							</Link>
+						</li>
+					) : null}
 					<li className="flex flex-wrap items-center justify-between gap-2">
 						<span>{m.next_steps_reminder()}</span>
 						<Link

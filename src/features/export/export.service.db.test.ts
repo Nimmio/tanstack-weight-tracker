@@ -97,6 +97,10 @@ describe("collectExportData", () => {
 			locale: "de",
 			timezone: "Europe/Berlin",
 			weeklySummary: true,
+			showMeasurements: false,
+			showBmi: true,
+			showStreak: true,
+			showWeekSummary: true,
 		});
 		expect(data.json.goal).toMatchObject({
 			targetWeightKg: 70,

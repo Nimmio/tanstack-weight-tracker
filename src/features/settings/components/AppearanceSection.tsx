@@ -11,6 +11,7 @@ import { chooseLocale } from "#/lib/locale-preference";
 import { getInitialMode, setThemeMode, type ThemeMode } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
+import { visibleSections } from "../visible-sections";
 import { HeightForm } from "./HeightForm";
 import { SettingsSection } from "./SettingsSection";
 import { UnitToggle } from "./UnitToggle";
@@ -81,17 +82,20 @@ export function AppearanceSection() {
 				</CardContent>
 			</Card>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.height_label()}</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<HeightForm
-						initialHeightCm={settings.data?.heightCm ?? null}
-						unit={unit}
-					/>
-				</CardContent>
-			</Card>
+			{/* The height is only used for the BMI. */}
+			{visibleSections(settings.data).showBmi ? (
+				<Card>
+					<CardHeader>
+						<CardTitle className="text-base">{m.height_label()}</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<HeightForm
+							initialHeightCm={settings.data?.heightCm ?? null}
+							unit={unit}
+						/>
+					</CardContent>
+				</Card>
+			) : null}
 
 			<Card>
 				<CardHeader>

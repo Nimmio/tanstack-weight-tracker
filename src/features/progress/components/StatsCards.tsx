@@ -48,6 +48,8 @@ type StatsCardsProps = {
 	maintaining?: boolean;
 	/** Optional height in centimeters; BMI is hidden when unset. */
 	heightCm?: number | null;
+	/** Whether to show the logging streak. */
+	showStreak?: boolean;
 };
 
 /**
@@ -62,6 +64,7 @@ type StatsCardsProps = {
  * @param props.onMaintainWeight - Starts maintaining the current weight.
  * @param props.maintaining - Whether the maintain action is saving.
  * @param props.heightCm - Optional height in centimeters for BMI.
+ * @param props.showStreak - Whether to show the streak card.
  * @returns The stats grid.
  */
 export function StatsCards({
@@ -73,6 +76,7 @@ export function StatsCards({
 	onMaintainWeight,
 	maintaining = false,
 	heightCm = null,
+	showStreak = true,
 }: StatsCardsProps) {
 	const points = entries.map((entry) => ({
 		date: entry.date,
@@ -110,7 +114,8 @@ export function StatsCards({
 		: null;
 	const showBmi = Boolean(bmiResult && bmiCategoryLabel);
 	const dates = entries.map((entry) => entry.date);
-	const streak = entries.length >= 2 ? currentStreak(dates, today) : null;
+	const streak =
+		showStreak && entries.length >= 2 ? currentStreak(dates, today) : null;
 	const consistency = entries.length >= 2 ? weeklyConsistency(dates, today) : 0;
 
 	const change =

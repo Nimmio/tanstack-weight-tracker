@@ -4,7 +4,8 @@ import { ChunkErrorBoundary } from "#/components/ChunkErrorBoundary";
 import { LoadMore } from "#/components/LoadMore";
 import { Skeleton } from "#/components/ui/skeleton";
 import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
-import { useWeightUnit } from "#/features/settings/queries";
+import { useSettings, useWeightUnit } from "#/features/settings/queries";
+import { visibleSections } from "#/features/settings/visible-sections";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeightMonths, useWeightsPage } from "#/features/weights/queries";
 import { listWeights } from "#/features/weights/server/weights";
@@ -30,6 +31,7 @@ const MeasurementsCard = lazy(() =>
  */
 export function HistoryPage() {
 	const unit = useWeightUnit();
+	const { showMeasurements } = visibleSections(useSettings().data);
 	const [month, setMonth] = useState(ALL_MONTHS);
 	const [newestFirst, setNewestFirst] = useState(true);
 	const [isExporting, setIsExporting] = useState(false);
@@ -116,11 +118,13 @@ export function HistoryPage() {
 					/>
 				</>
 			)}
-			<ChunkErrorBoundary>
-				<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
-					<MeasurementsCard />
-				</Suspense>
-			</ChunkErrorBoundary>
+			{showMeasurements ? (
+				<ChunkErrorBoundary>
+					<Suspense fallback={<Skeleton className="h-[420px] w-full" />}>
+						<MeasurementsCard />
+					</Suspense>
+				</ChunkErrorBoundary>
+			) : null}
 		</main>
 	);
 }

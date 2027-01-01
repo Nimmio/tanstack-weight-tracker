@@ -4,6 +4,7 @@ import { AppearanceSection } from "#/features/settings/components/AppearanceSect
 import { DataAccountSection } from "#/features/settings/components/DataAccountSection";
 import { ProfileSecuritySection } from "#/features/settings/components/ProfileSecuritySection";
 import { RemindersSection } from "#/features/settings/components/RemindersSection";
+import { SectionsSection } from "#/features/settings/components/SectionsSection";
 import { useSettings } from "#/features/settings/queries";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/_authed/settings")({
 });
 
 /**
- * Settings page composed of four titled sections: appearance, reminders,
+ * Settings page composed of titled sections: appearance, optional parts, reminders,
  * profile, and data. All behavior lives inside the section components.
  *
  * @returns The settings page.
@@ -32,6 +33,8 @@ function SettingsPage() {
 			</h1>
 
 			<AppearanceSection />
+
+			<SectionsSection />
 
 			<RemindersSection
 				emailConfigured={emailConfigured}

@@ -1,5 +1,9 @@
 import { prisma } from "#/db";
-import type { AppLocale, UpdateSettingsInput } from "../schemas";
+import type {
+	AppLocale,
+	UpdateSectionsInput,
+	UpdateSettingsInput,
+} from "../schemas";
 
 /**
  * Reads a user's settings without creating anything.
@@ -59,6 +63,24 @@ export async function updateHeightForUser(
 		where: { userId },
 		update: { heightCm },
 		create: { userId, heightCm },
+	});
+}
+
+/**
+ * Shows or hides optional sections for a user. Omitted sections stay unchanged.
+ *
+ * @param userId - The authenticated user's ID.
+ * @param input - Validated visibility flags to change.
+ * @returns The updated settings.
+ */
+export async function updateSectionsForUser(
+	userId: string,
+	input: UpdateSectionsInput,
+) {
+	return prisma.userSettings.upsert({
+		where: { userId },
+		update: input,
+		create: { ...input, userId },
 	});
 }
 

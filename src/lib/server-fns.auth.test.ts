@@ -198,6 +198,11 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		data: { weeklySummary: true },
 	},
 	{
+		name: "settings.updateSections",
+		fn: settings.updateSections as unknown as ProtectedServerFn,
+		data: { showBmi: false },
+	},
+	{
 		name: "settings.updateLocale",
 		fn: settings.updateLocale as unknown as ProtectedServerFn,
 		data: { locale: "en" },

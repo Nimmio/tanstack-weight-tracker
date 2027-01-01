@@ -14,6 +14,7 @@ import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { visibleSections } from "#/features/settings/visible-sections";
 import { WeekSummaryCard } from "#/features/summary/components/WeekSummaryCard";
 import { computeChanges } from "#/features/weights/changes";
 import { WeightTable } from "#/features/weights/components/WeightTable";
@@ -86,6 +87,7 @@ export function Dashboard() {
 	const recentPhotos = useRecentPhotos();
 	const unit = useWeightUnit();
 	const settings = useSettings();
+	const sections = visibleSections(settings.data);
 	const {
 		data: session,
 		error: sessionError,
@@ -202,6 +204,7 @@ export function Dashboard() {
 					<NextStepsCard
 						entryCount={entries.length}
 						hasGoal={goalResolved ? Boolean(goalData) : true}
+						showHeightStep={sections.showBmi}
 						onOpenGoal={() => openGoal()}
 					/>
 					<section aria-labelledby="dashboard-stats-heading">
@@ -218,7 +221,10 @@ export function Dashboard() {
 							onOpenGoal={openGoal}
 							onMaintainWeight={maintainWeight}
 							maintaining={startNewGoal.isPending}
-							heightCm={settings.data?.heightCm ?? null}
+							heightCm={
+								sections.showBmi ? (settings.data?.heightCm ?? null) : null
+							}
+							showStreak={sections.showStreak}
 						/>
 					</section>
 				</>
@@ -250,7 +256,14 @@ export function Dashboard() {
 				</Card>
 			</section>
 
-			<WeekSummaryCard entries={entries} goal={goalData} unit={unit} />
+			{sections.showWeekSummary ? (
+				<WeekSummaryCard
+					entries={entries}
+					goal={goalData}
+					unit={unit}
+					showStreak={sections.showStreak}
+				/>
+			) : null}
 
 			{entries.length > 0 ? (
 				<RecentEntries entries={entries} unit={unit} />

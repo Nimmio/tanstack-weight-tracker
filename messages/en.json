@@ -650,5 +650,11 @@
   "import_existing_skip": "Skip",
   "import_existing_replace": "Replace",
   "import_existing_skip_hint": "Your saved entries stay unchanged.",
-  "import_existing_replace_hint": "Replacing overwrites the weights you already saved for these days. This can't be undone. Photos stay, and so do notes unless the file has a new one."
+  "import_existing_replace_hint": "Replacing overwrites the weights you already saved for these days. This can't be undone. Photos stay, and so do notes unless the file has a new one.",
+  "settings_sections_title": "Optional sections",
+  "settings_sections_description": "Show only what you use. Hiding a section does not delete any data.",
+  "sections_bmi_hint": "On the overview, once you have entered your height.",
+  "sections_streak_hint": "How many days in a row you have logged your weight.",
+  "sections_week_summary_hint": "Review of the past week on the overview.",
+  "sections_measurements_hint": "Waist, chest, hips, neck and body fat below your history."
 }
