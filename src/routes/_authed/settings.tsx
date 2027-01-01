@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authed/settings")({
  */
 function SettingsPage() {
 	const { emailConfigured } = Route.useLoaderData();
+	const { user } = Route.useRouteContext();
 	const { data: session } = authClient.useSession();
 	const settings = useSettings();
 
@@ -42,7 +43,8 @@ function SettingsPage() {
 			/>
 
 			<ProfileSecuritySection
-				userName={session?.user.name ?? ""}
+				// The client session is still unknown when the page is opened directly.
+				userName={session?.user.name ?? user.name}
 				emailConfigured={emailConfigured}
 			/>
 

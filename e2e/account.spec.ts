@@ -36,6 +36,24 @@ test("changes the password and signs in with the new one", async ({ page }) => {
 	await expect(page).toHaveURL(/\/$/);
 });
 
+test("shows the account name when settings are opened directly", async ({
+	page,
+}) => {
+	await signUp(page);
+
+	await page.goto("/settings");
+	await waitForHydration(page);
+	const name = page.getByLabel("Name", { exact: true });
+	await expect(name).toHaveValue("Playwright User");
+
+	await name.fill("Renamed User");
+	await name.press("Enter");
+	await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+	await page.reload();
+	await waitForHydration(page);
+	await expect(name).toHaveValue("Renamed User");
+});
+
 test("deletes the account and blocks the old credentials", async ({ page }) => {
 	const email = await signUp(page);
 
