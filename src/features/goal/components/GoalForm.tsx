@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DatePickerField } from "#/components/DatePickerField";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { useMediaQuery } from "#/hooks/use-media-query";
 import { parseIsoDate, todayIso } from "#/lib/dates";
 import { formatNumber } from "#/lib/format";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
@@ -85,6 +86,19 @@ export function GoalForm({
 	const [errorField, setErrorField] = useState<
 		"target" | "start" | "band" | "form" | null
 	>(null);
+	const targetInputRef = useRef<HTMLInputElement>(null);
+	const focusApplied = useRef(false);
+	// Touch and coarse pointers would open the keyboard immediately, so only
+	// autofocus on precise pointers. useMediaQuery starts false during SSR.
+	const finePointer = useMediaQuery("(pointer: fine)");
+
+	useEffect(() => {
+		if (!finePointer || focusApplied.current) {
+			return;
+		}
+		focusApplied.current = true;
+		targetInputRef.current?.focus();
+	}, [finePointer]);
 
 	const target = Number(targetWeight.replace(",", "."));
 	const days = targetDate
@@ -206,11 +220,11 @@ export function GoalForm({
 					{m.goal_target_weight({ unit: unitSymbol(unit) })}
 				</Label>
 				<Input
+					ref={targetInputRef}
 					id="goal-target"
 					type="number"
 					inputMode="decimal"
 					step="0.1"
-					autoFocus
 					value={targetWeight}
 					onChange={(event) => setTargetWeight(event.target.value)}
 					aria-invalid={errorField === "target"}
@@ -282,6 +296,7 @@ export function GoalForm({
 						type="button"
 						variant="ghost"
 						size="sm"
+						aria-label={m.clear_target_date()}
 						onClick={() => setTargetDate("")}
 					>
 						{m.clear()}

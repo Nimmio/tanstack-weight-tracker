@@ -103,7 +103,7 @@ describe("ReminderSettingsCard", () => {
 		});
 	});
 
-	it("explains when email is not configured", () => {
+	it("explains when email is not configured and disables the controls", () => {
 		render(<ReminderSettingsCard emailConfigured={false} />);
 
 		expect(
@@ -111,6 +111,17 @@ describe("ReminderSettingsCard", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("switch", { name: "Email reminders" }),
+		).toBeDisabled();
+		expect(screen.getByLabelText("Reminder time")).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Monday" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+	});
+
+	it("tells users that reminder changes are applied on save", () => {
+		render(<ReminderSettingsCard emailConfigured />);
+
+		expect(
+			screen.getByText("Changes are applied when you save."),
 		).toBeInTheDocument();
 	});
 

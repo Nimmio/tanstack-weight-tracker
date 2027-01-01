@@ -414,6 +414,45 @@ describe("Dashboard", () => {
 		);
 	});
 
+	it("hides next steps and disables the goal action while the goal query loads", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.goal = {
+			isLoading: true,
+			isError: false,
+			isFetching: true,
+			data: null,
+			refetch: vi.fn(),
+		};
+
+		render(<Dashboard />);
+
+		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Set goal" })).toBeDisabled();
+	});
+
+	it("hides next steps when the goal query fails", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.goal = {
+			isLoading: false,
+			isError: true,
+			isFetching: false,
+			data: null,
+			refetch: vi.fn(),
+		};
+
+		render(<Dashboard />);
+
+		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
+	});
+
+	it("shows next steps once the goal query resolves without a goal", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+
+		render(<Dashboard />);
+
+		expect(screen.getByText("Next steps")).toBeInTheDocument();
+	});
+
 	it("updates the goal target to the current weight for maintenance", async () => {
 		mocks.weights = { ...emptyQuery(), data: [entry] };
 		mocks.goal = {

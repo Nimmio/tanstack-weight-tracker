@@ -51,6 +51,39 @@ describe("ChangeEmailForm", () => {
 		).toBeInTheDocument();
 	});
 
+	it("links a validation error to the invalid field and focuses it", () => {
+		render(<ChangeEmailForm emailConfigured />);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Send confirmation link" }),
+		);
+
+		const input = screen.getByLabelText("New email");
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAttribute("aria-describedby", "change-email-error");
+		expect(input).toHaveFocus();
+		expect(screen.getByRole("alert")).toHaveAttribute(
+			"id",
+			"change-email-error",
+		);
+	});
+
+	it("focuses the password field when only the password is missing", () => {
+		render(<ChangeEmailForm emailConfigured />);
+
+		fireEvent.change(screen.getByLabelText("New email"), {
+			target: { value: "new@example.com" },
+		});
+		fireEvent.click(
+			screen.getByRole("button", { name: "Send confirmation link" }),
+		);
+
+		const password = screen.getByLabelText("Current password");
+		expect(password).toHaveAttribute("aria-invalid", "true");
+		expect(password).toHaveAttribute("aria-describedby", "change-email-error");
+		expect(password).toHaveFocus();
+	});
+
 	it("shows server errors such as an email already in use", async () => {
 		mocks.requestEmailChange.mockRejectedValue(
 			new Error("Email already in use"),

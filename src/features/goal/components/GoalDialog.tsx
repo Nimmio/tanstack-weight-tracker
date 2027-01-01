@@ -100,7 +100,9 @@ export function GoalDialog({
 				<GoalForm
 					unit={unit}
 					initialValues={startNew ? undefined : (goal ?? undefined)}
-					defaultStartWeightKg={oldestWeight}
+					// A new phase starts from the current weight, not the oldest
+					// historical entry.
+					defaultStartWeightKg={startNew ? currentWeight : oldestWeight}
 					currentWeightKg={currentWeight}
 					isSubmitting={submitting}
 					submitLabel={startNew ? m.goal_start_new_submit() : m.save_goal()}

@@ -40,6 +40,40 @@ describe("ChangePasswordForm", () => {
 			await screen.findByText("Passwords do not match"),
 		).toBeInTheDocument();
 		expect(mocks.changePassword).not.toHaveBeenCalled();
+		const confirm = screen.getByLabelText("Confirm password");
+		expect(confirm).toHaveAttribute("aria-invalid", "true");
+		expect(confirm).toHaveAttribute(
+			"aria-describedby",
+			"change-password-error",
+		);
+		expect(confirm).toHaveFocus();
+	});
+
+	it("marks and focuses a too-short new password", () => {
+		render(<ChangePasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "old-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "short" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "short" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+		const newPassword = screen.getByLabelText("New password");
+		expect(newPassword).toHaveAttribute("aria-invalid", "true");
+		expect(newPassword).toHaveAttribute(
+			"aria-describedby",
+			"change-password-error",
+		);
+		expect(newPassword).toHaveFocus();
+		expect(screen.getByRole("alert")).toHaveAttribute(
+			"id",
+			"change-password-error",
+		);
 	});
 
 	it("changes the password and passes the revoke option", async () => {

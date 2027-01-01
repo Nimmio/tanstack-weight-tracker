@@ -102,6 +102,7 @@
   --secondary: oklch(0.25 0.02 200);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.25 0.02 200);
+  /* 6.04:1 on --muted and 6.85:1 on --card (calculated), clearing 4.5:1. */
   --muted-foreground: oklch(0.705 0.015 286.067);
   --accent: oklch(0.25 0.02 200);
   --accent-foreground: oklch(0.985 0 0);
@@ -109,14 +110,18 @@
      foreground stays at 7.60:1 on the /60 destructive button fill. */
   --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.3 0.02 200);
-  --input: oklch(0.3 0.02 200);
+  /* Control borders are the only visual cue for inputs; raised from
+     oklch(0.3 0.02 200) (1.47:1 background, 1.33:1 card) to 3.97:1 on the
+     background, 3.59:1 on cards, and 3.17:1 on muted, clearing 3:1. */
+  --border: oklch(0.54 0.02 200);
+  --input: oklch(0.54 0.02 200);
   /* Focus rings render at 50% alpha; this gives 3.49:1 on the background and
      3.47:1 on cards (11.36:1 raw), clearing WCAG 1.4.11's 3:1 minimum. */
   --ring: oklch(0.82 0.015 285.823);
   --chart-1: var(--lagoon);
   --chart-2: oklch(0.8 0.17 75);
   --chart-3: oklch(0.769 0.188 70.08);
+  /* 4.83:1 on the background, 4.38:1 on cards, 3.86:1 on muted (calculated). */
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: oklch(0.21 0.006 285.885);

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Target } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { openAddPhotoDialog } from "#/components/AddMenu";
 import { Button } from "#/components/ui/button";
@@ -14,10 +14,12 @@ import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
 import { StatsCards } from "#/features/progress/components/StatsCards";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
+import type { WeightUnit } from "#/features/settings/schemas";
 import { WeekSummaryCard } from "#/features/summary/components/WeekSummaryCard";
 import { computeChanges } from "#/features/weights/changes";
 import { WeightTable } from "#/features/weights/components/WeightTable";
 import { useWeights } from "#/features/weights/queries";
+import type { WeightEntryDto } from "#/features/weights/server/weights.repo";
 import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages";
 import { greetingName } from "../greeting";
@@ -27,6 +29,48 @@ import { QueryErrorAlert } from "./QueryErrorAlert";
 import { RecentPhotosCard } from "./RecentPhotosCard";
 
 const MAX_RECENT_ENTRIES = 5;
+
+/**
+ * Recent-entries section kept as its own component so both derived lists can
+ * use hooks without running them after the dashboard's early returns.
+ *
+ * @param props.entries - All weight entries, newest first.
+ * @param props.unit - Display unit.
+ * @returns The recent-entries section.
+ */
+function RecentEntries({
+	entries,
+	unit,
+}: {
+	entries: WeightEntryDto[];
+	unit: WeightUnit;
+}) {
+	const visibleEntries = useMemo(
+		() => entries.slice(0, MAX_RECENT_ENTRIES),
+		[entries],
+	);
+	const changes = useMemo(() => computeChanges(entries), [entries]);
+
+	return (
+		<section className="space-y-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
+				<div className="flex items-center gap-2">
+					<span className="text-sm text-muted-foreground">
+						{m.showing_count({
+							shown: visibleEntries.length,
+							total: entries.length,
+						})}
+					</span>
+					<Link to="/history" className="text-sm font-medium underline">
+						{m.view_all()}
+					</Link>
+				</div>
+			</div>
+			<WeightTable entries={visibleEntries} unit={unit} changes={changes} />
+		</section>
+	);
+}
 
 /**
  * Authenticated dashboard with stats, chart, recent entries, and recent photos.
@@ -82,7 +126,9 @@ export function Dashboard() {
 	const photoList = photos.data ?? [];
 	const goalData = goal.data ?? null;
 	const goalHistory = goals.data ?? [];
-	const visibleEntries = entries.slice(0, MAX_RECENT_ENTRIES);
+	// Treat an unresolved goal query as "has goal" so the onboarding card does
+	// not flash before the answer arrives, then disappear again.
+	const goalResolved = !goal.isLoading && !goal.isError;
 	const secondaryError = goal.isError || goals.isError || settings.isError;
 	const secondaryFetching = Boolean(
 		goal.isFetching || goals.isFetching || settings.isFetching,
@@ -131,6 +177,7 @@ export function Dashboard() {
 					type="button"
 					variant="outline"
 					size="sm"
+					disabled={goal.isLoading}
 					onClick={() => {
 						setGoalStartNew(false);
 						setGoalOpen(true);
@@ -155,7 +202,7 @@ export function Dashboard() {
 				<>
 					<NextStepsCard
 						entryCount={entries.length}
-						hasGoal={Boolean(goalData)}
+						hasGoal={goalResolved ? Boolean(goalData) : true}
 						onOpenGoal={() => {
 							setGoalStartNew(false);
 							setGoalOpen(true);
@@ -204,27 +251,7 @@ export function Dashboard() {
 			<WeekSummaryCard entries={entries} goal={goalData} unit={unit} />
 
 			{entries.length > 0 ? (
-				<section className="space-y-3">
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
-						<div className="flex items-center gap-2">
-							<span className="text-sm text-muted-foreground">
-								{m.showing_count({
-									shown: visibleEntries.length,
-									total: entries.length,
-								})}
-							</span>
-							<Link to="/history" className="text-sm font-medium underline">
-								{m.view_all()}
-							</Link>
-						</div>
-					</div>
-					<WeightTable
-						entries={visibleEntries}
-						unit={unit}
-						changes={computeChanges(entries)}
-					/>
-				</section>
+				<RecentEntries entries={entries} unit={unit} />
 			) : null}
 
 			<RecentPhotosCard

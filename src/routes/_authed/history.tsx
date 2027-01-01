@@ -73,20 +73,18 @@ function HistoryPage() {
 
 	return (
 		<main id="main" className="page-wrap space-y-6 px-4 pt-10 pb-8">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<h1 className="display-title text-3xl font-bold text-foreground">
-					{m.history()}
-				</h1>
-				<HistoryToolbar
-					month={effectiveMonth}
-					onMonthChange={setMonth}
-					months={months}
-					newestFirst={newestFirst}
-					onSortChange={setNewestFirst}
-					onExportCsv={exportCsv}
-					exportDisabled={visible.length === 0}
-				/>
-			</div>
+			<h1 className="display-title text-3xl font-bold text-foreground">
+				{m.history()}
+			</h1>
+			<HistoryToolbar
+				month={effectiveMonth}
+				onMonthChange={setMonth}
+				months={months}
+				newestFirst={newestFirst}
+				onSortChange={setNewestFirst}
+				onExportCsv={exportCsv}
+				exportDisabled={visible.length === 0}
+			/>
 
 			{weights.isError ? (
 				<QueryErrorAlert

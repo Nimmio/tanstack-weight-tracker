@@ -35,6 +35,29 @@ describe("HistoryToolbar", () => {
 		).toBeInTheDocument();
 	});
 
+	it("stacks selects full width on narrow screens and fixes their width from sm", () => {
+		const { container } = render(
+			<HistoryToolbar
+				month="all"
+				onMonthChange={vi.fn()}
+				months={["2026-01"]}
+				newestFirst
+				onSortChange={vi.fn()}
+				onExportCsv={vi.fn()}
+				exportDisabled={false}
+			/>,
+		);
+
+		const root = container.firstElementChild;
+		expect(root).toHaveClass("grid", "sm:flex");
+		for (const name of ["Month", "Sort order"]) {
+			expect(screen.getByRole("combobox", { name })).toHaveClass(
+				"w-full",
+				"sm:w-44",
+			);
+		}
+	});
+
 	it("keeps import and export actions and calls export when enabled", () => {
 		const props = renderToolbar();
 

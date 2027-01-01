@@ -42,13 +42,13 @@ export function HistoryToolbar({
 	exportDisabled,
 }: HistoryToolbarProps) {
 	return (
-		<div className="flex flex-wrap items-end gap-3">
-			<div className="space-y-1.5">
+		<div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+			<div className="min-w-0 space-y-1.5">
 				<Label htmlFor="history-month">{m.filter_month()}</Label>
 				<Select value={month} onValueChange={onMonthChange}>
 					<SelectTrigger
 						id="history-month"
-						className="w-44"
+						className="w-full sm:w-44"
 						aria-label={m.filter_month()}
 					>
 						<SelectValue />
@@ -64,7 +64,7 @@ export function HistoryToolbar({
 				</Select>
 			</div>
 
-			<div className="space-y-1.5">
+			<div className="min-w-0 space-y-1.5">
 				<Label htmlFor="history-sort">{m.sort_order()}</Label>
 				<Select
 					value={newestFirst ? "desc" : "asc"}
@@ -72,7 +72,7 @@ export function HistoryToolbar({
 				>
 					<SelectTrigger
 						id="history-sort"
-						className="w-44"
+						className="w-full sm:w-44"
 						aria-label={m.sort_order()}
 					>
 						<SelectValue />

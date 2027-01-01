@@ -27,7 +27,8 @@ function SignupPage() {
 		return (
 			<main
 				id="main"
-				className="page-wrap flex min-h-[70vh] items-center justify-center px-4 py-12"
+				tabIndex={-1}
+				className="page-wrap flex min-h-[70vh] items-center justify-center px-4 py-12 focus:outline-none"
 			>
 				<Card className="w-full max-w-md">
 					<CardHeader>
@@ -42,7 +43,8 @@ function SignupPage() {
 	return (
 		<main
 			id="main"
-			className="page-wrap flex min-h-[70vh] flex-col items-center justify-center px-4 py-12"
+			tabIndex={-1}
+			className="page-wrap flex min-h-[70vh] flex-col items-center justify-center px-4 py-12 focus:outline-none"
 		>
 			<div className="mb-6 flex flex-col items-center gap-1 text-center">
 				<div className="inline-flex items-center gap-2 text-base font-semibold text-foreground">

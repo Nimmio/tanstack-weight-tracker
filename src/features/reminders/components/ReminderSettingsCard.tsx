@@ -113,12 +113,15 @@ export function ReminderSettingsCard({
 					<form className="space-y-4" onSubmit={submit} noValidate>
 						<label
 							htmlFor="reminder-enabled"
-							className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium"
+							className={`flex min-h-10 items-center gap-2 text-sm font-medium ${
+								emailConfigured ? "cursor-pointer" : "cursor-not-allowed"
+							}`}
 						>
 							<Switch
 								id="reminder-enabled"
 								checked={enabled}
 								onCheckedChange={setEnabled}
+								disabled={!emailConfigured}
 							/>
 							{m.reminders_enabled()}
 						</label>
@@ -133,6 +136,7 @@ export function ReminderSettingsCard({
 									setTimeOfDay(event.target.value);
 									setError(null);
 								}}
+								disabled={!emailConfigured}
 								aria-invalid={Boolean(error)}
 								aria-describedby={error ? "reminder-time-error" : undefined}
 								className="min-h-10 w-36"
@@ -153,6 +157,7 @@ export function ReminderSettingsCard({
 							<ToggleGroup
 								type="multiple"
 								value={weekdays.map(String)}
+								disabled={!emailConfigured}
 								onValueChange={(values) => {
 									const next = values
 										.map(Number)
@@ -187,7 +192,13 @@ export function ReminderSettingsCard({
 							</p>
 						</div>
 
-						<Button type="submit" disabled={saveReminder.isPending}>
+						<p className="text-xs text-muted-foreground">
+							{m.reminders_save_hint()}
+						</p>
+						<Button
+							type="submit"
+							disabled={saveReminder.isPending || !emailConfigured}
+						>
 							{saveReminder.isPending ? m.saving() : m.save()}
 						</Button>
 					</form>

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 		updatedAt: string;
 	},
 	goals: [] as Array<Record<string, unknown>>,
+	weights: [] as Array<{ weightKg: number }>,
 	upsert: vi.fn(),
 	startNew: vi.fn(),
 	onOpenChange: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("#/features/settings/queries", () => ({
 }));
 
 vi.mock("#/features/weights/queries", () => ({
-	useWeights: () => ({ data: [] }),
+	useWeights: () => ({ data: mocks.weights }),
 }));
 
 vi.mock("../queries", () => ({
@@ -43,6 +44,7 @@ vi.mock("sonner", () => ({
 describe("GoalDialog", () => {
 	beforeEach(() => {
 		mocks.goals = [];
+		mocks.weights = [];
 		mocks.upsert.mockReset();
 		mocks.startNew.mockReset();
 		mocks.onOpenChange.mockReset();
@@ -92,6 +94,24 @@ describe("GoalDialog", () => {
 		expect(
 			screen.getByRole("heading", { name: "Edit goal" }),
 		).toBeInTheDocument();
+	});
+
+	it("prefills a new phase with the current weight, not the oldest entry", () => {
+		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		render(<GoalDialog open startNew onOpenChange={mocks.onOpenChange} />);
+
+		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
+			74.5,
+		);
+	});
+
+	it("prefills a first goal with the oldest weight", () => {
+		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
+			90,
+		);
 	});
 
 	it("shows goal history and supports starting a new phase", async () => {

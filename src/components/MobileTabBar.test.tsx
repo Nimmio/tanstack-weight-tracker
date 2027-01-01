@@ -128,7 +128,7 @@ describe("MobileTabBar", () => {
 		render(<MobileTabBar />);
 
 		expect(
-			screen.getByRole("navigation", { name: "Hauptnavigation" }),
+			screen.getByRole("navigation", { name: "Hauptnavigation (mobil)" }),
 		).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Verlauf" })).toHaveAttribute(
 			"href",

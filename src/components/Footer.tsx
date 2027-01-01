@@ -21,18 +21,21 @@ export default function Footer() {
 					&copy; {year} {m.app_title()}. {m.footer_privacy()}
 				</p>
 				<p className="m-0 text-xs">
-					{m.app_title()}{" "}
 					{version === "dev" ? (
 						versionLabel
 					) : (
-						<a
-							href={`${RELEASES_URL}/v${version}`}
-							target="_blank"
-							rel="noreferrer noopener"
-							className="underline underline-offset-2"
-						>
-							{versionLabel}
-						</a>
+						<>
+							<a
+								href={`${RELEASES_URL}/v${version}`}
+								target="_blank"
+								rel="noreferrer noopener"
+								aria-label={m.footer_release_aria({ version: versionLabel })}
+								className="underline underline-offset-2"
+							>
+								{versionLabel}
+							</a>
+							<span className="sr-only"> {m.opens_in_new_tab()}</span>
+						</>
 					)}
 				</p>
 			</div>

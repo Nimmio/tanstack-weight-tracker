@@ -35,10 +35,10 @@ describe("NextStepsCard", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("link", { name: /Add your height/ }),
-		).toHaveAttribute("href", "/settings");
+		).toHaveAttribute("href", "/settings#appearance");
 		expect(
 			screen.getByRole("link", { name: /Set up email reminders/ }),
-		).toHaveAttribute("href", "/settings");
+		).toHaveAttribute("href", "/settings#reminders");
 	});
 
 	it("opens the goal dialog", () => {
@@ -68,7 +68,7 @@ describe("NextStepsCard", () => {
 			<NextStepsCard entryCount={1} hasGoal={false} onOpenGoal={vi.fn()} />,
 		);
 
-		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		fireEvent.click(screen.getByRole("button", { name: "Hide next steps" }));
 		expect(container).toBeEmptyDOMElement();
 		expect(
 			window.localStorage.getItem("weight-tracker.next-steps.dismissed"),

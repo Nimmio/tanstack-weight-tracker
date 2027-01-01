@@ -55,4 +55,50 @@ describe("GoalForm", () => {
 			176.4,
 		);
 	});
+
+	it("labels the clear-date button with its action", () => {
+		render(
+			<GoalForm
+				unit="KG"
+				initialValues={{ targetDate: "2026-12-31" }}
+				onSubmit={vi.fn()}
+			/>,
+		);
+
+		const clearButton = screen.getByRole("button", {
+			name: "Remove target date",
+		});
+		fireEvent.click(clearButton);
+
+		expect(clearButton).not.toBeInTheDocument();
+	});
+
+	it("autofocuses the target field on fine pointers only", async () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("pointer: fine"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			render(<GoalForm unit="KG" onSubmit={vi.fn()} />);
+			await waitFor(() =>
+				expect(screen.getByLabelText("Target weight (kg)")).toHaveFocus(),
+			);
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
+
+	it("does not autofocus the target field on coarse pointers", () => {
+		render(<GoalForm unit="KG" onSubmit={vi.fn()} />);
+
+		expect(screen.getByLabelText("Target weight (kg)")).not.toHaveFocus();
+	});
 });

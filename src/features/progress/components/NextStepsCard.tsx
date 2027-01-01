@@ -62,7 +62,7 @@ export function NextStepsCard({
 						type="button"
 						variant="ghost"
 						size="icon"
-						aria-label={m.week_summary_dismiss()}
+						aria-label={m.next_steps_dismiss()}
 						onClick={dismissNextSteps}
 					>
 						<X className="size-4" aria-hidden="true" />
@@ -89,6 +89,7 @@ export function NextStepsCard({
 						<span>{m.next_steps_height()}</span>
 						<Link
 							to="/settings"
+							hash="appearance"
 							aria-label={`${m.next_steps_open_settings()}: ${m.next_steps_height()}`}
 							className="text-sm font-medium underline"
 						>
@@ -99,6 +100,7 @@ export function NextStepsCard({
 						<span>{m.next_steps_reminder()}</span>
 						<Link
 							to="/settings"
+							hash="reminders"
 							aria-label={`${m.next_steps_open_settings()}: ${m.next_steps_reminder()}`}
 							className="text-sm font-medium underline"
 						>
