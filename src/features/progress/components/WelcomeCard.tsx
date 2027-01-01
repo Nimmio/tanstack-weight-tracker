@@ -17,10 +17,12 @@ import {
 	useWeightUnit,
 } from "#/features/settings/queries";
 import { useCreateWeight } from "#/features/weights/queries";
+import { createWeightSchema } from "#/features/weights/schemas";
 import { todayIso } from "#/lib/dates";
 import { parseDecimalInput } from "#/lib/decimal-input";
 import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { fromDisplay, unitSymbol } from "#/lib/units";
+import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 
 /**
@@ -49,11 +51,22 @@ export function WelcomeCard() {
 			return;
 		}
 
+		const parsed = createWeightSchema.safeParse({
+			date: todayIso(),
+			weightKg: fromDisplay(numeric, unit),
+		});
+		if (!parsed.success) {
+			setError(
+				localizeValidationMessage(
+					parsed.error.issues[0]?.message ?? m.check_values(),
+					unit,
+				),
+			);
+			return;
+		}
+
 		try {
-			await createWeight.mutateAsync({
-				date: todayIso(),
-				weightKg: fromDisplay(numeric, unit),
-			});
+			await createWeight.mutateAsync(parsed.data);
 			toast.success(m.weight_added());
 			setWeight("");
 		} catch (submitError) {

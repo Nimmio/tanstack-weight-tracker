@@ -5,10 +5,11 @@ import { WelcomeCard } from "./WelcomeCard";
 const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
 	updateUnit: vi.fn(),
+	unit: "KG" as "KG" | "LB",
 }));
 
 vi.mock("#/features/settings/queries", () => ({
-	useWeightUnit: () => "KG",
+	useWeightUnit: () => mocks.unit,
 	useUpdateWeightUnit: () => ({
 		mutate: mocks.updateUnit,
 		isPending: false,
@@ -27,6 +28,7 @@ describe("WelcomeCard", () => {
 	beforeEach(() => {
 		mocks.create.mockReset();
 		mocks.updateUnit.mockReset();
+		mocks.unit = "KG";
 	});
 
 	it("does not autofocus the weight input", () => {
@@ -44,6 +46,21 @@ describe("WelcomeCard", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
 
 		expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid weight");
+		expect(mocks.create).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["KG", "884", "Weight must be at most 500 kg"],
+		["KG", "8,8", "Weight must be at least 20 kg"],
+		["LB", "20", "Weight must be at least 44.1 lb"],
+	] as const)("names the limit for %s %s", (unit, value, message) => {
+		mocks.unit = unit;
+		render(<WelcomeCard />);
+
+		fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
+
+		expect(screen.getByRole("alert")).toHaveTextContent(message);
 		expect(mocks.create).not.toHaveBeenCalled();
 	});
 
