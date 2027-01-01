@@ -8,7 +8,7 @@ import {
 	filterByRange,
 	getYAxisDomain,
 	goalBoundaryDates,
-	snapBoundaryDates,
+	visibleBoundaryDates,
 	WeightChart,
 } from "./WeightChart";
 
@@ -68,18 +68,21 @@ describe("fillNearestWeight", () => {
 	});
 });
 
-describe("snapBoundaryDates", () => {
+describe("visibleBoundaryDates", () => {
 	const dates = ["2026-01-05", "2026-01-10"];
 
-	it("moves a boundary to the next charted date", () => {
-		expect(snapBoundaryDates(["2026-01-05", "2026-01-07"], dates)).toEqual(
-			dates,
-		);
+	it("keeps boundaries on their own date, even without an entry", () => {
+		expect(visibleBoundaryDates(["2026-01-05", "2026-01-07"], dates)).toEqual([
+			"2026-01-05",
+			"2026-01-07",
+		]);
 	});
 
 	it("drops boundaries outside the chart", () => {
-		expect(snapBoundaryDates(["2026-01-01", "2026-01-11"], dates)).toEqual([]);
-		expect(snapBoundaryDates(["2026-01-01"], [])).toEqual([]);
+		expect(visibleBoundaryDates(["2026-01-01", "2026-01-11"], dates)).toEqual(
+			[],
+		);
+		expect(visibleBoundaryDates(["2026-01-01"], [])).toEqual([]);
 	});
 });
 
@@ -563,5 +566,153 @@ describe("WeightChart", () => {
 		expect(
 			screen.getByText("Add a weight entry to see your trend."),
 		).toBeInTheDocument();
+	});
+});
+
+describe("WeightChart time axis", () => {
+	const renderAll = (
+		props: Partial<Parameters<typeof WeightChart>[0]> & {
+			entries: Parameters<typeof WeightChart>[0]["entries"];
+		},
+	) => {
+		const view = render(
+			<WeightChart photoDays={[]} goal={null} unit="KG" {...props} />,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+		return view.container;
+	};
+	const dotPositions = (container: HTMLElement) =>
+		[...container.querySelectorAll(".recharts-line-dots circle")].map((dot) =>
+			Number(dot.getAttribute("cx")),
+		);
+	const tickLabels = (container: HTMLElement) =>
+		[
+			...container.querySelectorAll(
+				".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value",
+			),
+		].map((tick) => tick.textContent ?? "");
+
+	beforeEach(() => {
+		window.localStorage.clear();
+	});
+
+	it("spaces entries and photo markers in proportion to the days between", () => {
+		const container = renderAll({
+			entries: [
+				chartEntry("e1", "2026-01-01", 80),
+				chartEntry("e2", "2026-01-02", 79),
+				chartEntry("e3", "2026-01-31", 75),
+			],
+			photoDays: [{ date: "2026-01-11", count: 1, firstPhotoId: "p1" }],
+			onPhotoDayClick: vi.fn(),
+		});
+
+		const [first, second, photo, last] = dotPositions(container);
+		const perDay = (last - first) / 30;
+		expect(perDay).toBeGreaterThan(0);
+		expect(second - first).toBeCloseTo(perDay, 3);
+		expect(photo - first).toBeCloseTo(perDay * 10, 3);
+	});
+
+	it("draws a goal phase line at its true date between two entries", () => {
+		const container = renderAll({
+			entries: [
+				chartEntry("e1", "2026-01-01", 80),
+				chartEntry("e2", "2026-01-31", 75),
+			],
+			goals: [
+				{
+					id: "g1",
+					targetWeightKg: 70,
+					startWeightKg: 80,
+					targetDate: null,
+					type: "CUT",
+					status: "ACTIVE",
+					bandKg: null,
+					endedAt: null,
+					createdAt: "2026-01-11T12:00:00.000Z",
+					updatedAt: "2026-01-11T12:00:00.000Z",
+				},
+			],
+		});
+
+		const [first, last] = dotPositions(container);
+		const line = container.querySelector(".recharts-reference-line-line");
+		expect(Number(line?.getAttribute("x1"))).toBeCloseTo(
+			first + (last - first) / 3,
+			3,
+		);
+	});
+
+	it("centers a single entry and labels only its date", () => {
+		const container = renderAll({
+			entries: [chartEntry("e1", "2026-01-01", 80)],
+		});
+
+		expect(tickLabels(container)).toEqual(["Jan 1"]);
+		const [x] = dotPositions(container);
+		const grid = container.querySelector(
+			".recharts-cartesian-grid-horizontal line",
+		);
+		const left = Number(grid?.getAttribute("x1"));
+		const right = Number(grid?.getAttribute("x2"));
+		expect(x).toBeCloseTo((left + right) / 2, 3);
+	});
+
+	it("labels two neighboring days once each", () => {
+		const container = renderAll({
+			entries: [
+				chartEntry("e1", "2026-01-01", 80),
+				chartEntry("e2", "2026-01-02", 79),
+			],
+		});
+
+		expect(tickLabels(container)).toEqual(["Jan 1", "Jan 2"]);
+	});
+
+	it("adds the year to labels over long ranges without repeats", () => {
+		const container = renderAll({
+			entries: [
+				chartEntry("e1", "2022-01-01", 80),
+				chartEntry("e2", "2026-01-01", 75),
+			],
+		});
+
+		const labels = tickLabels(container);
+		expect(labels.length).toBeGreaterThanOrEqual(2);
+		expect(new Set(labels).size).toBe(labels.length);
+		expect(labels[0]).toBe("Jan 1, 2022");
+		expect(labels[labels.length - 1]).toBe("Jan 1, 2026");
+	});
+
+	it("shows no date labels when the range has no data", () => {
+		const { container } = render(
+			<WeightChart
+				entries={[chartEntry("e1", "2020-01-01", 80)]}
+				photoDays={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+
+		expect(tickLabels(container)).toEqual([]);
+	});
+
+	it("shows the entry nearest to the pointer in the tooltip", async () => {
+		const container = renderAll({
+			entries: [
+				chartEntry("e1", "2026-01-01", 80),
+				chartEntry("e2", "2026-01-02", 79),
+				chartEntry("e3", "2026-01-31", 75),
+			],
+		});
+
+		const [, second] = dotPositions(container);
+		const chart = container.querySelector(".recharts-wrapper") as HTMLElement;
+		// 40px right of January 2 is still far closer to it than to January 31.
+		fireEvent.mouseMove(chart, { clientX: second + 40, clientY: 100 });
+
+		expect(await screen.findByText("January 2, 2026")).toBeInTheDocument();
+		expect(screen.getByText("79.0 kg")).toBeInTheDocument();
 	});
 });

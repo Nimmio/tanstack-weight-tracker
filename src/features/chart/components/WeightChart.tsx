@@ -24,7 +24,7 @@ export {
 	getYAxisDomain,
 	goalBoundaryDates,
 	type RangeKey,
-	snapBoundaryDates,
+	visibleBoundaryDates,
 } from "./useChartModel";
 
 const AVERAGE_PREFERENCE_KEY = "weight-tracker.chart-average";
@@ -87,6 +87,7 @@ export function WeightChart({
 	};
 
 	const {
+		chartDates,
 		boundaryDates,
 		symbol,
 		goalValue,
@@ -200,6 +201,7 @@ export function WeightChart({
 						}}
 					>
 						<WeightChartAxes
+							chartDates={chartDates}
 							boundaryDates={boundaryDates}
 							goal={goal}
 							goalValue={goalValue}

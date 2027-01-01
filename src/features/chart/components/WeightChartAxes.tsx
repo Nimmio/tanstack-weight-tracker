@@ -3,8 +3,17 @@ import type { AxisDomain } from "recharts/types/util/types";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import { formatDate, formatNumber } from "#/lib/format";
 import { m } from "#/paraglide/messages";
+import {
+	fromAxisTime,
+	getTimeDomain,
+	getTimeTicks,
+	needsYearLabels,
+	toAxisTime,
+} from "../timeScale";
 
 type WeightChartAxesProps = {
+	/** Ascending dates of the charted points. */
+	chartDates: string[];
 	boundaryDates: string[];
 	goal: GoalDto | null;
 	goalValue: number | null;
@@ -22,6 +31,7 @@ type WeightChartAxesProps = {
  * @returns Recharts axis and reference line elements.
  */
 export function WeightChartAxes({
+	chartDates,
 	boundaryDates,
 	goal,
 	goalValue,
@@ -29,12 +39,22 @@ export function WeightChartAxes({
 	symbol,
 	compact,
 }: WeightChartAxesProps) {
+	const withYear = needsYearLabels(chartDates);
+	// Labels with a year are wider, so fewer of them fit.
+	const maxTicks = (compact ? 4 : 6) - (withYear ? 1 : 0);
+
 	return (
 		<>
 			<CartesianGrid vertical={false} />
 			<XAxis
-				dataKey="date"
-				tickFormatter={(value: string) => formatDate(value, "short")}
+				dataKey="time"
+				type="number"
+				domain={getTimeDomain(chartDates)}
+				ticks={getTimeTicks(chartDates, maxTicks)}
+				interval="preserveStartEnd"
+				tickFormatter={(value: number) =>
+					formatDate(fromAxisTime(value), withYear ? "medium" : "short")
+				}
 				tickMargin={8}
 				minTickGap={24}
 			/>
@@ -68,7 +88,7 @@ export function WeightChartAxes({
 			{boundaryDates.map((date) => (
 				<ReferenceLine
 					key={date}
-					x={date}
+					x={toAxisTime(date)}
 					stroke="var(--muted-foreground)"
 					strokeWidth={1}
 					strokeDasharray="2 4"

@@ -9,10 +9,13 @@ import { formatNumber } from "#/lib/format";
 import { toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { buildSeries, type ChartPoint } from "../buildSeries";
+import { toAxisTime } from "../timeScale";
 
 export type RangeKey = "30" | "90" | "365" | "all";
 
 export type ChartDatum = ChartPoint & {
+	/** Position on the time axis. */
+	time: number;
 	weight: number | null;
 	avg: number | null;
 };
@@ -99,26 +102,23 @@ export function goalBoundaryDates(goals: GoalDto[]): string[] {
 }
 
 /**
- * Moves phase boundaries onto dates that exist on the chart's category axis.
- * Recharts cannot draw a line at a date without a point, so each boundary uses
- * the first charted date on or after it.
+ * Keeps the phase boundaries that fall between the first and last charted date,
+ * so a line outside the data cannot stretch the time axis.
  *
  * @param boundaries - Plain boundary dates.
  * @param chartDates - Ascending dates of the charted points.
- * @returns Unique charted dates; boundaries outside the chart are dropped.
+ * @returns The boundaries inside the charted period.
  */
-export function snapBoundaryDates(
+export function visibleBoundaryDates(
 	boundaries: string[],
 	chartDates: string[],
 ): string[] {
 	const first = chartDates[0];
-	const snapped = new Set<string>();
-	for (const boundary of boundaries) {
-		if (first === undefined || boundary < first) continue;
-		const match = chartDates.find((date) => date >= boundary);
-		if (match) snapped.add(match);
+	const last = chartDates[chartDates.length - 1];
+	if (first === undefined || last === undefined) {
+		return [];
 	}
-	return [...snapped];
+	return boundaries.filter((date) => date >= first && date <= last);
 }
 
 type ChartModelInput = {
@@ -152,14 +152,16 @@ export function useChartModel({
 		fillNearestWeight(buildSeries(entries, photoDays)),
 		range,
 	);
-	const boundaryDates = snapBoundaryDates(
+	const chartDates = series.map((point) => point.date);
+	const boundaryDates = visibleBoundaryDates(
 		goalBoundaryDates(goals),
-		series.map((point) => point.date),
+		chartDates,
 	);
 	const symbol = unitSymbol(unit);
 	const goalValue = goal ? toDisplay(goal.targetWeightKg, unit) : null;
 	const data: ChartDatum[] = series.map((point) => ({
 		...point,
+		time: toAxisTime(point.date),
 		weight: point.weightKg === null ? null : toDisplay(point.weightKg, unit),
 		avg: point.avgKg === null ? null : toDisplay(point.avgKg, unit),
 	}));
@@ -204,6 +206,7 @@ export function useChartModel({
 	const hasAverage = averagePoints.length > 0;
 
 	return {
+		chartDates,
 		boundaryDates,
 		symbol,
 		goalValue,
