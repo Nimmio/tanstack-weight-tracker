@@ -15,6 +15,7 @@ import { m } from "#/paraglide/messages";
 import type { ChartPoint } from "../buildSeries";
 import { ChartPhotoMarker } from "./ChartPhotoMarker";
 import { type ChartDatum, type RangeKey, useChartModel } from "./useChartModel";
+import { useTapTooltip } from "./useTapTooltip";
 import { WeightChartAxes } from "./WeightChartAxes";
 import { WeightChartPhotoDays } from "./WeightChartPhotoDays";
 import { WeightTooltipContent } from "./WeightTooltip";
@@ -66,6 +67,7 @@ export function WeightChart({
 		"(prefers-reduced-motion: reduce)",
 	);
 	const compact = useMediaQuery("(max-width: 480px)");
+	const tapTooltip = useTapTooltip();
 
 	useEffect(() => {
 		try {
@@ -243,6 +245,8 @@ export function WeightChart({
 						) : null}
 					</figcaption>
 					<ChartContainer
+						ref={tapTooltip.ref}
+						onPointerUp={tapTooltip.onPointerUp}
 						config={config}
 						className="h-[220px] w-full sm:h-[320px]"
 					>
@@ -265,6 +269,7 @@ export function WeightChart({
 							/>
 							<ChartTooltip
 								cursor={false}
+								active={tapTooltip.active}
 								isAnimationActive={!prefersReducedMotion}
 								content={
 									<WeightTooltipContent
