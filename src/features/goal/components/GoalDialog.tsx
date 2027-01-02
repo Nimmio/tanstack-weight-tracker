@@ -1,5 +1,16 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "#/components/ui/alert-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -15,9 +26,16 @@ import { useWeights } from "#/features/weights/queries";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { formatIsoDate } from "#/lib/dates";
 import { formatDate } from "#/lib/format";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
-import { useGoal, useGoals, useStartNewGoal, useUpsertGoal } from "../queries";
+import {
+	useEndGoal,
+	useGoal,
+	useGoals,
+	useStartNewGoal,
+	useUpsertGoal,
+} from "../queries";
 import type { GoalDto } from "../server/goal.repo";
 import { GoalForm } from "./GoalForm";
 
@@ -84,10 +102,12 @@ export function GoalDialog({
 	const unit = useWeightUnit();
 	const upsert = useUpsertGoal();
 	const startNewGoal = useStartNewGoal();
+	const endGoal = useEndGoal();
 	const entries = useWeights().data ?? [];
 	const oldestWeight = entries[entries.length - 1]?.weightKg;
 	const currentWeight = entries[0]?.weightKg;
-	const submitting = upsert.isPending || startNewGoal.isPending;
+	const submitting =
+		upsert.isPending || startNewGoal.isPending || endGoal.isPending;
 	const { onCloseAutoFocus } = useFocusReturn(open);
 	const [phaseMode, setPhaseMode] = useState(false);
 	const [wasOpen, setWasOpen] = useState(open);
@@ -99,6 +119,17 @@ export function GoalDialog({
 		setWasOpen(open);
 		if (open) setPhaseMode(false);
 	}
+
+	const handleEndGoal = async () => {
+		try {
+			await endGoal.mutateAsync();
+		} catch (error) {
+			toast.error(toSafeErrorMessage(error, m.unable_save()));
+			return;
+		}
+		toast.success(m.goal_ended());
+		onOpenChange(false);
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,9 +170,11 @@ export function GoalDialog({
 					key={isNewPhase ? "new" : "edit"}
 					unit={unit}
 					initialValues={isNewPhase ? undefined : (goal ?? undefined)}
-					// A new phase starts from the current weight, not the oldest
-					// historical entry.
-					defaultStartWeightKg={isNewPhase ? currentWeight : oldestWeight}
+					// Only an existing goal without a start weight falls back to the
+					// oldest entry, so saving it does not reset its progress.
+					defaultStartWeightKg={
+						goal && !isNewPhase ? oldestWeight : currentWeight
+					}
 					currentWeightKg={currentWeight}
 					isSubmitting={submitting}
 					submitLabel={isNewPhase ? m.goal_start_new_submit() : m.save_goal()}
@@ -156,6 +189,35 @@ export function GoalDialog({
 						onOpenChange(false);
 					}}
 				/>
+
+				{goal && !isNewPhase ? (
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								className="justify-self-start text-muted-foreground"
+								disabled={submitting}
+							>
+								{m.goal_end()}
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>{m.goal_end()}</AlertDialogTitle>
+								<AlertDialogDescription>
+									{m.goal_end_description()}
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
+								<AlertDialogAction onClick={() => void handleEndGoal()}>
+									{m.goal_end()}
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				) : null}
 
 				{goals.length > 0 ? (
 					<section className="space-y-2 border-t pt-4">

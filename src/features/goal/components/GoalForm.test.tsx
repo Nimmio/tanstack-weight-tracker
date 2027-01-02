@@ -88,6 +88,19 @@ describe("GoalForm", () => {
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 	});
 
+	it("never shows raw server text when saving fails", async () => {
+		const onSubmit = vi.fn().mockRejectedValue(new Error("db exploded"));
+		render(<GoalForm unit="KG" onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "70" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		const alert = await screen.findByRole("alert");
+		expect(alert).not.toHaveTextContent("db exploded");
+	});
+
 	it("converts a pound goal to kilograms", async () => {
 		const onSubmit = vi.fn().mockResolvedValue(undefined);
 		render(<GoalForm unit="LB" onSubmit={onSubmit} />);

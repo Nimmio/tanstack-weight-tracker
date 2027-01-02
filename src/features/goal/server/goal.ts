@@ -4,6 +4,7 @@ import { requireUser } from "#/lib/session.server";
 import { upsertGoalSchema } from "../schemas";
 import {
 	completeGoalAndStartNew,
+	endActiveGoalForUser,
 	getActiveGoal,
 	listGoalsForUser,
 	upsertGoalForUser,
@@ -41,4 +42,12 @@ export const startNewGoal = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		return completeGoalAndStartNew(user.id, data);
+	});
+
+/** Ends the current user's active goal, keeping it in the history. */
+export const endGoal = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
+	.handler(async () => {
+		const user = await requireUser();
+		return endActiveGoalForUser(user.id);
 	});

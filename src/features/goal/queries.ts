@@ -6,7 +6,13 @@ import {
 } from "@tanstack/react-query";
 import { authClient } from "#/lib/auth-client";
 import type { UpsertGoalInput } from "./schemas";
-import { getGoal, listGoals, startNewGoal, upsertGoal } from "./server/goal";
+import {
+	endGoal,
+	getGoal,
+	listGoals,
+	startNewGoal,
+	upsertGoal,
+} from "./server/goal";
 
 /** Query keys include the user ID to keep caches isolated. */
 export const goalKeys = {
@@ -96,6 +102,28 @@ export function useStartNewGoal() {
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(goalKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: goalKeys.all });
+		},
+	});
+}
+
+/**
+ * Ends the active goal. The cached goal is cleared at once so no view keeps
+ * showing it, then all goal queries reload.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useEndGoal() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationFn: () => endGoal(),
+		onSuccess: async () => {
+			if (userId) {
+				queryClient.setQueryData(goalKeys.detail(userId), null);
 			}
 			await queryClient.invalidateQueries({ queryKey: goalKeys.all });
 		},

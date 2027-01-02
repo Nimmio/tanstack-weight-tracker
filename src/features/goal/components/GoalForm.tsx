@@ -10,6 +10,7 @@ import { useMediaQuery } from "#/hooks/use-media-query";
 import { daysBetweenIso, todayIso } from "#/lib/dates";
 import { formatDecimalInput, parseDecimalInput } from "#/lib/decimal-input";
 import { formatNumber } from "#/lib/format";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { fromDisplay, toDisplay, unitSymbol } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
@@ -195,11 +196,7 @@ export function GoalForm({
 			await onSubmit(parsed.data);
 		} catch (submitError) {
 			setErrorField("form");
-			setError(
-				submitError instanceof Error
-					? localizeValidationMessage(submitError.message, unit)
-					: m.unable_save(),
-			);
+			setError(toSafeErrorMessage(submitError, m.unable_save(), unit));
 		}
 	};
 

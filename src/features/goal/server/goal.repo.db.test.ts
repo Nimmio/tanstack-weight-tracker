@@ -3,6 +3,7 @@ import { prisma } from "#/db";
 import { createTestUser, resetDatabase } from "#/test/db";
 import {
 	completeGoalAndStartNew,
+	endActiveGoalForUser,
 	getActiveGoal,
 	getGoalForUser,
 	listGoalsForUser,
@@ -123,6 +124,42 @@ describe("goal repository", () => {
 				},
 			}),
 		).rejects.toThrow();
+	});
+
+	it("ends the active goal, keeps it in the history and allows a new one", async () => {
+		const user = await createTestUser();
+		const first = await upsertGoalForUser(user.id, goal);
+
+		expect(await endActiveGoalForUser(user.id)).toEqual({ ended: true });
+
+		expect(await getActiveGoal(user.id)).toBeNull();
+		const history = await listGoalsForUser(user.id);
+		expect(history).toHaveLength(1);
+		expect(history[0]).toMatchObject({ id: first.id, status: "DONE" });
+		expect(history[0]?.endedAt).toBeTruthy();
+
+		const next = await upsertGoalForUser(user.id, { targetWeightKg: 68 });
+		expect(next.id).not.toBe(first.id);
+		expect((await getActiveGoal(user.id))?.id).toBe(next.id);
+	});
+
+	it("ends only the given user's goal", async () => {
+		const userA = await createTestUser({ email: "a@example.com" });
+		const userB = await createTestUser({ email: "b@example.com" });
+		await upsertGoalForUser(userB.id, goal);
+
+		expect(await endActiveGoalForUser(userA.id)).toEqual({ ended: false });
+
+		expect(await getActiveGoal(userB.id)).toMatchObject({
+			status: "ACTIVE",
+			endedAt: null,
+		});
+	});
+
+	it("reports nothing to end without a goal", async () => {
+		const user = await createTestUser();
+		expect(await endActiveGoalForUser(user.id)).toEqual({ ended: false });
+		expect(await listGoalsForUser(user.id)).toEqual([]);
 	});
 
 	it("stores a target band for maintain goals", async () => {
