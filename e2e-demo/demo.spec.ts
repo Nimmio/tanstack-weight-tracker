@@ -141,3 +141,14 @@ test.describe("German browser", () => {
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
 });
+
+test("offers an image for link previews", async ({ page, request }) => {
+	await page.goto("./");
+	const image = await page
+		.locator('meta[property="og:image"]')
+		.getAttribute("content");
+
+	expect(image).toMatch(/^https:\/\/.+\/preview\.png$/);
+	const response = await request.get(new URL("preview.png", page.url()).href);
+	expect(response.headers()["content-type"]).toBe("image/png");
+});
