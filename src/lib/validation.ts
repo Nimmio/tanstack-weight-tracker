@@ -134,17 +134,17 @@ function localizeValidationError(
 }
 
 /**
- * Translates the shared Zod validation messages into the active app language.
+ * Translates a known validation or server message into the active app language.
  * Schemas stay locale-agnostic so the same messages work on the server.
  *
  * @param message - A message produced by a validation schema.
  * @param unit - User's display unit for weight bounds, defaulting to kilograms.
- * @returns The localized message, or the original when it is unknown.
+ * @returns The localized message, or null when it is unknown.
  */
-export function localizeValidationMessage(
+export function localizeKnownMessage(
 	message: string,
 	unit: WeightUnit = "KG",
-): string {
+): string | null {
 	const parsed = parseValidationError(message);
 	if (parsed) {
 		const localized = localizeValidationError(parsed, unit);
@@ -214,6 +214,18 @@ export function localizeValidationMessage(
 			return m.measurement_value_length();
 		case "Enter a body fat percentage between 1 and 75":
 			return m.measurement_value_body_fat();
+		case "Entry limit reached":
+			return m.error_entry_limit();
+		case "An entry for this date already exists":
+			return m.error_entry_exists();
+		case "Storage limit reached":
+			return m.error_storage_limit();
+		case "Too many uploads in progress. Finish or cancel the others first.":
+			return m.error_too_many_uploads();
+		case "Unauthorized":
+			return m.error_signed_out();
+		case "Unsupported image type":
+			return m.photo_invalid_type();
 		default:
 			break;
 	}
@@ -257,5 +269,19 @@ export function localizeValidationMessage(
 		});
 	}
 
-	return message;
+	return null;
+}
+
+/**
+ * Translates a validation message for display next to a form field.
+ *
+ * @param message - A message produced by a validation schema.
+ * @param unit - User's display unit for weight bounds, defaulting to kilograms.
+ * @returns The localized message, or the original when it is unknown.
+ */
+export function localizeValidationMessage(
+	message: string,
+	unit?: WeightUnit,
+): string {
+	return localizeKnownMessage(message, unit) ?? message;
 }

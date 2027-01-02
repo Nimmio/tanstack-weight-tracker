@@ -15,6 +15,7 @@ import {
 } from "./email";
 import { productionLimit } from "./limits";
 import { logError } from "./logging";
+import { passwordToCheck } from "./password-check";
 import { consumeRateLimit } from "./rate-limit";
 
 const requireEmailVerification =
@@ -55,12 +56,6 @@ const EMAIL_RATE_RULES: Record<
 		message: "Too many reset requests for this account. Try again later.",
 	},
 };
-
-const PASSWORD_CHECK_PATHS = new Set([
-	"/sign-up/email",
-	"/change-password",
-	"/reset-password",
-]);
 
 /**
  * Reads the optional comma separated trusted-origin list.
@@ -116,11 +111,8 @@ const guardAuthRequests = createAuthMiddleware(async (ctx) => {
 	}
 
 	if (env.DISABLE_PWNED_CHECK) return;
-	if (!ctx.path || !PASSWORD_CHECK_PATHS.has(ctx.path)) return;
-
-	const body = ctx.body as { password?: unknown } | undefined;
-	const password = body?.password;
-	if (typeof password !== "string" || password.length === 0) return;
+	const password = passwordToCheck(ctx.path, ctx.body);
+	if (password === null) return;
 
 	let compromised: boolean;
 	try {

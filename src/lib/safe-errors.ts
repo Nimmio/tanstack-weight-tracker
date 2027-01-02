@@ -1,8 +1,9 @@
 import { createMiddleware } from "@tanstack/react-start";
+import type { WeightUnit } from "#/features/settings/schemas";
 import { m } from "#/paraglide/messages";
 import { isAppError } from "./errors";
 import { logError } from "./logging";
-import { localizeValidationMessage } from "./validation";
+import { localizeKnownMessage } from "./validation";
 
 /**
  * Server-function middleware that logs unexpected errors and sends only a
@@ -15,27 +16,51 @@ export const safeErrors = createMiddleware({ type: "function" }).server(
 		} catch (error) {
 			if (isAppError(error)) throw error;
 			logError("[server-fn]", error);
-			// Localized here so the client shows a translated generic error
-			// without leaking server details.
+			// Replaced so server details never leak. This text is only a last
+			// resort: server-function URLs carry no locale prefix, so the client
+			// shows its own localized fallback instead.
 			throw new Error(m.error_generic());
 		}
 	},
 );
 
+/** Messages browsers use when `fetch` cannot reach the server. */
+const NETWORK_ERROR = /Failed to fetch|NetworkError|Load failed/;
+
 /**
- * Maps a caught server-function error to a localized message safe to show in
- * the UI. Mirrors the server middleware: only AppError messages are trusted to
- * cross the boundary, and known validation messages are translated. Anything
- * else uses the caller's localized fallback so raw server text never reaches
- * a toast.
+ * Explains a caught error in the app language, only when its cause is known and
+ * safe to show. Raw server text is never returned.
+ *
+ * @param error - Any caught error.
+ * @param unit - User's display unit for weight bounds.
+ * @returns The localized reason, or null when the error is unknown.
+ */
+export function safeErrorReason(
+	error: unknown,
+	unit?: WeightUnit,
+): string | null {
+	if (error instanceof TypeError && NETWORK_ERROR.test(error.message)) {
+		return m.auth_error_network();
+	}
+	if (!isAppError(error)) return null;
+	if (error.code === "TOO_MANY_REQUESTS") {
+		return m.auth_error_too_many_requests();
+	}
+	return localizeKnownMessage(error.message, unit);
+}
+
+/**
+ * Maps a caught error to a localized message safe to show in the UI.
  *
  * @param error - Any caught error.
  * @param fallback - Localized message used for unknown or unsafe errors.
+ * @param unit - User's display unit for weight bounds.
  * @returns A user-facing localized error message.
  */
-export function toSafeErrorMessage(error: unknown, fallback: string): string {
-	if (!isAppError(error)) {
-		return fallback;
-	}
-	return localizeValidationMessage(error.message);
+export function toSafeErrorMessage(
+	error: unknown,
+	fallback: string,
+	unit?: WeightUnit,
+): string {
+	return safeErrorReason(error, unit) ?? fallback;
 }

@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
 import { Switch } from "#/components/ui/switch";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { changePasswordSchema } from "../schemas";
@@ -19,7 +20,7 @@ export function ChangePasswordForm() {
 	const [currentPassword, setCurrentPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
-	const [revokeOtherSessions, setRevokeOtherSessions] = useState(false);
+	const [revokeOtherSessions, setRevokeOtherSessions] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [errorField, setErrorField] = useState<
 		"currentPassword" | "newPassword" | "confirmPassword" | "form" | null
@@ -80,15 +81,11 @@ export function ChangePasswordForm() {
 			setCurrentPassword("");
 			setNewPassword("");
 			setConfirmPassword("");
-			setRevokeOtherSessions(false);
+			setRevokeOtherSessions(true);
 			toast.success(m.password_updated());
 		} catch (caught) {
 			setErrorField("form");
-			setError(
-				localizeValidationMessage(
-					caught instanceof Error ? caught.message : m.change_password_error(),
-				),
-			);
+			setError(toSafeErrorMessage(caught, m.change_password_error()));
 		} finally {
 			setSaving(false);
 		}

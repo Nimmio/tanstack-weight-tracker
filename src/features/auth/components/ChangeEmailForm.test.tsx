@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "#/lib/errors";
 import { ChangeEmailForm } from "./ChangeEmailForm";
 
 const mocks = vi.hoisted(() => ({
@@ -86,7 +87,7 @@ describe("ChangeEmailForm", () => {
 
 	it("shows server errors such as an email already in use", async () => {
 		mocks.requestEmailChange.mockRejectedValue(
-			new Error("Email already in use"),
+			new AppError("Email already in use", "CONFLICT"),
 		);
 		render(<ChangeEmailForm emailConfigured />);
 

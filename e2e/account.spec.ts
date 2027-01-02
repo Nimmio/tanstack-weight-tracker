@@ -15,9 +15,6 @@ test("changes the password and signs in with the new one", async ({ page }) => {
 	await page.getByLabel("Current password").fill(E2E_PASSWORD);
 	await page.getByLabel("New password").fill(newPassword);
 	await page.getByLabel("Confirm password").fill(newPassword);
-	await page
-		.getByRole("switch", { name: "Sign out all other sessions" })
-		.click();
 	await page.getByRole("button", { name: "Change password" }).click();
 	await expect(page.getByText("Password updated")).toBeVisible();
 
@@ -62,6 +59,10 @@ test("deletes the account and blocks the old credentials", async ({ page }) => {
 	await page.getByRole("button", { name: "Delete account" }).click();
 
 	const dialog = page.getByRole("alertdialog");
+	await dialog.getByLabel("Confirm your password").fill("wrong-password");
+	await dialog.getByRole("button", { name: "Delete account" }).click();
+	await expect(page.getByText("Invalid password")).toBeVisible();
+
 	await dialog.getByLabel("Confirm your password").fill(E2E_PASSWORD);
 	await dialog.getByRole("button", { name: "Delete account" }).click();
 
@@ -74,4 +75,11 @@ test("deletes the account and blocks the old credentials", async ({ page }) => {
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page.getByRole("alert")).toBeVisible();
+});
+
+test("rejects cross-site server function calls", async ({ request }) => {
+	const response = await request.post("/_serverFn/x", {
+		headers: { "sec-fetch-site": "cross-site" },
+	});
+	expect(response.status()).toBe(403);
 });

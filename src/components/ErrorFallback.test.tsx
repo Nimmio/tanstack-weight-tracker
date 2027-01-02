@@ -22,10 +22,18 @@ describe("ErrorFallback", () => {
 		);
 
 		expect(
-			screen.getByText("An entry for this date already exists"),
+			screen.getByText("There is already an entry for this date."),
 		).toBeInTheDocument();
 		screen.getByRole("button", { name: "Try again" }).click();
 		expect(reset).toHaveBeenCalled();
+	});
+
+	it("shows the generic text for unknown app errors", () => {
+		render(<ErrorFallback error={new AppError("Not found", "NOT_FOUND")} />);
+
+		expect(
+			screen.getByText("An unexpected error occurred. Please try again."),
+		).toBeInTheDocument();
 	});
 
 	it("hides unexpected error details", () => {
