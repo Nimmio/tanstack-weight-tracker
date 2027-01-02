@@ -21,21 +21,13 @@ const WEEKDAYS = [
 	{ value: 7, label: m.weekday_sunday },
 ];
 
-type ReminderSettingsCardProps = {
-	/** Whether outbound email is configured on this server. */
-	emailConfigured: boolean;
-};
-
 /**
  * Settings card for daily email reminders: enable switch, time, and weekdays.
- * Shows a notice explaining that nothing can be sent until email is configured.
+ * Only rendered when the server can send email.
  *
- * @param props.emailConfigured - Whether the server has an email provider.
  * @returns The reminder settings card.
  */
-export function ReminderSettingsCard({
-	emailConfigured,
-}: ReminderSettingsCardProps) {
+export function ReminderSettingsCard() {
 	const reminder = useReminder();
 	const saveReminder = useSaveReminder();
 	const [enabled, setEnabled] = useState(false);
@@ -87,12 +79,6 @@ export function ReminderSettingsCard({
 				<p className="text-sm text-muted-foreground">
 					{m.reminders_description()}
 				</p>
-				{!emailConfigured ? (
-					<p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-						{m.reminders_email_not_configured()}
-					</p>
-				) : null}
-
 				{reminder.isLoading ? (
 					<Skeleton className="h-32 w-full" />
 				) : reminder.isError ? (
@@ -113,15 +99,12 @@ export function ReminderSettingsCard({
 					<form className="space-y-4" onSubmit={submit} noValidate>
 						<label
 							htmlFor="reminder-enabled"
-							className={`flex min-h-10 items-center gap-2 text-sm font-medium ${
-								emailConfigured ? "cursor-pointer" : "cursor-not-allowed"
-							}`}
+							className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium"
 						>
 							<Switch
 								id="reminder-enabled"
 								checked={enabled}
 								onCheckedChange={setEnabled}
-								disabled={!emailConfigured}
 							/>
 							{m.reminders_enabled()}
 						</label>
@@ -136,7 +119,6 @@ export function ReminderSettingsCard({
 									setTimeOfDay(event.target.value);
 									setError(null);
 								}}
-								disabled={!emailConfigured}
 								aria-invalid={Boolean(error)}
 								aria-describedby={error ? "reminder-time-error" : undefined}
 								className="min-h-10 w-36"
@@ -157,7 +139,6 @@ export function ReminderSettingsCard({
 							<ToggleGroup
 								type="multiple"
 								value={weekdays.map(String)}
-								disabled={!emailConfigured}
 								onValueChange={(values) => {
 									const next = values
 										.map(Number)
@@ -196,10 +177,7 @@ export function ReminderSettingsCard({
 						<p className="text-xs text-muted-foreground">
 							{m.reminders_save_hint()}
 						</p>
-						<Button
-							type="submit"
-							disabled={saveReminder.isPending || !emailConfigured}
-						>
+						<Button type="submit" disabled={saveReminder.isPending}>
 							{saveReminder.isPending ? m.saving() : m.save()}
 						</Button>
 					</form>

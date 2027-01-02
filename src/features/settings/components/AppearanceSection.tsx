@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { type ReactNode, useEffect, useState } from "react";
+import { Card } from "#/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import {
 	useSettings,
@@ -23,6 +23,29 @@ const THEMES: Array<{ value: ThemeMode; label: () => string }> = [
 ];
 
 type LocaleCode = "en" | "de";
+
+/**
+ * One setting: label on the left, control on the right. The control moves to
+ * its own line when both do not fit.
+ *
+ * @param props.label - Visible name of the setting.
+ * @param props.children - The control.
+ * @returns The row.
+ */
+function SettingRow({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+			<p className="text-sm font-medium">{label}</p>
+			<div className="ml-auto">{children}</div>
+		</div>
+	);
+}
 
 /**
  * Appearance and units section: weight unit, height, language, and theme.
@@ -69,39 +92,26 @@ export function AppearanceSection() {
 			title={m.settings_appearance_title()}
 			description={m.settings_appearance_description()}
 		>
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.units()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+			<Card className="gap-0 divide-y py-0">
+				<SettingRow label={m.units()}>
 					<UnitToggle
 						value={unit}
 						onChange={(next) => updateUnit.mutate({ weightUnit: next })}
 						disabled={updateUnit.isPending}
 					/>
-				</CardContent>
-			</Card>
+				</SettingRow>
 
-			{/* The height is only used for the BMI. */}
-			{visibleSections(settings.data).showBmi ? (
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-base">{m.height_label()}</CardTitle>
-					</CardHeader>
-					<CardContent>
+				{/* The height is only used for the BMI. */}
+				{visibleSections(settings.data).showBmi ? (
+					<SettingRow label={m.height_label()}>
 						<HeightForm
 							initialHeightCm={settings.data?.heightCm ?? null}
 							unit={unit}
 						/>
-					</CardContent>
-				</Card>
-			) : null}
+					</SettingRow>
+				) : null}
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.language()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+				<SettingRow label={m.language()}>
 					<ToggleGroup
 						type="single"
 						value={locale}
@@ -116,14 +126,9 @@ export function AppearanceSection() {
 							{m.deutsch()}
 						</ToggleGroupItem>
 					</ToggleGroup>
-				</CardContent>
-			</Card>
+				</SettingRow>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.theme()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+				<SettingRow label={m.theme()}>
 					<ToggleGroup
 						type="single"
 						value={mode}
@@ -137,7 +142,7 @@ export function AppearanceSection() {
 							</ToggleGroupItem>
 						))}
 					</ToggleGroup>
-				</CardContent>
+				</SettingRow>
 			</Card>
 		</SettingsSection>
 	);

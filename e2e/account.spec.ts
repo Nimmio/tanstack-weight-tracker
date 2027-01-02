@@ -9,9 +9,12 @@ test("changes the password and signs in with the new one", async ({ page }) => {
 	await page.waitForFunction(
 		() => document.documentElement.dataset.hydrated === "true",
 	);
+	// Password and sessions sit in closed disclosures.
+	await page.locator("summary", { hasText: "Active sessions" }).click();
 	await expect(page.getByText("Chrome", { exact: false })).toBeVisible();
 	await expect(page.getByText("Current", { exact: true })).toBeVisible();
 
+	await page.locator("summary", { hasText: "Change password" }).click();
 	await page.getByLabel("Current password").fill(E2E_PASSWORD);
 	await page.getByLabel("New password").fill(newPassword);
 	await page.getByLabel("Confirm password").fill(newPassword);

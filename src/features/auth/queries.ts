@@ -29,7 +29,9 @@ export function useSessions() {
 }
 
 /**
- * Revokes one session and refreshes the session list.
+ * Revokes one session and refreshes the session list. Ending the own session
+ * skips the reload: it could only fail, and its retries would delay the
+ * redirect to the login page.
  *
  * @returns A TanStack mutation.
  */
@@ -38,7 +40,8 @@ export function useRevokeSession() {
 
 	return useMutation({
 		mutationFn: (id: string) => revokeSession({ data: { id } }),
-		onSuccess: async () => {
+		onSuccess: async (result) => {
+			if (result.current) return;
 			await queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
 		},
 	});

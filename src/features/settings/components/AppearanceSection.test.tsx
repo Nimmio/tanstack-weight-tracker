@@ -99,6 +99,15 @@ describe("AppearanceSection", () => {
 		expect(screen.getByText("Height form")).toBeInTheDocument();
 	});
 
+	it("groups all four settings as rows of one card", () => {
+		const { container } = render(<AppearanceSection />);
+
+		expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
+		expect(screen.getByText("Units")).toBeInTheDocument();
+		expect(screen.getByText("Language")).toBeInTheDocument();
+		expect(screen.getByText("Theme")).toBeInTheDocument();
+	});
+
 	it("switches the language immediately with a radiogroup and no saved toast", () => {
 		render(<AppearanceSection />);
 

@@ -35,7 +35,7 @@ function toFeetInches(heightCm: number): { feet: string; inches: string } {
 }
 
 /**
- * Optional height form. Stores centimeters and shows cm or ft/in depending on
+ * Optional height form for one settings row. Stores centimeters and shows cm or ft/in depending on
  * the user's unit setting. An empty value clears the saved height.
  *
  * @param props.initialHeightCm - Saved height in centimeters.
@@ -106,49 +106,76 @@ export function HeightForm({ initialHeightCm, unit }: HeightFormProps) {
 	};
 
 	return (
-		<form className="space-y-3" onSubmit={submit} noValidate>
-			<p className="text-sm text-muted-foreground">{m.height_hint()}</p>
-			{unit === "KG" ? (
-				<div className="max-w-48 space-y-2">
-					<Label htmlFor="settings-height-cm">{m.height_cm()}</Label>
-					<Input
-						id="settings-height-cm"
-						type="text"
-						inputMode="decimal"
-						value={cm}
-						onChange={(event) => setCm(event.target.value)}
-						aria-invalid={Boolean(error)}
-						aria-describedby={error ? "settings-height-error" : undefined}
-					/>
-				</div>
-			) : (
-				<div className="flex flex-wrap gap-3">
-					<div className="w-28 space-y-2">
-						<Label htmlFor="settings-height-ft">{m.height_ft()}</Label>
+		<form
+			className="flex flex-col items-end gap-2"
+			onSubmit={submit}
+			noValidate
+		>
+			<div className="flex items-center gap-2">
+				{unit === "KG" ? (
+					<>
+						<Label htmlFor="settings-height-cm" className="sr-only">
+							{m.height_cm()}
+						</Label>
+						<Input
+							id="settings-height-cm"
+							type="text"
+							inputMode="decimal"
+							className="h-10 w-20 text-right"
+							value={cm}
+							onChange={(event) => setCm(event.target.value)}
+							aria-invalid={Boolean(error)}
+							aria-describedby={error ? "settings-height-error" : undefined}
+						/>
+						<span aria-hidden="true" className="text-sm text-muted-foreground">
+							cm
+						</span>
+					</>
+				) : (
+					<>
+						<Label htmlFor="settings-height-ft" className="sr-only">
+							{m.height_ft()}
+						</Label>
 						<Input
 							id="settings-height-ft"
 							type="text"
 							inputMode="numeric"
+							className="h-10 w-12 text-right"
 							value={feet}
 							onChange={(event) => setFeet(event.target.value)}
 							aria-invalid={Boolean(error)}
 							aria-describedby={error ? "settings-height-error" : undefined}
 						/>
-					</div>
-					<div className="w-28 space-y-2">
-						<Label htmlFor="settings-height-in">{m.height_in()}</Label>
+						<span aria-hidden="true" className="text-sm text-muted-foreground">
+							ft
+						</span>
+						<Label htmlFor="settings-height-in" className="sr-only">
+							{m.height_in()}
+						</Label>
 						<Input
 							id="settings-height-in"
 							type="text"
 							inputMode="decimal"
+							className="h-10 w-14 text-right"
 							value={inches}
 							onChange={(event) => setInches(event.target.value)}
 							aria-invalid={Boolean(error)}
 							aria-describedby={error ? "settings-height-error" : undefined}
 						/>
-					</div>
-				</div>
-			)}
+						<span aria-hidden="true" className="text-sm text-muted-foreground">
+							in
+						</span>
+					</>
+				)}
+				<Button
+					type="submit"
+					variant="outline"
+					className="h-10"
+					disabled={updateHeight.isPending}
+				>
+					{updateHeight.isPending ? m.saving() : m.save()}
+				</Button>
+			</div>
 			{error ? (
 				<p
 					id="settings-height-error"
@@ -158,9 +185,6 @@ export function HeightForm({ initialHeightCm, unit }: HeightFormProps) {
 					{error}
 				</p>
 			) : null}
-			<Button type="submit" disabled={updateHeight.isPending}>
-				{updateHeight.isPending ? m.saving() : m.save()}
-			</Button>
 		</form>
 	);
 }

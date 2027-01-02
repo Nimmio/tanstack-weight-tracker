@@ -4,6 +4,7 @@ import { ChangeEmailForm } from "#/features/auth/components/ChangeEmailForm";
 import { ChangePasswordForm } from "#/features/auth/components/ChangePasswordForm";
 import { m } from "#/paraglide/messages";
 import { NameForm } from "./NameForm";
+import { SettingsDisclosure } from "./SettingsDisclosure";
 import { SettingsSection } from "./SettingsSection";
 
 type ProfileSecuritySectionProps = {
@@ -18,7 +19,7 @@ type ProfileSecuritySectionProps = {
  * active sessions.
  *
  * @param props.userName - Current account name.
- * @param props.emailConfigured - Whether email changes are available.
+ * @param props.emailConfigured - Hides the email card without a mail server.
  * @returns The profile settings section.
  */
 export function ProfileSecuritySection({
@@ -32,35 +33,31 @@ export function ProfileSecuritySection({
 			description={m.settings_profile_description()}
 		>
 			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.account_name()}</CardTitle>
-				</CardHeader>
 				<CardContent>
 					<NameForm initialName={userName} />
 				</CardContent>
 			</Card>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.change_email_title()}</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<ChangeEmailForm emailConfigured={emailConfigured} />
-				</CardContent>
-			</Card>
+			{emailConfigured ? (
+				<Card>
+					<CardHeader>
+						<CardTitle className="text-base">
+							{m.change_email_title()}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<ChangeEmailForm emailConfigured />
+					</CardContent>
+				</Card>
+			) : null}
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">
-						{m.change_password_title()}
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<ChangePasswordForm />
-				</CardContent>
-			</Card>
+			<SettingsDisclosure title={m.change_password_title()}>
+				<ChangePasswordForm />
+			</SettingsDisclosure>
 
-			<ActiveSessionsCard />
+			<SettingsDisclosure title={m.active_sessions_title()}>
+				<ActiveSessionsCard />
+			</SettingsDisclosure>
 		</SettingsSection>
 	);
 }
