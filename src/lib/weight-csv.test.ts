@@ -41,20 +41,20 @@ describe("weight CSV round-trip", () => {
 		{ date: "2025-01-04", weightKg: 123.45, note: null },
 	];
 
-	it.each([
-		"KG",
-		"LB",
-	] as const)("recovers every stored value in %s", (unit) => {
-		const csv = buildCsv(buildWeightCsvRows(entries, unit));
-		const parsed = parseWeightImportCsv(csv, unit);
+	it.each(["KG", "LB"] as const)(
+		"recovers every stored value in %s",
+		(unit) => {
+			const csv = buildCsv(buildWeightCsvRows(entries, unit));
+			const parsed = parseWeightImportCsv(csv, unit);
 
-		expect(parsed.errors).toEqual([]);
-		expect(parsed.valid).toEqual(
-			entries.map((entry) => ({
-				date: entry.date,
-				weightKg: entry.weightKg,
-				...(entry.note ? { note: entry.note } : {}),
-			})),
-		);
-	});
+			expect(parsed.errors).toEqual([]);
+			expect(parsed.valid).toEqual(
+				entries.map((entry) => ({
+					date: entry.date,
+					weightKg: entry.weightKg,
+					...(entry.note ? { note: entry.note } : {}),
+				})),
+			);
+		},
+	);
 });

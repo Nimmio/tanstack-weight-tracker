@@ -11,7 +11,10 @@ describe("suggestGoalType", () => {
 		["BULK", 80, 80, null],
 		["MAINTAIN", 95, 80, null],
 		["MAINTAIN", 70, 80, null],
-	] as const)("%s with target %d from %d suggests %s", (type, target, reference, expected) => {
-		expect(suggestGoalType(type, target, reference)).toBe(expected);
-	});
+	] as const)(
+		"%s with target %d from %d suggests %s",
+		(type, target, reference, expected) => {
+			expect(suggestGoalType(type, target, reference)).toBe(expected);
+		},
+	);
 });

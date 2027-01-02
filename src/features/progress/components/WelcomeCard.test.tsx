@@ -64,24 +64,24 @@ describe("WelcomeCard", () => {
 		expect(mocks.create).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		"72.4",
-		"72,4",
-	])("creates the first entry from %s", async (value) => {
-		mocks.create.mockResolvedValue({});
-		render(<WelcomeCard />);
+	it.each(["72.4", "72,4"])(
+		"creates the first entry from %s",
+		async (value) => {
+			mocks.create.mockResolvedValue({});
+			render(<WelcomeCard />);
 
-		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
-			target: { value },
-		});
-		fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
+			fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+				target: { value },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Add weight" }));
 
-		await waitFor(() => {
-			expect(mocks.create).toHaveBeenCalledWith(
-				expect.objectContaining({ weightKg: 72.4 }),
-			);
-		});
-	});
+			await waitFor(() => {
+				expect(mocks.create).toHaveBeenCalledWith(
+					expect.objectContaining({ weightKg: 72.4 }),
+				);
+			});
+		},
+	);
 
 	it("switches the unit directly from the welcome card", () => {
 		render(<WelcomeCard />);

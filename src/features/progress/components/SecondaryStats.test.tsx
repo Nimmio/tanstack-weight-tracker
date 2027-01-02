@@ -86,18 +86,19 @@ describe("SecondaryStats", () => {
 		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
 	});
 
-	it.each([
-		75, 75.02, 74.98,
-	])("shows a flat trend as stable (%f kg)", (second) => {
-		const { container } = renderStats({
-			entries: weekly(75, second, 2 * second - 75),
-		});
-		expect(screen.getByText("Stable")).toBeInTheDocument();
-		expect(container.querySelector(".lucide-minus")).toBeInTheDocument();
-		expect(screen.queryByText("kg/week")).not.toBeInTheDocument();
-		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
-		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
-	});
+	it.each([75, 75.02, 74.98])(
+		"shows a flat trend as stable (%f kg)",
+		(second) => {
+			const { container } = renderStats({
+				entries: weekly(75, second, 2 * second - 75),
+			});
+			expect(screen.getByText("Stable")).toBeInTheDocument();
+			expect(container.querySelector(".lucide-minus")).toBeInTheDocument();
+			expect(screen.queryByText("kg/week")).not.toBeInTheDocument();
+			expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
+			expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
+		},
+	);
 
 	it("warns when an open goal moves away but not once it is passed", () => {
 		const { unmount } = renderStats({

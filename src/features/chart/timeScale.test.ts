@@ -19,19 +19,18 @@ describe("toAxisTime", () => {
 		}
 	});
 
-	it.each([
-		"Europe/Berlin",
-		"Pacific/Kiritimati",
-		"Pacific/Pago_Pago",
-	])("keeps days equally long and round-trips in %s", (timeZone) => {
-		process.env.TZ = timeZone;
+	it.each(["Europe/Berlin", "Pacific/Kiritimati", "Pacific/Pago_Pago"])(
+		"keeps days equally long and round-trips in %s",
+		(timeZone) => {
+			process.env.TZ = timeZone;
 
-		// Berlin switches to summer time on 2026-03-29.
-		expect(toAxisTime("2026-03-30") - toAxisTime("2026-03-28")).toBe(
-			2 * DAY_MS,
-		);
-		expect(fromAxisTime(toAxisTime("2026-03-29"))).toBe("2026-03-29");
-	});
+			// Berlin switches to summer time on 2026-03-29.
+			expect(toAxisTime("2026-03-30") - toAxisTime("2026-03-28")).toBe(
+				2 * DAY_MS,
+			);
+			expect(fromAxisTime(toAxisTime("2026-03-29"))).toBe("2026-03-29");
+		},
+	);
 });
 
 describe("getTimeDomain", () => {

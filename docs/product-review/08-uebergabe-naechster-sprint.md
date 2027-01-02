@@ -1,6 +1,6 @@
 # Übergabe an den nächsten Sprint
 
-Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ liegt auf `feat/restore-backup`.
+Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ und „Updates“ sind in `main`, aber noch nicht veröffentlicht. „Fotos wiederherstellen“ liegt auf `feat/restore-photos`.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
 
@@ -16,6 +16,22 @@ Ein Backup bringt jetzt auch die Fotos zurück, mit Datum, Ansicht, Notiz und Ve
 - Unabhängiges Review mit `web-security`: sieben Funde, sechs behoben, darunter doppelte Fotos bei zwei gleichzeitigen Wiederherstellungen.
   Offen: Ein abgebrochener Upload belegt seinen Platz bis zu 15 Minuten. Der Dialog weist darauf hin.
 - Nicht geprüft: echtes Handy (Bildschirmsperre während des Hochladens), ein Backup mit sehr vielen großen Fotos, HEIC.
+
+## Kleiner Sprint „Updates“
+
+Alle verträglichen Updates sind drin, dazu die GitHub Actions aus Pull Request 12. In der Bedienung ändert sich nichts. Commits: `bbd503b`, `d43bd42`, `f16bf97`.
+
+- **Zurückgestellt**, jeweils eigener Umbau: Prisma 8 (das Dockerfile ruft ein Skript auf, das es dort nicht mehr gibt), TypeScript 7,
+  Node 26, nodemailer 11, lucide 1, fontsource 6, Paraglide 3, `@rolldown/plugin-babel` 0.3.
+- **jsdom bleibt fest auf 31.0.1.** Mit 31.3 kann Vitest keine Dateien aus Tests lesen. Erst nach einem Vitest-Update erneut versuchen.
+- **Dependabot** bündelt nur noch kleine Updates. Große Sprünge kommen einzeln und halten die übrigen nicht mehr auf. TanStack und Prisma bleiben je zusammen.
+- **Biome 2.6:** Die Regel `useMathMinMax` ist aus, weil sie Datumstexte mit `Math.min` vergleichen wollte. Das ergäbe `NaN`.
+- Unit: 1.109 bestanden, 1 übersprungen. Datenbank: 175. E2E: 25 von 25, lokal mit dem bisherigen Chromium. Der Produktions-Build lief in
+  Node 24 mit leerer Datenbank: Migrationen, Anmeldung, Export und CSRF-Schutz in Ordnung.
+- Nicht geprüft: `image.yml` mit den neuen Actions (läuft erst beim nächsten Release), echter Mailversand.
+- Lokal einmal nötig: `npx playwright install chromium`.
+- Unabhängiges Review: kein Blocker, sechs kleine Funde, fünf behoben. Der sechste: Dependabot darf höchstens zehn npm-Pull-Requests offen halten, mit allen großen Sprüngen wird es knapp.
+- Dependabot überspringt Prisma 8 und neuere jsdom-Versionen ganz. Nach dem jeweiligen Umbau den Eintrag in `.github/dependabot.yml` löschen.
 
 ## Kleiner Sprint „Backup wiederherstellen“
 
@@ -83,7 +99,7 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
-2. **Dependabot-Updates** (M): vier offene Pull Requests (Nummern 11 bis 14), bei allen schlägt die CI fehl. Große Sprünge wie Prisma 8, nodemailer 11 und lucide 1 einzeln prüfen. `npm audit` meldet für Produktionspakete nichts.
+2. **Große Versionssprünge** (je S bis M): siehe „Zurückgestellt“ oben, einzeln. Zuerst die kleinen (lucide, fontsource, nodemailer), Prisma 8 zuletzt.
 3. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
 4. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
 
