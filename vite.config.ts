@@ -124,6 +124,10 @@ const config = defineConfig({
 	},
 	resolve: { tsconfigPaths: true },
 	build: {
+		// The CSP has no `data:` source for fonts, so small ones must stay files.
+		// Everything else keeps Vite's default size limit.
+		assetsInlineLimit: (filePath) =>
+			/\.woff2?$/.test(filePath) ? false : undefined,
 		rollupOptions: {
 			output: {
 				manualChunks,
