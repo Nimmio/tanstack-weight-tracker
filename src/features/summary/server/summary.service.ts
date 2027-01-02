@@ -1,5 +1,6 @@
 import { prisma } from "#/db";
 import { env } from "#/env";
+import type { GoalType } from "#/features/goal/schemas";
 import { currentStreak } from "#/features/progress/streak";
 import { localDateInTimeZone } from "#/features/reminders/due";
 import { localDayStartUtc } from "#/features/reminders/server/day-window";
@@ -36,6 +37,10 @@ type ActiveGoal = {
 	targetWeightKg: number;
 	startWeightKg: number | null;
 	targetDate: string | null;
+	type: GoalType;
+	bandKg: number | null;
+	/** The user's local day on which the goal was set. */
+	createdAt: string;
 };
 
 type SummaryCandidate = {
@@ -181,31 +186,39 @@ async function claimWeeklySummarySend(
 }
 
 /**
- * Resolves the goal's start weight fallback. The reported week query only
- * loads a bounded history, so a legacy goal without a stored start weight needs
- * the earliest entry up to the end of that week.
+ * Adds the entry that a goal without a stored start weight counts from. The
+ * reported week query only loads a bounded history, so that entry can be older.
  *
  * @param candidate - Summary candidate with its active goal.
- * @returns The goal with a start weight resolved, or the original goal.
+ * @param entries - The bounded entries.
+ * @returns The entries, with the start entry prepended when it was missing.
  */
-async function resolveGoalStart(
+async function includeGoalStart(
 	candidate: SummaryCandidate,
-): Promise<ActiveGoal | null> {
-	if (!candidate.goal || candidate.goal.startWeightKg !== null) {
-		return candidate.goal;
-	}
-	const earliest = await prisma.weightEntry.findFirst({
-		where: {
-			userId: candidate.userId,
-			date: { lte: toDatabaseDate(candidate.weekEnd) },
-		},
-		orderBy: { date: "asc" },
-		select: { weightKg: true },
-	});
-	return {
-		...candidate.goal,
-		startWeightKg: earliest ? Number(earliest.weightKg) : null,
-	};
+	entries: WeightPointEntry[],
+): Promise<WeightPointEntry[]> {
+	const { goal, userId, weekEnd } = candidate;
+	if (!goal || goal.startWeightKg !== null) return entries;
+
+	const setOn = goal.createdAt < weekEnd ? goal.createdAt : weekEnd;
+	const select = { date: true, weightKg: true } as const;
+	const start =
+		(await prisma.weightEntry.findFirst({
+			where: { userId, date: { lte: toDatabaseDate(setOn) } },
+			orderBy: { date: "desc" },
+			select,
+		})) ??
+		(await prisma.weightEntry.findFirst({
+			where: { userId, date: { lte: toDatabaseDate(weekEnd) } },
+			orderBy: { date: "asc" },
+			select,
+		}));
+	if (!start) return entries;
+
+	const date = start.date.toISOString().slice(0, 10);
+	return entries.some((entry) => entry.date === date)
+		? entries
+		: [{ date, weightKg: Number(start.weightKg) }, ...entries];
 }
 
 /**
@@ -291,8 +304,11 @@ async function processSummaryCandidate(
 ): Promise<"sent" | "skipped" | "failed"> {
 	try {
 		const extendedEntries = await extendStreakLookback(candidate, entries);
-		const goal = await resolveGoalStart(candidate);
-		const summary = weekSummary(extendedEntries, goal, candidate.weekStart);
+		const summary = weekSummary(
+			await includeGoalStart(candidate, extendedEntries),
+			candidate.goal,
+			candidate.weekStart,
+		);
 		if (!summary) {
 			return "skipped";
 		}
@@ -405,6 +421,9 @@ export async function sendWeeklySummaries(
 							targetWeightKg: true,
 							startWeightKg: true,
 							targetDate: true,
+							type: true,
+							bandKg: true,
+							createdAt: true,
 						},
 					},
 				},
@@ -462,6 +481,10 @@ export async function sendWeeklySummaries(
 							targetDate: activeGoal.targetDate
 								? activeGoal.targetDate.toISOString().slice(0, 10)
 								: null,
+							type: activeGoal.type,
+							bandKg:
+								activeGoal.bandKg === null ? null : Number(activeGoal.bandKg),
+							createdAt: localDateInTimeZone(activeGoal.createdAt, timezone),
 						}
 					: null,
 			});

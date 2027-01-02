@@ -1,10 +1,24 @@
 # Übergabe an den nächsten Sprint
 
-Stand: 2027-01-02, Branch `feat/sprint-2027-01-b`. Er baut auf `feat/product-audit-improvements` auf, das schon auf GitHub liegt, aber noch nicht in `main` ist.
+Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint danach liegt auf `feat/sprint-2027-01-c`.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
 
-## Was fertig ist
+## Kleiner Sprint „Ziel und Diagramm“
+
+| Was sich für Nutzer ändert | Commit |
+| --- | --- |
+| Ein Ziel ohne Startgewicht rechnet ab dem Gewicht am Tag, an dem es gesetzt wurde, nicht mehr ab dem ältesten Eintrag. Gilt für Übersicht, Dialog und Wochen-E-Mail. | `5afc44c`, `c2b4d7f` |
+| Der Hinweis im Diagramm bleibt nach jedem Tipp stehen, bis man daneben tippt. Die gewählte Option ist überall abgerundet. | `bb8c7a1`, `c8822e0` |
+| E2E-Test für „Ziel beenden“ | `d307087` |
+
+- Keine Migration. Unit: 1.097 bestanden, 1 übersprungen. Datenbank: 169. E2E: 24 von 24. Linter, Typen und Build sauber.
+- Unabhängiges Review: nichts Schweres, drei kleine Funde, alle behoben. Keine Rollen aus audit-suite genutzt.
+- Der Diagramm-Hinweis ist nur in der Handy-Ansicht von Chromium geprüft, nicht auf einem echten Gerät.
+- Stolperfalle: Eine frühere Migration hat alle alten Ziele als „Abnehmen“ gespeichert. Deshalb entscheidet das Startgewicht
+  über die Richtung, nicht der Zieltyp. Nicht umdrehen.
+
+## Was in Sprint 2 fertig wurde
 
 Alle neun geplanten Pakete sind umgesetzt.
 
@@ -22,7 +36,7 @@ Alle neun geplanten Pakete sind umgesetzt.
 
 Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`20270105000000`) muss beim Server-Update laufen.
 
-## Prüfstand
+## Prüfstand von Sprint 2
 
 - Unit: 1.090 bestanden, 1 übersprungen. Datenbank: 167 bestanden. Linter und Typen sauber.
 - E2E: 23 von 23 bestanden. Build erfolgreich.
@@ -32,19 +46,15 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 **Nicht geprüft:**
 - **Echte Handys.** Wichtigster Punkt: das Skalenband, also Ziehen gegen Wischen in Safari und Chrome.
 - Der Produktions-Build wurde gebaut, aber nicht gestartet. Er verweigert mit den lokalen Zugangsdaten zu Recht den Start.
-- Die CI auf GitHub, E-Mails, installierte PWA und Service Worker, Screenreader, HEIC und Kamera.
+- E-Mails, installierte PWA und Service Worker, Screenreader, HEIC und Kamera.
 - Die Prüfung auf geleakte Passwörter gegen den echten Dienst (lokal abgeschaltet).
 
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
 2. **N3 Wiederherstellen aus dem eigenen ZIP-Export** (L): zuerst Gewichte, Ziele und Einstellungen, danach Fotos. Vorher festlegen, was bei vorhandenen Tagen passiert. Gewichte lassen sich schon per CSV zurückspielen.
-3. **Ziel ohne Startgewicht** (S): Solche Ziele rechnen ab dem ältesten Eintrag. Abnehmen auf 80 kg, ältester Eintrag 70, aktuell 90 gilt dadurch als „erreicht“. Älteres Verhalten, im Review gefunden.
-4. **Kleinigkeiten** (S):
-   - Ein zweiter Tipp auf das Diagramm blendet den Hinweis aus.
-   - Beim Zeitraum ist die Auswahl eckig, sonst ist alles abgerundet.
-   - `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
-   - Für „Ziel beenden“ fehlt ein E2E-Test.
+3. **Dependabot-Updates** (M): vier offene Pull Requests (Nummern 11 bis 14), bei allen schlägt die CI fehl. Große Sprünge wie Prisma 8, nodemailer 11 und lucide 1 einzeln prüfen. `npm audit` meldet für Produktionspakete nichts.
+4. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
 5. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
 
 ## Entscheidungen
@@ -59,13 +69,13 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 | „+“ öffnet weiter das Menü, nicht direkt das Gewicht | Empfehlung des Audits |
 | Beim Passwortwechsel ist „andere Geräte abmelden“ vorausgewählt | Empfehlung des Audits |
 
-**Offen für den Inhaber:** Passt die Tippfehler-Grenze im Alltag? Sollen beide Branches in einem oder in zwei Pull Requests nach `main`?
+**Offen für den Inhaber:** Passt die Tippfehler-Grenze im Alltag?
 
 ## Aufräumen
 
-In der lokalen Entwicklungsdatenbank liegen viele Testkonten mit `@example.com` (`mock-`, `devb-`, `devg-`, `audit-`, `look-`, `fix-` und die der E2E-Tests). Sie stören nicht. Vor dem Löschen den Inhaber fragen.
+In der lokalen Entwicklungsdatenbank liegen viele Testkonten mit `@example.com` (`mock-`, `devb-`, `devg-`, `audit-`, `look-`, `fix-`, `sprint3-` und die der E2E-Tests). Sie stören nicht. Vor dem Löschen den Inhaber fragen.
 
 ## Arbeitsweise
 
-Mit `/sprint` startet derselbe Ablauf (`~/.claude/skills/sprint/`). Aus diesem Sprint gelernt: Audit und Plan kosteten zusammen fast die Hälfte des 5-Stunden-Limits, die Umsetzung mit genauem Plan nur rund 30 Prozentpunkte.
+`/sprint` prüft das Limit und schlägt kleine Aufgaben vor, `/sprint gross` startet den großen Ablauf (`~/.claude/skills/sprint/`). Der kleine Sprint „Ziel und Diagramm“ kostete rund 8 Prozentpunkte. Aus diesem Sprint gelernt: Audit und Plan kosteten zusammen fast die Hälfte des 5-Stunden-Limits, die Umsetzung mit genauem Plan nur rund 30 Prozentpunkte.
 Genutzt wurden die Anleitungen `frontend-design`, `web-security` und die Barrierefreiheits-Rolle aus audit-suite, direkt aus den Dateien gelesen. Die übrigen Rollen liefen in diesem Sprint nicht.

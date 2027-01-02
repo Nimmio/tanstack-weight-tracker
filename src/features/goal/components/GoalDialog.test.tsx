@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 		updatedAt: string;
 	},
 	goals: [] as Array<Record<string, unknown>>,
-	weights: [] as Array<{ weightKg: number }>,
+	weights: [] as Array<{ date: string; weightKg: number }>,
 	upsert: vi.fn(),
 	startNew: vi.fn(),
 	onOpenChange: vi.fn(),
@@ -109,7 +109,10 @@ describe("GoalDialog", () => {
 	});
 
 	it("prefills a new phase with the current weight, not the oldest entry", () => {
-		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		mocks.weights = [
+			{ date: "2026-02-01", weightKg: 74.5 },
+			{ date: "2026-01-01", weightKg: 90 },
+		];
 		render(<GoalDialog open startNew onOpenChange={mocks.onOpenChange} />);
 
 		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
@@ -119,7 +122,10 @@ describe("GoalDialog", () => {
 
 	it("prefills a first goal with the current weight", () => {
 		mocks.goal = null;
-		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		mocks.weights = [
+			{ date: "2026-02-01", weightKg: 74.5 },
+			{ date: "2026-01-01", weightKg: 90 },
+		];
 		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
 
 		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
@@ -140,9 +146,13 @@ describe("GoalDialog", () => {
 		updatedAt: "2026-01-01T00:00:00.000Z",
 	};
 
-	it("keeps the oldest weight when editing a goal without a start", () => {
+	it("keeps the weight from the day the goal was set when it has no start", () => {
 		mocks.goal = activeGoal;
-		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		mocks.weights = [
+			{ date: "2026-03-01", weightKg: 84 },
+			{ date: "2025-12-30", weightKg: 90 },
+			{ date: "2024-01-01", weightKg: 60 },
+		];
 		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
 
 		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
@@ -272,7 +282,10 @@ describe("GoalDialog", () => {
 			createdAt: "2026-01-01T00:00:00.000Z",
 			updatedAt: "2026-01-01T00:00:00.000Z",
 		};
-		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		mocks.weights = [
+			{ date: "2026-02-01", weightKg: 74.5 },
+			{ date: "2026-01-01", weightKg: 90 },
+		];
 		mocks.startNew.mockResolvedValue({});
 		const { rerender } = render(
 			<GoalDialog open onOpenChange={mocks.onOpenChange} />,

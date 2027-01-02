@@ -3,6 +3,7 @@ import {
 	percentComplete,
 	type WeightPoint,
 } from "#/features/progress/calc";
+import { withStartWeight } from "#/features/progress/goal-scale";
 import { currentStreak } from "#/features/progress/streak";
 import { addDaysIso } from "#/lib/dates";
 
@@ -45,7 +46,7 @@ export function lastWeekStart(today: string): string {
  * Computes last-week metrics from entries in kilograms. Returns null when the
  * week has no weight entries. Streak is the consecutive run ending on the last
  * logged day of that week, and goal progress uses the goal's stored start
- * weight or the earliest entry.
+ * weight or the one from {@link withStartWeight}.
  *
  * @param entries - Weight entries in any order.
  * @param goal - The user's goal, if any.
@@ -70,15 +71,9 @@ export function weekSummary(
 	const averageKg =
 		inWeek.reduce((sum, entry) => sum + entry.weightKg, 0) / inWeek.length;
 
-	const sortedUpToWeek = entries
-		.filter((entry) => entry.date <= weekEnd)
-		.sort((a, b) => a.date.localeCompare(b.date));
-	const overallStart = sortedUpToWeek[0]?.weightKg ?? null;
+	const upToWeek = entries.filter((entry) => entry.date <= weekEnd);
 	const goalProgress = goal
-		? percentComplete(endWeightKg, {
-				...goal,
-				startWeightKg: goal.startWeightKg ?? overallStart,
-			})
+		? percentComplete(endWeightKg, withStartWeight(goal, upToWeek))
 		: null;
 
 	return {

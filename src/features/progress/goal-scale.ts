@@ -1,4 +1,5 @@
 import type { WeightUnit } from "#/features/settings/schemas";
+import { formatIsoDate } from "#/lib/dates";
 import { niceStep } from "#/lib/nice-step";
 import { toDisplay } from "#/lib/units";
 import { type GoalLike, isGoalReached, type WeightPoint } from "./calc";
@@ -27,8 +28,9 @@ const DEFAULT_BAND_KG = 1;
 const EPSILON = 1e-6;
 
 /**
- * Fills a missing start weight with the oldest entry, so progress can be shown
- * for goals saved without one.
+ * Fills a missing start weight, so progress can be shown for goals saved
+ * without one. Uses the weight that was current when the goal was set, or the
+ * oldest entry when nothing was logged by then.
  *
  * @param goal - The user's goal.
  * @param entries - Weight points in any order.
@@ -41,12 +43,23 @@ export function withStartWeight<T extends GoalLike>(
 	if (goal.startWeightKg !== null && goal.startWeightKg !== undefined) {
 		return goal;
 	}
-	const oldest = entries.reduce<WeightPoint | null>(
-		(first, entry) =>
-			first === null || entry.date < first.date ? entry : first,
-		null,
-	);
-	return { ...goal, startWeightKg: oldest?.weightKg ?? null };
+	const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+	const setOn = goal.createdAt ? plainDate(goal.createdAt) : null;
+	const known =
+		setOn === null
+			? undefined
+			: sorted.filter((entry) => entry.date <= setOn).at(-1);
+	return { ...goal, startWeightKg: (known ?? sorted[0])?.weightKg ?? null };
+}
+
+/**
+ * Converts a timestamp to the local calendar day; plain dates stay unchanged.
+ *
+ * @param value - An ISO timestamp or a plain date.
+ * @returns The plain date.
+ */
+function plainDate(value: string): string {
+	return value.length === 10 ? value : formatIsoDate(new Date(value));
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GoalLike } from "./calc";
+import { isGoalReached } from "./calc";
 import { buildGoalScale, scalePercent, withStartWeight } from "./goal-scale";
 
 const cut: GoalLike = { type: "CUT", startWeightKg: 88, targetWeightKg: 78 };
@@ -120,5 +121,44 @@ describe("withStartWeight", () => {
 		expect(
 			withStartWeight({ ...cut, startWeightKg: null }, []).startWeightKg,
 		).toBeNull();
+	});
+
+	const open = { ...cut, startWeightKg: null, targetWeightKg: 80 };
+	const history = [
+		{ date: "2026-05-01", weightKg: 84 },
+		{ date: "2026-03-01", weightKg: 90 },
+		{ date: "2025-01-01", weightKg: 70 },
+	];
+
+	it("starts at the weight that was current when the goal was set", () => {
+		const goal = withStartWeight({ ...open, createdAt: "2026-03-10" }, history);
+		expect(goal.startWeightKg).toBe(90);
+		expect(isGoalReached(84, goal)).toBe(false);
+	});
+
+	it("counts an entry from the day the goal was set", () => {
+		expect(
+			withStartWeight(
+				{ ...open, createdAt: new Date(2026, 2, 1, 23, 30).toISOString() },
+				history,
+			).startWeightKg,
+		).toBe(90);
+	});
+
+	it("uses the first entry when the goal was set before any weight", () => {
+		expect(
+			withStartWeight({ ...open, createdAt: "2026-02-01" }, [
+				{ date: "2026-05-01", weightKg: 84 },
+				{ date: "2026-03-01", weightKg: 90 },
+			]).startWeightKg,
+		).toBe(90);
+	});
+
+	it("keeps a gaining goal open even when it was saved as CUT", () => {
+		// The goal-phases migration stored every older goal as CUT.
+		const goal = withStartWeight({ ...open, createdAt: "2026-01-01" }, [
+			{ date: "2026-01-01", weightKg: 70 },
+		]);
+		expect(isGoalReached(75, goal)).toBe(false);
 	});
 });
