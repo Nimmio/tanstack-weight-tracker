@@ -90,4 +90,11 @@ describe("needsYearLabels", () => {
 		expect(needsYearLabels(["2026-01-01", "2026-12-31"])).toBe(false);
 		expect(needsYearLabels(["2026-01-01", "2027-01-01"])).toBe(true);
 	});
+
+	it("adds the year for long spans across New Year", () => {
+		// 364 days
+		expect(needsYearLabels(["2026-01-02", "2027-01-01"])).toBe(true);
+		// 90 days
+		expect(needsYearLabels(["2026-11-01", "2027-01-30"])).toBe(false);
+	});
 });

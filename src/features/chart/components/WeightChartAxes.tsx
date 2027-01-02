@@ -1,5 +1,4 @@
 import { CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
-import type { AxisDomain } from "recharts/types/util/types";
 import type { GoalDto } from "#/features/goal/server/goal.repo";
 import { formatDate, formatNumber } from "#/lib/format";
 import { m } from "#/paraglide/messages";
@@ -17,7 +16,7 @@ type WeightChartAxesProps = {
 	boundaryDates: string[];
 	goal: GoalDto | null;
 	goalValue: number | null;
-	yDomain: AxisDomain | undefined;
+	yScale: { domain: [number, number]; ticks: number[] } | undefined;
 	symbol: string;
 	/** Narrow viewports get a tighter axis and a short goal label below the line. */
 	compact: boolean;
@@ -35,7 +34,7 @@ export function WeightChartAxes({
 	boundaryDates,
 	goal,
 	goalValue,
-	yDomain,
+	yScale,
 	symbol,
 	compact,
 }: WeightChartAxesProps) {
@@ -60,7 +59,9 @@ export function WeightChartAxes({
 			/>
 			<YAxis
 				width={compact ? 40 : 44}
-				domain={yDomain}
+				domain={yScale?.domain}
+				ticks={yScale?.ticks}
+				interval={0}
 				tickFormatter={(value: number) =>
 					formatNumber(value, Number.isInteger(value) ? 0 : 1)
 				}

@@ -3,6 +3,8 @@ import { daysBetweenIso } from "#/lib/dates";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** From this span on, day and month alone would repeat on the axis. */
 const YEAR_LABEL_MIN_DAYS = 365;
+/** Longer spans that cross New Year need the year as well. */
+const NEW_YEAR_LABEL_MIN_DAYS = 180;
 
 export type TimeDomain = [number, number];
 
@@ -71,11 +73,15 @@ export function getTimeTicks(dates: string[], maxTicks: number): number[] {
  * Checks whether tick labels need the year to stay unambiguous.
  *
  * @param dates - Ascending plain dates.
- * @returns True when the dates span a year or more.
+ * @returns True for a year or more, or half a year across two calendar years.
  */
 export function needsYearLabels(dates: string[]): boolean {
+	if (dates.length === 0) return false;
+	const first = dates[0];
+	const last = dates[dates.length - 1];
+	const days = daysBetweenIso(first, last);
 	return (
-		dates.length > 0 &&
-		daysBetweenIso(dates[0], dates[dates.length - 1]) >= YEAR_LABEL_MIN_DAYS
+		days >= YEAR_LABEL_MIN_DAYS ||
+		(days > NEW_YEAR_LABEL_MIN_DAYS && first.slice(0, 4) !== last.slice(0, 4))
 	);
 }

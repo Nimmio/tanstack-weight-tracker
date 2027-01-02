@@ -6,7 +6,7 @@ import { buildSeries } from "../buildSeries";
 import {
 	fillNearestWeight,
 	filterByRange,
-	getYAxisDomain,
+	getYAxisScale,
 	goalBoundaryDates,
 	visibleBoundaryDates,
 	WeightChart,
@@ -100,19 +100,35 @@ const chartEntry = (
 	updatedAt: `${date}T00:00:00.000Z`,
 });
 
-describe("getYAxisDomain", () => {
-	it("uses proportional padding for a narrow range", () => {
-		const [low, high] = getYAxisDomain([70, 72], null) ?? [];
+describe("getYAxisScale", () => {
+	it("uses round bounds and steps", () => {
+		expect(getYAxisScale([81.3, 87.2], null)).toEqual({
+			domain: [80, 88],
+			ticks: [80, 82, 84, 86, 88],
+		});
+		expect(getYAxisScale([179.2, 192.2], null)).toEqual({
+			domain: [175, 195],
+			ticks: [175, 180, 185, 190, 195],
+		});
+	});
 
-		expect(low).toBe(69.5);
-		expect(high).toBe(72.5);
+	it("surrounds a single value", () => {
+		expect(getYAxisScale([81.3], null)).toEqual({
+			domain: [81, 82],
+			ticks: [81, 82],
+		});
+		expect(getYAxisScale([80], null)).toEqual({
+			domain: [79, 81],
+			ticks: [79, 80, 81],
+		});
+		expect(getYAxisScale([], null)).toBeUndefined();
 	});
 
 	it("includes the goal value in the range", () => {
-		const [low, high] = getYAxisDomain([70, 72], 60) ?? [];
+		const scale = getYAxisScale([70, 72], 60);
 
-		expect(low).toBeLessThanOrEqual(60);
-		expect(high).toBeGreaterThanOrEqual(72);
+		expect(scale?.domain[0]).toBeLessThanOrEqual(60);
+		expect(scale?.domain[1]).toBeGreaterThanOrEqual(72);
 	});
 });
 
@@ -224,6 +240,52 @@ describe("WeightChart", () => {
 		expect(
 			screen.queryByText("Not enough data in this range."),
 		).not.toBeInTheDocument();
+	});
+
+	it("offers all entries when the selected range is empty", () => {
+		render(
+			<WeightChart
+				entries={averageEntries.map((entry) => ({
+					...entry,
+					date: entry.date.replace("2026", "2020"),
+				}))}
+				photoDays={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+
+		expect(screen.getByText("No entries in this range.")).toBeInTheDocument();
+		expect(
+			screen.queryByText("Not enough data in this range."),
+		).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "View all" }));
+
+		expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
+		expect(
+			screen.queryByText("No entries in this range."),
+		).not.toBeInTheDocument();
+	});
+
+	it("bridges a gap with a straight dashed line", () => {
+		const { container } = render(
+			<WeightChart
+				entries={[
+					chartEntry("e1", "2026-01-01", 80),
+					chartEntry("e2", "2026-01-02", 79),
+					chartEntry("e3", "2026-01-20", 78),
+					chartEntry("e4", "2026-01-21", 77),
+				]}
+				photoDays={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		expect(
+			container.querySelectorAll(".recharts-reference-line-line"),
+		).toHaveLength(1);
 	});
 
 	it("mentions the 7-day average in the screen-reader summary", () => {
@@ -484,6 +546,8 @@ describe("WeightChart", () => {
 			/>,
 		);
 
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
 		expect(
 			screen.getByRole("figure", { name: "Weight trend" }),
 		).toBeInTheDocument();
@@ -574,17 +638,19 @@ describe("WeightChart time axis", () => {
 		props: Partial<Parameters<typeof WeightChart>[0]> & {
 			entries: Parameters<typeof WeightChart>[0]["entries"];
 		},
+		range = "All",
 	) => {
 		const view = render(
 			<WeightChart photoDays={[]} goal={null} unit="KG" {...props} />,
 		);
-		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+		fireEvent.click(screen.getByRole("radio", { name: range }));
 		return view.container;
 	};
 	const dotPositions = (container: HTMLElement) =>
-		[...container.querySelectorAll(".recharts-line-dots circle")].map((dot) =>
-			Number(dot.getAttribute("cx")),
-		);
+		// Sorted, because the dots are spread over two line series.
+		[...container.querySelectorAll(".recharts-line-dots circle")]
+			.map((dot) => Number(dot.getAttribute("cx")))
+			.sort((a, b) => a - b);
 	const tickLabels = (container: HTMLElement) =>
 		[
 			...container.querySelectorAll(
@@ -596,8 +662,18 @@ describe("WeightChart time axis", () => {
 		window.localStorage.clear();
 	});
 
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** Renders the 90-day range as seen on the day after the test entries. */
+	const renderRecent = (props: Parameters<typeof renderAll>[0]) => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-02-01T12:00Z") });
+		return renderAll(props, "90D");
+	};
+
 	it("spaces entries and photo markers in proportion to the days between", () => {
-		const container = renderAll({
+		const container = renderRecent({
 			entries: [
 				chartEntry("e1", "2026-01-01", 80),
 				chartEntry("e2", "2026-01-02", 79),
@@ -699,7 +775,7 @@ describe("WeightChart time axis", () => {
 	});
 
 	it("shows the entry nearest to the pointer in the tooltip", async () => {
-		const container = renderAll({
+		const container = renderRecent({
 			entries: [
 				chartEntry("e1", "2026-01-01", 80),
 				chartEntry("e2", "2026-01-02", 79),
