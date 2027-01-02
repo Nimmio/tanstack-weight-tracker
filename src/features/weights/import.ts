@@ -23,8 +23,7 @@ export type WeightImportResult = {
 };
 
 type DateParseResult =
-	| { ok: true; date: string }
-	| { ok: false; reason: string };
+	{ ok: true; date: string } | { ok: false; reason: string };
 
 /**
  * Converts a validated calendar date into ISO format, rejecting impossible

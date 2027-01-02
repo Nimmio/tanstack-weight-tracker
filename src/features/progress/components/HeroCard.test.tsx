@@ -234,12 +234,15 @@ describe("HeroCard", () => {
 	it.each([
 		["loading", /Loading/],
 		["error", /Unavailable/],
-	] as const)("never prompts for a goal while its state is %s", (goalStatus, text) => {
-		renderHero({ goal: null, goalStatus });
-		expect(screen.getByText(text)).toBeInTheDocument();
-		expect(screen.queryByRole("img")).not.toBeInTheDocument();
-		expect(screen.queryByRole("button")).not.toBeInTheDocument();
-	});
+	] as const)(
+		"never prompts for a goal while its state is %s",
+		(goalStatus, text) => {
+			renderHero({ goal: null, goalStatus });
+			expect(screen.getByText(text)).toBeInTheDocument();
+			expect(screen.queryByRole("img")).not.toBeInTheDocument();
+			expect(screen.queryByRole("button")).not.toBeInTheDocument();
+		},
+	);
 
 	it("handles an empty history", () => {
 		renderHero({ entries: [], goal: null });

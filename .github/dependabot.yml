@@ -5,11 +5,30 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # jsdom 31.3 breaks Blob in Vitest. Remove after a Vitest update.
+      - dependency-name: jsdom
+        versions: [">31.0.1"]
+      # Prisma 8 needs Dockerfile changes. Until then only offer 7.x fixes.
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
     groups:
+      # Packages that must move together, across production and development.
+      tanstack:
+        patterns: ["@tanstack/*"]
+        update-types: ["minor", "patch"]
+      prisma:
+        patterns: ["prisma", "@prisma/*"]
+      # Major updates are not grouped: each gets its own pull request, so one
+      # that needs work does not hold back the others.
       production-dependencies:
         dependency-type: production
+        update-types: ["minor", "patch"]
       development-dependencies:
         dependency-type: development
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
