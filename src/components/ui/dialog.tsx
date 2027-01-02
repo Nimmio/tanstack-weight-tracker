@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { DismissSuccessToasts } from "#/components/ui/dismiss-success-toasts.tsx";
 import { m } from "#/paraglide/messages";
 
 function Dialog({
@@ -65,6 +66,7 @@ function DialogContent({
 				)}
 				{...props}
 			>
+				<DismissSuccessToasts />
 				{children}
 				{showCloseButton && (
 					<DialogPrimitive.Close

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "#/lib/errors";
 import { DataAccountSection } from "./DataAccountSection";
 
 const entry = {
@@ -245,5 +246,54 @@ describe("DataAccountSection", () => {
 		await waitFor(() => {
 			expect(mocks.toastError).toHaveBeenCalledWith("Unable to delete account");
 		});
+	});
+
+	async function submitPassword(value: string) {
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+		const input = screen.getByLabelText("Confirm your password");
+		fireEvent.change(input, { target: { value } });
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		return input;
+	}
+
+	it("shows a wrong password at the field instead of a toast", async () => {
+		mocks.deleteAccount.mockRejectedValue(
+			new AppError("Invalid password", "INVALID"),
+		);
+		render(<DataAccountSection />);
+
+		const input = await submitPassword("wrong");
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Invalid password",
+		);
+		expect(input).toHaveAttribute("aria-invalid", "true");
+		expect(input).toHaveAccessibleDescription("Invalid password");
+		expect(input).toHaveFocus();
+		expect(mocks.toastError).not.toHaveBeenCalled();
+
+		fireEvent.change(input, { target: { value: "wrong2" } });
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(input).not.toHaveAttribute("aria-invalid", "true");
+		expect(input).not.toHaveAttribute("aria-describedby");
+	});
+
+	it("forgets the wrong-password message when the dialog closes", async () => {
+		mocks.deleteAccount.mockRejectedValue(
+			new AppError("Invalid password", "INVALID"),
+		);
+		render(<DataAccountSection />);
+		await submitPassword("wrong");
+		await screen.findByRole("alert");
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => {
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+		await screen.findByText(/Confirm with your password/);
+
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 });

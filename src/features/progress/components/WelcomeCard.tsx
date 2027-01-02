@@ -78,7 +78,7 @@ export function WelcomeCard() {
 		<Card className="border-primary/30 bg-primary/5">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-lg">
-					<Scale className="size-5" aria-hidden="true" />
+					<Scale className="size-5 shrink-0" aria-hidden="true" />
 					{m.welcome_title()}
 				</CardTitle>
 				<CardAction>

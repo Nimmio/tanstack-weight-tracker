@@ -4,6 +4,8 @@ import { cn } from "cn";
 import type * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
+import { DismissSuccessToasts } from "#/components/ui/dismiss-success-toasts.tsx";
+
 function Drawer({
 	...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
@@ -64,6 +66,7 @@ function DrawerContent({
 				)}
 				{...props}
 			>
+				<DismissSuccessToasts />
 				<div className="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
 				{children}
 			</DrawerPrimitive.Content>

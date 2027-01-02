@@ -129,8 +129,26 @@ describe("PhotoCompare", () => {
 		expect(screen.queryByText("-5.0 kg")).not.toBeInTheDocument();
 		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
 		expect(
-			screen.getAllByTitle("No weight logged on this day").length,
+			screen.getAllByTitle("No weight on this day or within 3 days of it")
+				.length,
 		).toBeGreaterThan(0);
+	});
+
+	it("uses a weight from a neighbouring day and names its date", async () => {
+		mocks.entries = [
+			{ date: "2026-01-03", weightKg: 80 },
+			{ date: "2026-02-01", weightKg: 75 },
+		];
+		render(<PhotoCompare />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+		expect(screen.getByText("80.0 kg on Jan 3, 2026")).toBeInTheDocument();
+		expect(screen.getByText("75.0 kg")).toBeInTheDocument();
+		expect(screen.getByText("-5.0 kg")).toBeInTheDocument();
+		// The days still count between the photos.
+		expect(screen.getByText("31 days")).toBeInTheDocument();
 	});
 
 	it("labels compare options with date and angle", () => {

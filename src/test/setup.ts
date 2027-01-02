@@ -2,6 +2,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
+// Many tests replace `sonner` without `getToasts`, which every dialog would call
+// on opening. The component's own test unmocks it.
+vi.mock("#/components/ui/dismiss-success-toasts", () => ({
+	DismissSuccessToasts: () => null,
+}));
+
 // The default environment is jsdom. Integration tests that opt into the Node
 // environment (`// @vitest-environment node`) skip the browser-only setup.
 if (typeof window !== "undefined") {

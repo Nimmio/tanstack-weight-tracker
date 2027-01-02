@@ -197,6 +197,7 @@
   "photo_date": "Fotodatum",
   "photo_angle_label": "Blickwinkel",
   "photo_angle_untagged": "Ohne Blickwinkel",
+  "photo_angle_none_short": "Ohne",
   "photo_angle_front": "Vorne",
   "photo_angle_side": "Seite",
   "photo_angle_back": "Hinten",
@@ -311,7 +312,7 @@
   "error_body": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
   "error_generic": "Etwas ist schiefgelaufen",
   "try_again": "Erneut versuchen",
-  "go_dashboard": "Zum Dashboard",
+  "go_dashboard": "Zur Übersicht",
   "not_found_title": "Seite nicht gefunden",
   "not_found_body": "Die angeforderte Seite existiert nicht.",
   "photo_on_day_single": "1 Foto an diesem Tag",
@@ -484,7 +485,8 @@
   "photo_b": "Foto B",
   "compare_hint": "Wähle zwei Fotos zum Vergleichen.",
   "compare_need_two": "Füge mindestens zwei Fotos hinzu, um sie zu vergleichen.",
-  "compare_no_weight_hint": "Für diesen Tag ist kein Gewicht eingetragen",
+  "compare_no_weight_hint": "Kein Gewicht an diesem Tag oder bis zu 3 Tage davor oder danach",
+  "compare_weight_on": "{weight} am {date}",
   "compare_days": [
     {
       "declarations": ["local countPlural = count:plural"],
@@ -652,7 +654,7 @@
   "error_entry_limit": "Du hast die maximale Anzahl an Einträgen erreicht.",
   "error_entry_exists": "Für dieses Datum gibt es bereits einen Eintrag.",
   "error_storage_limit": "Dein Fotospeicher ist voll. Lösche Fotos, um neue hinzuzufügen.",
-  "error_too_many_uploads": "Zu viele Uploads gleichzeitig. Warte, bis die anderen fertig sind.",
+  "error_too_many_uploads": "Zu viele offene Uploads. Versuche es in 15 Minuten noch einmal.",
   "error_signed_out": "Du bist abgemeldet. Melde dich erneut an.",
   "hero_average": "7-Tage-Durchschnitt {value}",
   "hero_as_of": "Stand: {date}",
@@ -701,6 +703,6 @@
   "restore_photos_done": "Hinzugefügte Fotos: {count}.",
   "restore_photos_failed": "Nicht wiederherstellbare Fotos: {count}. Sie sind beschädigt oder werden nicht unterstützt.",
   "restore_photos_interrupted": "Das Hochladen der Fotos wurde unterbrochen.",
-  "restore_photos_retry": "Es fehlen noch: {count}. Spiele dann dasselbe Backup noch einmal ein. Scheint nach einer Unterbrechung der Platz zu fehlen, warte vorher 15 Minuten.",
+  "restore_photos_retry": "Es fehlen noch: {count}. Spiele dann dasselbe Backup noch einmal ein.",
   "restore_photos_incomplete_toast": "Backup wiederhergestellt, aber einige Fotos fehlen."
 }

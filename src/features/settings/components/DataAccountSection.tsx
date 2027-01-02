@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { Download, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -23,6 +23,7 @@ import { downloadExportZip } from "#/features/export/download";
 import { useWeightUnit } from "#/features/settings/queries";
 import { deleteAccount } from "#/features/settings/server/account";
 import { useWeights } from "#/features/weights/queries";
+import { isAppError } from "#/lib/errors";
 import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { downloadWeightCsv } from "#/lib/weight-csv";
 import { m } from "#/paraglide/messages";
@@ -51,6 +52,8 @@ export function DataAccountSection() {
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [deletePassword, setDeletePassword] = useState("");
 	const [deleting, setDeleting] = useState(false);
+	const [passwordError, setPasswordError] = useState<string | null>(null);
+	const passwordRef = useRef<HTMLInputElement>(null);
 	const [exportingZip, setExportingZip] = useState(false);
 
 	const exportData = () => {
@@ -75,6 +78,7 @@ export function DataAccountSection() {
 		setDeleteOpen(open);
 		if (!open) {
 			setDeletePassword("");
+			setPasswordError(null);
 		}
 	};
 
@@ -83,6 +87,7 @@ export function DataAccountSection() {
 		if (!deletePassword) return;
 
 		setDeleting(true);
+		setPasswordError(null);
 		try {
 			await deleteAccount({ data: { password: deletePassword } });
 			queryClient.clear();
@@ -91,7 +96,14 @@ export function DataAccountSection() {
 			await router.invalidate();
 			await router.navigate({ to: "/login" });
 		} catch (error) {
-			toast.error(toSafeErrorMessage(error, m.delete_account_error()));
+			const message = toSafeErrorMessage(error, m.delete_account_error());
+			// A rejected password belongs to the field, everything else is a toast.
+			if (isAppError(error) && error.code === "INVALID") {
+				setPasswordError(message);
+				passwordRef.current?.focus();
+			} else {
+				toast.error(message);
+			}
 		} finally {
 			setDeleting(false);
 		}
@@ -224,11 +236,28 @@ export function DataAccountSection() {
 									{m.delete_account_password()}
 								</Label>
 								<PasswordInput
+									ref={passwordRef}
 									id="delete-account-password"
 									autoComplete="current-password"
 									value={deletePassword}
-									onChange={(event) => setDeletePassword(event.target.value)}
+									onChange={(event) => {
+										setDeletePassword(event.target.value);
+										setPasswordError(null);
+									}}
+									aria-invalid={passwordError ? true : undefined}
+									aria-describedby={
+										passwordError ? "delete-account-password-error" : undefined
+									}
 								/>
+								{passwordError ? (
+									<p
+										id="delete-account-password-error"
+										role="alert"
+										className="text-sm text-destructive"
+									>
+										{passwordError}
+									</p>
+								) : null}
 							</div>
 							<AlertDialogFooter>
 								<AlertDialogCancel disabled={deleting}>
