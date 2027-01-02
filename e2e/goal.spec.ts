@@ -26,3 +26,17 @@ test("end a goal and get asked for a new one", async ({ page }) => {
 	).toBeVisible();
 	await expect(page.getByRole("button", { name: "Edit goal" })).toBeHidden();
 });
+
+test("set and edit the goal from the weight card", async ({ page }) => {
+	await signUp(page);
+	await addWeight(page, "82");
+	const card = page.getByRole("region", { name: "Progress" });
+
+	await expect(page.getByRole("button", { name: "Set goal" })).toHaveCount(1);
+	await card.getByRole("button", { name: "Set goal" }).click();
+	await page.getByLabel(/Target weight/).fill("78");
+	await page.getByRole("button", { name: "Save goal" }).click();
+
+	await card.getByRole("button", { name: "Edit goal" }).click();
+	await expect(page.getByLabel(/Target weight/)).toHaveValue("78");
+});

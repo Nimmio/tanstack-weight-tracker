@@ -10,9 +10,8 @@ import { Skeleton } from "#/components/ui/skeleton";
 export function DashboardSkeleton() {
 	return (
 		<div className="space-y-3 sm:space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-3 pb-2">
+			<div className="pb-2">
 				<Skeleton className="h-9 w-64" />
-				<Skeleton className="h-10 w-36" />
 			</div>
 
 			<div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-4">

@@ -314,7 +314,7 @@ describe("Dashboard", () => {
 
 		expect(
 			container.querySelectorAll('[data-slot="skeleton"]').length,
-		).toBeGreaterThanOrEqual(9);
+		).toBeGreaterThanOrEqual(8);
 		expect(screen.queryByText("Welcome card")).not.toBeInTheDocument();
 	});
 
@@ -655,7 +655,9 @@ describe("Dashboard", () => {
 		render(<Dashboard />);
 
 		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Goal" })).toBeDisabled();
+		expect(
+			screen.queryByRole("button", { name: /goal$/i }),
+		).not.toBeInTheDocument();
 	});
 
 	it("hides next steps when the goal query fails", () => {
@@ -672,7 +674,9 @@ describe("Dashboard", () => {
 
 		expect(screen.queryByText("Next steps")).not.toBeInTheDocument();
 		// Opening an empty goal form here could overwrite the existing goal.
-		expect(screen.getByRole("button", { name: "Goal" })).toBeDisabled();
+		expect(
+			screen.queryByRole("button", { name: /goal$/i }),
+		).not.toBeInTheDocument();
 	});
 
 	it("shows next steps once the goal query resolves without a goal", () => {
@@ -681,6 +685,30 @@ describe("Dashboard", () => {
 		render(<Dashboard />);
 
 		expect(screen.getByText("Next steps")).toBeInTheDocument();
+	});
+
+	it.each([
+		["without a goal", null],
+		["with a goal", goal],
+	])("leaves the goal button to the hero card %s", (_, data) => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.goal = { ...mocks.goal, data };
+
+		render(<Dashboard />);
+
+		expect(
+			screen.queryByRole("button", { name: /goal$/i }),
+		).not.toBeInTheDocument();
+	});
+
+	it("keeps one goal button in the header while there is no weight", () => {
+		mocks.goal = { ...mocks.goal, data: goal };
+
+		render(<Dashboard />);
+
+		expect(screen.getAllByRole("button", { name: "Edit goal" })).toHaveLength(
+			1,
+		);
 	});
 
 	it("starts a maintenance phase instead of overwriting the goal", async () => {
