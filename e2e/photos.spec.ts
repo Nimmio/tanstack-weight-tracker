@@ -38,7 +38,7 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: /Add photo/ }).click();
 	await page.locator("#photo-file").setInputFiles(photo);
-	await page.getByRole("button", { name: "Upload" }).click();
+	await page.getByRole("button", { name: "Upload", exact: true }).click();
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(2);
 
@@ -62,5 +62,43 @@ test("add a weight with a photo, then a photo only, edit its date, and delete it
 
 	await page.getByRole("button", { name: "Delete photo" }).click();
 	await page.getByRole("button", { name: "Delete" }).click();
+	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(1);
+});
+
+test("cancelled uploads do not block the next one", async ({ page }) => {
+	await signUp(page);
+
+	// Hold every upload to the storage, which is not served by the app.
+	let held = 0;
+	await page.route(
+		(url) => url.port !== "3000",
+		(route) => {
+			if (route.request().method() === "PUT") {
+				held += 1;
+				return;
+			}
+			return route.fallback();
+		},
+	);
+
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await page.getByRole("menuitem", { name: /Add photo/ }).click();
+	const dialog = page.getByRole("dialog");
+	await page.locator("#photo-file").setInputFiles(photo);
+
+	// Six times, one more than the server allows open uploads.
+	for (let attempt = 1; attempt <= 6; attempt++) {
+		await dialog.getByRole("button", { name: "Upload", exact: true }).click();
+		await expect.poll(() => held).toBe(attempt);
+		await dialog
+			.getByRole("button", { name: "Cancel upload", exact: true })
+			.click();
+		await expect(dialog.getByRole("status")).toContainText("Upload cancelled");
+	}
+
+	await page.unrouteAll({ behavior: "ignoreErrors" });
+	await dialog.getByRole("button", { name: "Upload", exact: true }).click();
+	await expect(page.getByRole("dialog")).toBeHidden();
+	await page.getByRole("link", { name: "Photos" }).click();
 	await expect(page.getByRole("img", { name: /Progress on/ })).toHaveCount(1);
 });

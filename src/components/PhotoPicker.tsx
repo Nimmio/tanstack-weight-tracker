@@ -1,5 +1,5 @@
 import { Camera, ImagePlus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { m } from "#/paraglide/messages";
 
@@ -13,12 +13,19 @@ const ACCEPTED_TYPES = new Set([
 /** Maximum accepted photo size in bytes. */
 const MAX_BYTES = 10 * 1024 * 1024;
 
+/** Stable list key for a chosen file. */
+function fileKey(file: File): string {
+	return `${file.name}-${file.size}-${file.lastModified}`;
+}
+
 type PhotoPickerProps = {
 	id: string;
 	files: File[];
 	onChange: (files: File[]) => void;
 	multiple?: boolean;
 	disabled?: boolean;
+	/** Fields for one photo; the photos are then listed one per row. */
+	renderDetails?: (file: File, index: number) => ReactNode;
 };
 
 /**
@@ -29,7 +36,8 @@ type PhotoPickerProps = {
  * @param props.files - Currently selected files.
  * @param props.onChange - Called with valid files or an empty list.
  * @param props.multiple - Allows selecting more than one image.
- * @param props.disabled - Disables both inputs.
+ * @param props.disabled - Disables the inputs and the remove buttons.
+ * @param props.renderDetails - Renders fields beside each preview.
  * @returns The photo picker.
  */
 export function PhotoPicker({
@@ -38,6 +46,7 @@ export function PhotoPicker({
 	onChange,
 	multiple = false,
 	disabled,
+	renderDetails,
 }: PhotoPickerProps) {
 	const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 	const [error, setError] = useState<string | null>(null);
@@ -77,33 +86,52 @@ export function PhotoPicker({
 		setError(null);
 	};
 
+	const removeButton = (index: number, className?: string) => (
+		<Button
+			type="button"
+			variant="secondary"
+			size="sm"
+			className={className}
+			disabled={disabled}
+			onClick={() => removeAt(index)}
+		>
+			<X className="size-4" aria-hidden="true" />
+			{m.remove()}
+		</Button>
+	);
+
 	const showDropzone = files.length === 0 || multiple;
 
 	return (
 		<div className="space-y-2">
-			{files.length > 0 ? (
+			{files.length > 0 && renderDetails ? (
+				<ul className="space-y-3">
+					{files.map((file, index) => (
+						<li key={fileKey(file)} className="flex items-start gap-3">
+							<img
+								src={previewUrls[index]}
+								alt={m.photo_preview_alt()}
+								decoding="async"
+								className="aspect-[3/4] w-24 shrink-0 rounded-lg border object-cover"
+							/>
+							<div className="min-w-0 flex-1 space-y-2">
+								{renderDetails(file, index)}
+								{removeButton(index)}
+							</div>
+						</li>
+					))}
+				</ul>
+			) : files.length > 0 ? (
 				<div className={multiple ? "grid grid-cols-2 gap-2" : "relative"}>
 					{files.map((file, index) => (
-						<div
-							key={`${file.name}-${file.size}-${file.lastModified}`}
-							className="relative"
-						>
+						<div key={fileKey(file)} className="relative">
 							<img
 								src={previewUrls[index]}
 								alt={m.photo_preview_alt()}
 								decoding="async"
 								className="aspect-[3/4] max-h-56 w-full rounded-lg border object-cover"
 							/>
-							<Button
-								type="button"
-								variant="secondary"
-								size="sm"
-								className="absolute top-2 right-2"
-								onClick={() => removeAt(index)}
-							>
-								<X className="size-4" aria-hidden="true" />
-								{m.remove()}
-							</Button>
+							{removeButton(index, "absolute top-2 right-2")}
 						</div>
 					))}
 				</div>
