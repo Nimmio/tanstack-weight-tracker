@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
 import { overwriteGetLocale } from "#/paraglide/runtime";
 import { WeightForm } from "./WeightForm";
@@ -76,7 +76,7 @@ describe("WeightForm", () => {
 		fireEvent.change(screen.getByLabelText("Weight (lb)"), {
 			target: { value: "159.6" },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+		fireEvent.click(screen.getByRole("button", { name: "Note" }));
 		fireEvent.change(screen.getByLabelText("Note (optional)"), {
 			target: { value: "After run" },
 		});
@@ -108,6 +108,8 @@ describe("WeightForm", () => {
 		render(<WeightForm unit="KG" enablePhoto onSubmit={onSubmit} />);
 
 		const file = new File(["image"], "progress.jpg", { type: "image/jpeg" });
+		fireEvent.click(screen.getByRole("button", { name: "Photo" }));
+		expect(screen.getByLabelText("Progress photo (optional)")).toHaveFocus();
 		fireEvent.change(screen.getByLabelText("Progress photo (optional)"), {
 			target: { files: [file] },
 		});
@@ -121,8 +123,7 @@ describe("WeightForm", () => {
 	});
 
 	it("explains the one-entry-per-day rule in add and edit forms", () => {
-		const hint =
-			"One weigh-in per day. Adding again for the same day offers to update it.";
+		const hint = "One entry per day.";
 		const { rerender } = render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
 		expect(screen.getByText(hint)).toBeInTheDocument();
 
@@ -140,11 +141,7 @@ describe("WeightForm", () => {
 		overwriteGetLocale(() => "de");
 		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
 
-		expect(
-			screen.getByText(
-				"Ein Wiegen pro Tag. Wenn du für denselben Tag erneut einträgst, kannst du den Eintrag aktualisieren.",
-			),
-		).toBeInTheDocument();
+		expect(screen.getByText("Ein Eintrag pro Tag.")).toBeInTheDocument();
 	});
 
 	it("localizes the stepper labels with the display unit", () => {
@@ -242,5 +239,203 @@ describe("WeightForm", () => {
 		expect(screen.getByLabelText("Weight (lb)")).toHaveValue("159.6");
 		expect(screen.getByLabelText("Note (optional)")).toHaveValue("Morning");
 		expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
+	});
+
+	describe("unusual weight", () => {
+		const comparisonEntries = [{ date: "2026-01-01", weightKg: 82.6 }];
+		const old = { date: "2026-01-02", weightKg: 82.5 };
+		const typeWeight = (value: string, unit = "kg") =>
+			fireEvent.change(screen.getByLabelText(`Weight (${unit})`), {
+				target: { value },
+			});
+		const press = (name: string) =>
+			fireEvent.click(screen.getByRole("button", { name }));
+
+		it("asks first and saves on the second attempt", async () => {
+			const onSubmit = vi.fn().mockResolvedValue(undefined);
+			render(
+				<WeightForm
+					unit="KG"
+					initialValues={old}
+					comparisonEntries={comparisonEntries}
+					onSubmit={onSubmit}
+				/>,
+			);
+			typeWeight("28.6");
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+			press("Save weight");
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"That's 54.0 kg away from your entry on Jan 1, 2026 (82.6 kg).",
+			);
+			expect(screen.getByLabelText("Weight (kg)")).toHaveAccessibleDescription(
+				/54.0 kg/,
+			);
+			expect(onSubmit).not.toHaveBeenCalled();
+
+			press("Save anyway");
+			await waitFor(() =>
+				expect(onSubmit).toHaveBeenCalledWith({
+					date: "2026-01-02",
+					weightKg: 28.6,
+				}),
+			);
+		});
+
+		it("checks again after the weight changed", async () => {
+			const onSubmit = vi.fn();
+			render(
+				<WeightForm
+					unit="KG"
+					initialValues={old}
+					comparisonEntries={comparisonEntries}
+					onSubmit={onSubmit}
+				/>,
+			);
+			typeWeight("28.6");
+			press("Save weight");
+			await screen.findByRole("alert");
+			typeWeight("28.7");
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+			press("Save weight");
+			expect(await screen.findByRole("alert")).toBeInTheDocument();
+			expect(onSubmit).not.toHaveBeenCalled();
+		});
+
+		it("shows the difference in pounds", async () => {
+			render(
+				<WeightForm
+					unit="LB"
+					initialValues={old}
+					comparisonEntries={comparisonEntries}
+					onSubmit={vi.fn()}
+				/>,
+			);
+			typeWeight("63.1", "lb");
+			press("Save weight");
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"119.0 lb away from your entry on Jan 1, 2026 (182.1 lb)",
+			);
+		});
+
+		it("does not question an old outlier when only the note changes", async () => {
+			const onSubmit = vi.fn().mockResolvedValue(undefined);
+			render(
+				<WeightForm
+					unit="KG"
+					initialValues={{ date: "2026-01-02", weightKg: 28.6, note: "Old" }}
+					comparisonEntries={comparisonEntries}
+					onSubmit={onSubmit}
+				/>,
+			);
+			fireEvent.change(screen.getByLabelText("Note (optional)"), {
+				target: { value: "New" },
+			});
+			press("Save weight");
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+		});
+	});
+
+	it("moves focus into the note it opens", () => {
+		render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+		const button = screen.getByRole("button", { name: "Note" });
+		expect(button).toHaveAttribute("aria-expanded", "false");
+		fireEvent.click(button);
+		expect(button).not.toBeInTheDocument();
+		expect(screen.getByLabelText("Note (optional)")).toHaveFocus();
+	});
+
+	it("explains a paused save and offers to close", () => {
+		render(
+			<WeightForm
+				unit="KG"
+				isSubmitting
+				isPaused
+				onSubmit={vi.fn()}
+				onCancel={vi.fn()}
+			/>,
+		);
+		expect(screen.getByRole("status")).toHaveTextContent("No connection.");
+		expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+	});
+
+	it("never shows the raw text of a network error", async () => {
+		const onSubmit = vi
+			.fn()
+			.mockRejectedValue(new TypeError("Failed to fetch"));
+		render(<WeightForm unit="KG" defaultWeightKg={80} onSubmit={onSubmit} />);
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+		expect(await screen.findByRole("alert")).not.toHaveTextContent(
+			"Failed to fetch",
+		);
+	});
+
+	describe("tape", () => {
+		beforeAll(() => {
+			Element.prototype.setPointerCapture ??= vi.fn();
+		});
+		const getTape = () =>
+			document.querySelector<HTMLElement>("[data-slot=weight-tape]");
+		const drag = (distance: number) => {
+			const tape = getTape() as HTMLElement;
+			fireEvent.pointerDown(tape, { pointerId: 1, clientX: 200, button: 0 });
+			fireEvent.pointerMove(tape, { pointerId: 1, clientX: 200 + distance });
+			fireEvent.pointerUp(tape, { pointerId: 1, clientX: 200 + distance });
+		};
+
+		it("writes the dragged value with a German comma", () => {
+			overwriteGetLocale(() => "de");
+			render(
+				<WeightForm unit="KG" defaultWeightKg={80.7} onSubmit={vi.fn()} />,
+			);
+			drag(-20);
+			expect(screen.getByLabelText("Gewicht (kg)")).toHaveValue("80,9");
+		});
+
+		it("follows valid typing and keeps its place for anything else", () => {
+			render(<WeightForm unit="KG" defaultWeightKg={80} onSubmit={vi.fn()} />);
+			const input = screen.getByLabelText("Weight (kg)");
+			fireEvent.change(input, { target: { value: "90" } });
+			expect(getTape()).toHaveTextContent("90");
+			fireEvent.change(input, { target: { value: "9000" } });
+			expect(input).toHaveValue("9000");
+			expect(getTape()).toHaveTextContent("90");
+		});
+
+		it("stays away without an earlier weight", () => {
+			render(<WeightForm unit="KG" onSubmit={vi.fn()} />);
+			fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+				target: { value: "80" },
+			});
+			expect(getTape()).toBeNull();
+		});
+
+		it("changes the weight with the arrow and page keys", () => {
+			render(
+				<WeightForm unit="KG" defaultWeightKg={80.9} onSubmit={vi.fn()} />,
+			);
+			const input = screen.getByLabelText("Weight (kg)");
+			fireEvent.keyDown(input, { key: "ArrowUp" });
+			expect(input).toHaveValue("81");
+			fireEvent.keyDown(input, { key: "PageDown" });
+			expect(input).toHaveValue("80");
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			expect(input).toHaveValue("79.9");
+		});
+
+		it("clears the unusual-weight warning when dragged", async () => {
+			render(
+				<WeightForm
+					unit="KG"
+					defaultWeightKg={28.6}
+					comparisonEntries={[{ date: "2026-01-01", weightKg: 82.6 }]}
+					onSubmit={vi.fn()}
+				/>,
+			);
+			fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+			await screen.findByRole("alert");
+			drag(-10);
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
 	});
 });

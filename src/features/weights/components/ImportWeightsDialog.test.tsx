@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../queries", () => ({
+	useWeights: () => ({ data: [{ date: "2026-01-01", weightKg: 72.5 }] }),
 	useImportWeights: () => ({
 		mutateAsync: mocks.importWeights,
 		isPending: false,
@@ -81,6 +82,21 @@ describe("ImportWeightsDialog", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Done" }));
 		expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("points out unusual values but still allows the import", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		selectFile(
+			"date,weight\n2026-01-02,27.4\n2026-01-03,72.4\n2026-01-04,72\n",
+		);
+
+		expect(await screen.findByRole("status")).toHaveTextContent(
+			/Unusual values: 1\..*Jan 2, 2026/,
+		);
+		expect(
+			screen.getByRole("button", { name: "Import 3 entries" }),
+		).toBeEnabled();
 	});
 
 	it("shows header errors instead of enabling the import button", async () => {

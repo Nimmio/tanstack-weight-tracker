@@ -46,10 +46,16 @@ import type { WeightUnit } from "#/features/settings/schemas";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
 import { formatDate } from "#/lib/format";
+import { safeErrorReason, toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotosByEntry } from "../hooks/usePhotosByEntry";
-import { useCreateWeight, useRemoveWeight, useUpdateWeight } from "../queries";
+import {
+	useCreateWeight,
+	useRemoveWeight,
+	useUpdateWeight,
+	useWeights,
+} from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
 import { WeightTableChange } from "./WeightTableChange";
@@ -86,6 +92,8 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const lookupRef = useRef(false);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
+	// The table may show one month only; plausibility needs the full history.
+	const allEntries = useWeights().data ?? entries;
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
@@ -129,18 +137,14 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 										toast.success(m.weight_added());
 									})
 									.catch((error: unknown) => {
-										toast.error(
-											error instanceof Error ? error.message : m.unable_save(),
-										);
+										toast.error(toSafeErrorMessage(error, m.unable_save()));
 									});
 							},
 						},
 					});
 				})
 				.catch((error: unknown) => {
-					toast.error(
-						error instanceof Error ? error.message : m.delete_entry_error(),
-					);
+					toast.error(toSafeErrorMessage(error, m.delete_entry_error()));
 				});
 		},
 		[removeWeight, createWeight, queryClient, session?.user.id],
@@ -229,7 +233,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											type="button"
 											variant="ghost"
 											size="icon-sm"
-											className="max-sm:size-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+											className="max-sm:size-10 text-muted-foreground focus-visible:text-destructive hover:bg-destructive/10 hover:text-destructive"
 											aria-label={m.delete_entry_aria({
 												date: formatDate(row.original.date, "medium"),
 											})}
@@ -361,7 +365,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											type="button"
 											variant="ghost"
 											size="icon"
-											className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+											className="text-muted-foreground focus-visible:text-destructive hover:bg-destructive/10 hover:text-destructive"
 											aria-label={m.delete_entry_aria({
 												date: formatDate(entry.date, "medium"),
 											})}
@@ -432,7 +436,11 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 							enablePhoto
 							submitLabel={m.update_entry()}
 							isSubmitting={updateWeight.isPending}
+							isPaused={updateWeight.isPaused}
 							initialValues={editing}
+							comparisonEntries={allEntries.filter(
+								(entry) => entry.id !== editing.id,
+							)}
 							onCancel={() => setEditing(null)}
 							onSubmit={async (values) => {
 								const { photoFile, ...entryValues } = values;
@@ -443,7 +451,10 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 									note: entryValues.note ?? null,
 								});
 								toast.success(m.weight_updated());
-								setEditing(null);
+								// Saved after waiting offline: another entry may be open now.
+								setEditing((current) =>
+									current?.id === editing.id ? null : current,
+								);
 								if (photoFile) {
 									try {
 										await uploadPhotoFile({
@@ -457,9 +468,10 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											});
 										}
 									} catch (error) {
+										const reason = safeErrorReason(error);
 										toast.error(
-											error instanceof Error
-												? m.entry_photo_failed({ message: error.message })
+											reason
+												? m.entry_photo_failed({ message: reason })
 												: m.entry_photo_failed_generic(),
 										);
 									}

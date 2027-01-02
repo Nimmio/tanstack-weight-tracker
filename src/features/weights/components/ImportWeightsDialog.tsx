@@ -14,7 +14,8 @@ import { formatWeight } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { detectImportUnit, parseWeightImportCsv } from "../import";
-import { useImportWeights } from "../queries";
+import { findUnusualRows } from "../plausibility";
+import { useImportWeights, useWeights } from "../queries";
 import { type ImportMode, MAX_IMPORT_TEXT_LENGTH } from "../schemas";
 
 const PREVIEW_LIMIT = 5;
@@ -83,6 +84,12 @@ export function ImportWeightsDialog({
 	const parsed = useMemo(
 		() => (rawText === null ? null : parseWeightImportCsv(rawText, unit)),
 		[rawText, unit],
+	);
+
+	const storedEntries = useWeights().data;
+	const unusualRows = useMemo(
+		() => findUnusualRows(parsed?.valid ?? [], storedEntries ?? []),
+		[parsed, storedEntries],
 	);
 
 	const reset = () => {
@@ -244,6 +251,15 @@ export function ImportWeightsDialog({
 							</p>
 						) : null}
 					</div>
+
+					{unusualRows.length > 0 ? (
+						<output className="block rounded-md bg-muted px-3 py-2 text-sm">
+							{m.import_unusual({
+								count: unusualRows.length,
+								date: formatDate(unusualRows[0].date, "medium"),
+							})}
+						</output>
+					) : null}
 
 					{parsed && previewRows.length > 0 ? (
 						<div className="space-y-2">
