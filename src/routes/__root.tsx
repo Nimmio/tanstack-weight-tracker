@@ -49,12 +49,12 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			},
 			{
 				name: "theme-color",
-				content: "#e7f3ec",
+				content: "#f5f6f7",
 				media: "(prefers-color-scheme: light)",
 			},
 			{
 				name: "theme-color",
-				content: "#102427",
+				content: "#0d1214",
 				media: "(prefers-color-scheme: dark)",
 			},
 		],

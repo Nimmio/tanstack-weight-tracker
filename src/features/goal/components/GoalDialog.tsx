@@ -1,5 +1,18 @@
+import { useState } from "react";
 import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "#/components/ui/alert-dialog";
 import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -13,9 +26,16 @@ import { useWeights } from "#/features/weights/queries";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { formatIsoDate } from "#/lib/dates";
 import { formatDate } from "#/lib/format";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
-import { useGoal, useGoals, useStartNewGoal, useUpsertGoal } from "../queries";
+import {
+	useEndGoal,
+	useGoal,
+	useGoals,
+	useStartNewGoal,
+	useUpsertGoal,
+} from "../queries";
 import type { GoalDto } from "../server/goal.repo";
 import { GoalForm } from "./GoalForm";
 
@@ -69,6 +89,7 @@ export type GoalDialogProps = {
  *
  * @param props.open - Whether the dialog is visible.
  * @param props.onOpenChange - Called when the dialog opens or closes.
+ * @param props.startNew - Opens directly in new-phase mode.
  * @returns The goal dialog content.
  */
 export function GoalDialog({
@@ -81,11 +102,34 @@ export function GoalDialog({
 	const unit = useWeightUnit();
 	const upsert = useUpsertGoal();
 	const startNewGoal = useStartNewGoal();
+	const endGoal = useEndGoal();
 	const entries = useWeights().data ?? [];
 	const oldestWeight = entries[entries.length - 1]?.weightKg;
 	const currentWeight = entries[0]?.weightKg;
-	const submitting = upsert.isPending || startNewGoal.isPending;
+	const submitting =
+		upsert.isPending || startNewGoal.isPending || endGoal.isPending;
 	const { onCloseAutoFocus } = useFocusReturn(open);
+	const [phaseMode, setPhaseMode] = useState(false);
+	const [wasOpen, setWasOpen] = useState(open);
+	const isNewPhase = startNew || phaseMode;
+
+	// Resetting on open covers every way of closing, and the closing dialog does
+	// not flash back to the edit form.
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) setPhaseMode(false);
+	}
+
+	const handleEndGoal = async () => {
+		try {
+			await endGoal.mutateAsync();
+		} catch (error) {
+			toast.error(toSafeErrorMessage(error, m.unable_save()));
+			return;
+		}
+		toast.success(m.goal_ended());
+		onOpenChange(false);
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,32 +139,48 @@ export function GoalDialog({
 			>
 				<DialogHeader>
 					<DialogTitle>
-						{startNew
+						{isNewPhase
 							? m.goal_new_title()
 							: goal
 								? m.edit_goal()
 								: m.set_goal()}
 					</DialogTitle>
 					<DialogDescription>
-						{startNew
+						{isNewPhase
 							? m.goal_new_description()
 							: goal
 								? m.goal_edit_description()
 								: m.goal_create_description()}
 					</DialogDescription>
 				</DialogHeader>
+				{goal && !isNewPhase ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="justify-self-start"
+						disabled={submitting}
+						onClick={() => setPhaseMode(true)}
+					>
+						{m.goal_new_phase()}
+					</Button>
+				) : null}
 				<GoalForm
+					// Remount so the fields restart with the values of the new mode.
+					key={isNewPhase ? "new" : "edit"}
 					unit={unit}
-					initialValues={startNew ? undefined : (goal ?? undefined)}
-					// A new phase starts from the current weight, not the oldest
-					// historical entry.
-					defaultStartWeightKg={startNew ? currentWeight : oldestWeight}
+					initialValues={isNewPhase ? undefined : (goal ?? undefined)}
+					// Only an existing goal without a start weight falls back to the
+					// oldest entry, so saving it does not reset its progress.
+					defaultStartWeightKg={
+						goal && !isNewPhase ? oldestWeight : currentWeight
+					}
 					currentWeightKg={currentWeight}
 					isSubmitting={submitting}
-					submitLabel={startNew ? m.goal_start_new_submit() : m.save_goal()}
+					submitLabel={isNewPhase ? m.goal_start_new_submit() : m.save_goal()}
 					onCancel={() => onOpenChange(false)}
 					onSubmit={async (values) => {
-						if (startNew) {
+						if (isNewPhase) {
 							await startNewGoal.mutateAsync(values);
 						} else {
 							await upsert.mutateAsync(values);
@@ -129,6 +189,35 @@ export function GoalDialog({
 						onOpenChange(false);
 					}}
 				/>
+
+				{goal && !isNewPhase ? (
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								className="justify-self-start text-muted-foreground"
+								disabled={submitting}
+							>
+								{m.goal_end()}
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>{m.goal_end()}</AlertDialogTitle>
+								<AlertDialogDescription>
+									{m.goal_end_description()}
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
+								<AlertDialogAction onClick={() => void handleEndGoal()}>
+									{m.goal_end()}
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				) : null}
 
 				{goals.length > 0 ? (
 					<section className="space-y-2 border-t pt-4">

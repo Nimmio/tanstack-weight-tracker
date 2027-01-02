@@ -14,15 +14,16 @@
 				min-height: 100vh;
 				margin: 0;
 				place-items: center;
-				background: #e7f3ec;
-				color: #173a3d;
+				background: #f5f6f7;
+				color: #18181b;
 			}
 			main {
 				max-width: 24rem;
 				padding: 2rem;
 				text-align: center;
 			}
-			h1 {
+			h1,
+			h2 {
 				margin: 0 0 0.75rem;
 				font-size: 1.5rem;
 			}
@@ -36,27 +37,38 @@
 				align-items: center;
 				padding: 0 1rem;
 				border-radius: 0.5rem;
-				background: #328f97;
+				background: #1d6870;
 				color: #fff;
 				font-weight: 600;
 				text-decoration: none;
 			}
 			@media (prefers-color-scheme: dark) {
 				body {
-					background: #102427;
-					color: #e7f3ec;
+					background: #0d1214;
+					color: #fafafa;
 				}
 			}
 		</style>
 	</head>
 	<body>
 		<main>
-			<h1>You're offline</h1>
-			<p>
-				Weight Tracker needs a connection to load your data. Reconnect and try
-				again.
-			</p>
-			<a href="/">Try again</a>
+			<section>
+				<h1>You're offline</h1>
+				<p>
+					Weight Tracker needs a connection to load your data. Reconnect and try
+					again.
+				</p>
+			</section>
+			<section lang="de">
+				<h2>Du bist offline</h2>
+				<p>
+					Der Gewichtstracker braucht eine Verbindung, um deine Daten zu laden.
+					Verbinde dich wieder und versuche es erneut.
+				</p>
+			</section>
+			<a href="/">
+				<span lang="de">Erneut versuchen</span>&nbsp;/ Try again
+			</a>
 		</main>
 	</body>
 </html>

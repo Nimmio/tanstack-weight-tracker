@@ -62,7 +62,7 @@ export const removeWeight = createServerFn({ method: "POST" })
 		return { removed };
 	});
 
-/** Imports validated CSV rows for the current user, skipping existing dates. */
+/** Imports validated CSV rows for the current user, skipping or replacing existing dates. */
 export const importWeights = createServerFn({ method: "POST" })
 	.middleware([safeErrors])
 	.validator(importWeightsSchema)

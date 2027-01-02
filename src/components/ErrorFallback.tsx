@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
-import { isAppError } from "#/lib/errors";
+import { safeErrorReason } from "#/lib/safe-errors";
 import { m } from "#/paraglide/messages";
 
 type ErrorFallbackProps = {
@@ -19,13 +19,13 @@ export function ErrorFallback({ error, reset }: ErrorFallbackProps) {
 	return (
 		<main
 			id="main"
-			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center"
+			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"
 		>
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.error_title()}
 			</h1>
 			<p className="max-w-md text-sm text-muted-foreground">
-				{isAppError(error) ? error.message : m.error_body()}
+				{safeErrorReason(error) ?? m.error_body()}
 			</p>
 			<div className="flex gap-2">
 				{reset ? (
@@ -50,7 +50,7 @@ export function NotFound() {
 	return (
 		<main
 			id="main"
-			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center"
+			className="page-wrap flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"
 		>
 			<h1 className="display-title text-3xl font-bold text-foreground">
 				{m.not_found_title()}

@@ -15,7 +15,7 @@ export default function Footer() {
 	const versionLabel = version === "dev" ? version : `v${version}`;
 
 	return (
-		<footer className="mt-12 border-t border-[var(--line)] px-4 pt-8 pb-8 text-[var(--sea-ink-soft)]">
+		<footer className="mt-8 border-t py-6 text-muted-foreground">
 			<div className="page-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
 				<p className="m-0 text-sm">
 					&copy; {year} {m.app_title()}. {m.footer_privacy()}

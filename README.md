@@ -284,7 +284,8 @@ authenticated `userId` as its first argument.
 - `User`, `Session`, `Account`, `Verification` — Better Auth tables (session and
   verification rows also carry an `expiresAt` index for cleanup).
 - `UserSettings` — per-user `weightUnit` (`KG` or `LB`, default `KG`), optional
-  height, and weekly-summary preference.
+  height, weekly-summary preference, and which optional sections (BMI, streak,
+  last week, body measurements) are shown.
 - `WeightEntry` — `date` (`@db.Date`), `weightKg` (`Decimal(5,2)`), note, unique
   per user and date.
 - `Goal` — goal phases per user (type, status, band and target weights,

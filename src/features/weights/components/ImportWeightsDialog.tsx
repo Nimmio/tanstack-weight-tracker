@@ -4,6 +4,7 @@ import { ResponsiveDialog } from "#/components/ResponsiveDialog";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { UnitToggle } from "#/features/settings/components/UnitToggle";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
@@ -12,9 +13,10 @@ import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
-import { parseWeightImportCsv } from "../import";
-import { useImportWeights } from "../queries";
-import { MAX_IMPORT_TEXT_LENGTH } from "../schemas";
+import { detectImportUnit, parseWeightImportCsv } from "../import";
+import { findUnusualRows } from "../plausibility";
+import { useImportWeights, useWeights } from "../queries";
+import { type ImportMode, MAX_IMPORT_TEXT_LENGTH } from "../schemas";
 
 const PREVIEW_LIMIT = 5;
 const ERROR_LIMIT = 50;
@@ -51,8 +53,9 @@ async function readFileText(file: File): Promise<string> {
 }
 
 /**
- * CSV import flow: choose a file and unit, review a preview and per-line errors,
- * confirm the write, then show the created/skipped/updated summary.
+ * CSV import flow: choose a file, unit, and how to treat existing days, review
+ * a preview and per-line errors, confirm the write, then show the
+ * created/updated/skipped summary.
  *
  * @param props.open - Whether the dialog is visible.
  * @param props.onOpenChange - Called when the dialog opens or closes.
@@ -64,18 +67,38 @@ export function ImportWeightsDialog({
 }: ImportWeightsDialogProps) {
 	const defaultUnit = useWeightUnit();
 	const importWeights = useImportWeights();
-	const [unit, setUnit] = useState<WeightUnit>(defaultUnit);
+	const [chosenUnit, setChosenUnit] = useState<WeightUnit | null>(null);
+	const [mode, setMode] = useState<ImportMode>("skip");
 	const [fileName, setFileName] = useState<string | null>(null);
 	const [rawText, setRawText] = useState<string | null>(null);
 	const [fileError, setFileError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<ImportSummary | null>(null);
 
+	const headerUnit = useMemo(
+		() => (rawText === null ? null : detectImportUnit(rawText)),
+		[rawText],
+	);
+	// An explicit choice wins over the file header, which wins over the profile.
+	const unit = chosenUnit ?? headerUnit ?? defaultUnit;
+	const unitFromHeader = chosenUnit === null && headerUnit !== null;
 	const parsed = useMemo(
 		() => (rawText === null ? null : parseWeightImportCsv(rawText, unit)),
 		[rawText, unit],
 	);
 
+	const storedEntries = useWeights().data;
+	const unusualRows = useMemo(() => {
+		const stored = storedEntries ?? [];
+		const storedDates = new Set(stored.map((entry) => entry.date));
+		const rows = (parsed?.valid ?? []).filter(
+			(row) => mode === "update" || !storedDates.has(row.date),
+		);
+		return findUnusualRows(rows, stored);
+	}, [parsed, storedEntries, mode]);
+
 	const reset = () => {
+		setChosenUnit(null);
+		setMode("skip");
 		setFileName(null);
 		setRawText(null);
 		setFileError(null);
@@ -115,6 +138,7 @@ export function ImportWeightsDialog({
 		try {
 			const result = await importWeights.mutateAsync({
 				entries: parsed.valid,
+				mode,
 			});
 			setSummary(result);
 			setRawText(null);
@@ -145,8 +169,8 @@ export function ImportWeightsDialog({
 						<p className="text-sm text-muted-foreground">
 							{m.import_result_summary({
 								created: summary.created,
-								skipped: summary.skipped,
 								updated: summary.updated,
+								skipped: summary.skipped,
 							})}
 						</p>
 					</div>
@@ -160,9 +184,49 @@ export function ImportWeightsDialog({
 						<p className="text-sm font-medium">{m.import_unit_label()}</p>
 						<UnitToggle
 							value={unit}
-							onChange={setUnit}
+							onChange={setChosenUnit}
 							ariaLabel={m.import_unit_label()}
 						/>
+						{unitFromHeader ? (
+							<p className="text-xs text-muted-foreground">
+								{m.import_unit_from_header()}
+							</p>
+						) : null}
+					</div>
+
+					<div className="space-y-2">
+						<p className="text-sm font-medium">{m.import_existing_label()}</p>
+						<ToggleGroup
+							type="single"
+							value={mode}
+							onValueChange={(next) => {
+								if (next === "skip" || next === "update") {
+									setMode(next);
+								}
+							}}
+							disabled={importWeights.isPending}
+							aria-label={m.import_existing_label()}
+							size="sm"
+						>
+							<ToggleGroupItem value="skip">
+								{m.import_existing_skip()}
+							</ToggleGroupItem>
+							<ToggleGroupItem value="update">
+								{m.import_existing_replace()}
+							</ToggleGroupItem>
+						</ToggleGroup>
+						<p
+							aria-live="polite"
+							className={
+								mode === "update"
+									? "text-sm text-destructive"
+									: "text-xs text-muted-foreground"
+							}
+						>
+							{mode === "update"
+								? m.import_existing_replace_hint()
+								: m.import_existing_skip_hint()}
+						</p>
 					</div>
 
 					<div className="space-y-2">
@@ -185,6 +249,15 @@ export function ImportWeightsDialog({
 							</p>
 						) : null}
 					</div>
+
+					{unusualRows.length > 0 ? (
+						<output className="block rounded-md bg-muted px-3 py-2 text-sm">
+							{m.import_unusual({
+								count: unusualRows.length,
+								date: formatDate(unusualRows[0].date, "medium"),
+							})}
+						</output>
+					) : null}
 
 					{parsed && previewRows.length > 0 ? (
 						<div className="space-y-2">

@@ -116,7 +116,7 @@ export async function signUp(
 	await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole("heading", { name: /progress/ })).toBeVisible();
+	await expect(page.getByRole("heading", { name: /^Hi / })).toBeVisible();
 	return email;
 }
 

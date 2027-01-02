@@ -41,6 +41,23 @@ describe("NextStepsCard", () => {
 		).toHaveAttribute("href", "/settings#reminders");
 	});
 
+	it("leaves out steps that are not available", () => {
+		render(
+			<NextStepsCard
+				entryCount={1}
+				hasGoal={false}
+				showHeightStep={false}
+				showReminderStep={false}
+				onOpenGoal={vi.fn()}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Set goal" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("link")).not.toBeInTheDocument();
+	});
+
 	it("opens the goal dialog", () => {
 		const onOpenGoal = vi.fn();
 		render(

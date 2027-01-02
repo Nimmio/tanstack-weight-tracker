@@ -12,6 +12,7 @@ type RemindersSectionProps = {
 
 /**
  * Reminders section: daily reminder emails and the weekly summary opt-in.
+ * Without a mail server it only says that these are unavailable.
  *
  * @param props.emailConfigured - Whether the server can send email.
  * @param props.weeklySummaryEnabled - Saved weekly summary state.
@@ -25,13 +26,18 @@ export function RemindersSection({
 		<SettingsSection
 			id="reminders"
 			title={m.settings_reminders_title()}
-			description={m.settings_reminders_description()}
+			description={
+				emailConfigured
+					? m.settings_reminders_description()
+					: m.email_unavailable()
+			}
 		>
-			<ReminderSettingsCard emailConfigured={emailConfigured} />
-			<WeeklySummarySetting
-				initialEnabled={weeklySummaryEnabled}
-				emailConfigured={emailConfigured}
-			/>
+			{emailConfigured ? (
+				<>
+					<ReminderSettingsCard />
+					<WeeklySummarySetting initialEnabled={weeklySummaryEnabled} />
+				</>
+			) : null}
 		</SettingsSection>
 	);
 }

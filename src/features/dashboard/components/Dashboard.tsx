@@ -7,13 +7,15 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
-import { useGoal, useGoals, useUpsertGoal } from "#/features/goal/queries";
+import { useGoal, useGoals, useStartNewGoal } from "#/features/goal/queries";
 import { usePhotoDays } from "#/features/photos/day-queries";
+import { HeroCard } from "#/features/progress/components/HeroCard";
 import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
-import { StatsCards } from "#/features/progress/components/StatsCards";
+import { SecondaryStats } from "#/features/progress/components/SecondaryStats";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
+import { visibleSections } from "#/features/settings/visible-sections";
 import { WeekSummaryCard } from "#/features/summary/components/WeekSummaryCard";
 import { computeChanges } from "#/features/weights/changes";
 import { WeightTable } from "#/features/weights/components/WeightTable";
@@ -52,7 +54,7 @@ function RecentEntries({
 	const changes = useMemo(() => computeChanges(entries), [entries]);
 
 	return (
-		<section className="space-y-3">
+		<section className="space-y-3 pt-3">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2 className="text-lg font-semibold">{m.recent_entries()}</h2>
 				<div className="flex items-center gap-2">
@@ -72,20 +74,27 @@ function RecentEntries({
 	);
 }
 
+type DashboardProps = {
+	/** Whether the server can send email, which reminders depend on. */
+	emailConfigured?: boolean;
+};
+
 /**
  * Authenticated dashboard with stats, chart, recent entries, and recent photos.
  *
+ * @param props.emailConfigured - Whether the server can send email.
  * @returns The dashboard content.
  */
-export function Dashboard() {
+export function Dashboard({ emailConfigured = false }: DashboardProps) {
 	const weights = useWeights();
 	const goal = useGoal();
 	const goals = useGoals();
-	const upsertGoal = useUpsertGoal();
+	const startNewGoal = useStartNewGoal();
 	const photoDays = usePhotoDays();
 	const recentPhotos = useRecentPhotos();
 	const unit = useWeightUnit();
 	const settings = useSettings();
+	const sections = visibleSections(settings.data);
 	const {
 		data: session,
 		error: sessionError,
@@ -130,6 +139,7 @@ export function Dashboard() {
 	}
 
 	const entries = weights.data;
+	const hasEntries = entries.length > 0;
 	const goalData = goal.data ?? null;
 	const goalHistory = goals.data ?? [];
 	// Treat an unresolved goal query as "has goal" so the onboarding card does
@@ -157,13 +167,15 @@ export function Dashboard() {
 			return;
 		}
 		try {
-			await upsertGoal.mutateAsync({
+			// A new phase keeps the reached goal in the history.
+			await startNewGoal.mutateAsync({
 				targetWeightKg: weightKg,
-				startWeightKg: goalData.startWeightKg,
-				targetDate: goalData.targetDate,
+				startWeightKg: weightKg,
+				targetDate: null,
 				// Without a type the server would store a weight-loss goal.
 				type: "MAINTAIN",
-				bandKg: goalData.type === "MAINTAIN" ? goalData.bandKg : null,
+				// The server applies its default band.
+				bandKg: null,
 			});
 			toast.success(m.goal_saved());
 		} catch {
@@ -172,8 +184,8 @@ export function Dashboard() {
 	};
 
 	return (
-		<div className="space-y-6">
-			<div className="flex flex-wrap items-center justify-between gap-3">
+		<div className="space-y-3 sm:space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-3 pb-2">
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{greeting ? m.greeting({ name: greeting }) : m.your_progress()}
 				</h1>
@@ -193,20 +205,31 @@ export function Dashboard() {
 				<QueryErrorAlert compact onRetry={refetchAll} retrying={isRetrying} />
 			) : null}
 
-			{entries.length === 0 ? (
-				<WelcomeCard />
+			{hasEntries ? (
+				<NextStepsCard
+					entryCount={entries.length}
+					hasGoal={goalResolved ? Boolean(goalData) : true}
+					showHeightStep={sections.showBmi}
+					showReminderStep={emailConfigured}
+					onOpenGoal={() => openGoal()}
+				/>
 			) : (
-				<>
-					<NextStepsCard
-						entryCount={entries.length}
-						hasGoal={goalResolved ? Boolean(goalData) : true}
-						onOpenGoal={() => openGoal()}
-					/>
-					<section aria-labelledby="dashboard-stats-heading">
+				<WelcomeCard />
+			)}
+
+			{/* The chart follows the hero card in reading order; large screens place
+			    the secondary stats beside the hero card instead. */}
+			<div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-4">
+				{hasEntries ? (
+					<section
+						aria-labelledby="dashboard-stats-heading"
+						className="flex min-w-0 flex-col lg:col-span-3"
+					>
 						<h2 id="dashboard-stats-heading" className="sr-only">
 							{m.progress()}
 						</h2>
-						<StatsCards
+						<HeroCard
+							className="flex-1"
 							entries={entries}
 							goal={goalData}
 							goalStatus={
@@ -215,44 +238,64 @@ export function Dashboard() {
 							unit={unit}
 							onOpenGoal={openGoal}
 							onMaintainWeight={maintainWeight}
-							maintaining={upsertGoal.isPending}
-							heightCm={settings.data?.heightCm ?? null}
+							maintaining={startNewGoal.isPending}
 						/>
 					</section>
-				</>
-			)}
+				) : null}
 
-			<section aria-labelledby="dashboard-chart-heading">
-				<h2 id="dashboard-chart-heading" className="sr-only">
-					{m.weight_trend()}
-				</h2>
-				<Card>
-					<CardContent className="space-y-3 pt-6">
-						<LazyWeightChart
-							entries={entries}
-							photoDays={photoDays.data ?? []}
-							goal={goalData}
-							goals={goalHistory}
-							unit={unit}
-							onPhotoDayClick={setPhotoDay}
-						/>
-						{photoDays.isError && !photoDays.data ? (
-							<QueryErrorAlert
-								compact
-								message={m.photo_days_error()}
-								onRetry={() => void photoDays.refetch()}
-								retrying={photoDays.isFetching}
+				<section
+					aria-labelledby="dashboard-chart-heading"
+					className="min-w-0 lg:col-span-4"
+				>
+					<h2 id="dashboard-chart-heading" className="sr-only">
+						{m.weight_trend()}
+					</h2>
+					<Card>
+						<CardContent className="space-y-3">
+							<LazyWeightChart
+								entries={entries}
+								photoDays={photoDays.data ?? []}
+								goal={goalData}
+								goals={goalHistory}
+								unit={unit}
+								onPhotoDayClick={setPhotoDay}
 							/>
-						) : null}
-					</CardContent>
-				</Card>
-			</section>
+							{photoDays.isError && !photoDays.data ? (
+								<QueryErrorAlert
+									compact
+									message={m.photo_days_error()}
+									onRetry={() => void photoDays.refetch()}
+									retrying={photoDays.isFetching}
+								/>
+							) : null}
+						</CardContent>
+					</Card>
+				</section>
 
-			<WeekSummaryCard entries={entries} goal={goalData} unit={unit} />
+				{hasEntries ? (
+					<SecondaryStats
+						className="lg:col-start-4 lg:row-start-1"
+						entries={entries}
+						goal={goalData}
+						unit={unit}
+						heightCm={
+							sections.showBmi ? (settings.data?.heightCm ?? null) : null
+						}
+						showStreak={sections.showStreak}
+					/>
+				) : null}
+			</div>
 
-			{entries.length > 0 ? (
-				<RecentEntries entries={entries} unit={unit} />
+			{sections.showWeekSummary ? (
+				<WeekSummaryCard
+					entries={entries}
+					goal={goalData}
+					unit={unit}
+					showStreak={sections.showStreak}
+				/>
 			) : null}
+
+			{hasEntries ? <RecentEntries entries={entries} unit={unit} /> : null}
 
 			<RecentPhotosCard
 				photos={recentPhotos.data?.items ?? []}

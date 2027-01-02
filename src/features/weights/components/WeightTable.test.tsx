@@ -14,9 +14,13 @@ const mocks = vi.hoisted(() => ({
 	toastError: vi.fn(),
 	photosByEntry: new Map<string, string[]>(),
 	findLinkedPhotos: vi.fn(),
+	history: undefined as
+		| Array<{ id: string; date: string; weightKg: number }>
+		| undefined,
 }));
 
 vi.mock("../queries", () => ({
+	useWeights: () => ({ data: mocks.history }),
 	useUpdateWeight: () => ({ mutateAsync: mocks.update, isPending: false }),
 	useRemoveWeight: () => ({ mutateAsync: mocks.remove, isPending: false }),
 	useCreateWeight: () => ({ mutateAsync: mocks.create, isPending: false }),
@@ -74,6 +78,7 @@ const entries = [
 
 describe("WeightTable", () => {
 	beforeEach(() => {
+		mocks.history = undefined;
 		mocks.update.mockReset();
 		mocks.remove.mockReset();
 		mocks.create.mockReset();
@@ -131,6 +136,58 @@ describe("WeightTable", () => {
 				date: "2026-01-02",
 				weightKg: 70.5,
 				note: "Morning",
+			});
+		});
+	});
+
+	it("compares an edit with the full history, not with itself", async () => {
+		mocks.history = [
+			{ id: "entry-1", date: "2026-01-02", weightKg: 72.4 },
+			{ id: "hidden", date: "2026-01-01", weightKg: 73 },
+		];
+		render(
+			<WeightTable
+				entries={[entries[0]]}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+		fireEvent.click(
+			screen.getAllByRole("button", { name: /Edit entry from/ })[0],
+		);
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "27.4" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent("73.0 kg");
+		expect(mocks.update).not.toHaveBeenCalled();
+	});
+
+	it("sends null when the note is cleared", async () => {
+		mocks.update.mockResolvedValue({});
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+
+		fireEvent.click(
+			screen.getAllByRole("button", { name: /Edit entry from/ })[0],
+		);
+		fireEvent.change(screen.getByLabelText("Note (optional)"), {
+			target: { value: "" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
+
+		await waitFor(() => {
+			expect(mocks.update).toHaveBeenCalledWith({
+				id: "entry-1",
+				date: "2026-01-02",
+				weightKg: 72.4,
+				note: null,
 			});
 		});
 	});

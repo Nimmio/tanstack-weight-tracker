@@ -30,7 +30,7 @@ describe("WeeklySummarySetting", () => {
 	});
 
 	it("is off by default and opts in when toggled", async () => {
-		render(<WeeklySummarySetting initialEnabled={false} emailConfigured />);
+		render(<WeeklySummarySetting initialEnabled={false} />);
 
 		const toggle = screen.getByRole("switch", {
 			name: "Weekly summary email",
@@ -49,7 +49,7 @@ describe("WeeklySummarySetting", () => {
 	});
 
 	it("shows which timezone the summary is sent in", () => {
-		render(<WeeklySummarySetting initialEnabled={false} emailConfigured />);
+		render(<WeeklySummarySetting initialEnabled={false} />);
 
 		expect(
 			screen.getByText(
@@ -58,22 +58,9 @@ describe("WeeklySummarySetting", () => {
 		).toBeInTheDocument();
 	});
 
-	it("explains when email is not configured", () => {
-		render(
-			<WeeklySummarySetting initialEnabled={false} emailConfigured={false} />,
-		);
-
-		expect(
-			screen.getByText(/Email is not configured on this server/),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("switch", { name: "Weekly summary email" }),
-		).toBeDisabled();
-	});
-
 	it("reverts the switch when saving fails", async () => {
 		mocks.update.mockRejectedValue(new Error("network"));
-		render(<WeeklySummarySetting initialEnabled={false} emailConfigured />);
+		render(<WeeklySummarySetting initialEnabled={false} />);
 
 		fireEvent.click(
 			screen.getByRole("switch", { name: "Weekly summary email" }),

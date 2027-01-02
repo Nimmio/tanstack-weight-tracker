@@ -46,6 +46,26 @@ export const updateWeeklySummarySchema = z.object({
 	timezone: timezoneSchema.optional(),
 });
 
+/** Optional parts of the app a user can show or hide. */
+export const SECTION_KEYS = [
+	"showMeasurements",
+	"showBmi",
+	"showStreak",
+	"showWeekSummary",
+] as const;
+
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+/** Validation for showing or hiding optional sections; omitted ones stay. */
+export const updateSectionsSchema = z
+	.object({
+		showMeasurements: z.boolean(),
+		showBmi: z.boolean(),
+		showStreak: z.boolean(),
+		showWeekSummary: z.boolean(),
+	} satisfies Record<SectionKey, z.ZodBoolean>)
+	.partial();
+
 /** Supported UI and email locales, derived from the Paraglide project. */
 export const localeSchema = z.enum(locales);
 
@@ -68,6 +88,7 @@ export const updateLocaleSchema = z.object({
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type UpdateLocaleInput = z.infer<typeof updateLocaleSchema>;
+export type UpdateSectionsInput = z.infer<typeof updateSectionsSchema>;
 export type UpdateHeightInput = z.infer<typeof updateHeightSchema>;
 export type UpdateWeeklySummaryInput = z.infer<
 	typeof updateWeeklySummarySchema

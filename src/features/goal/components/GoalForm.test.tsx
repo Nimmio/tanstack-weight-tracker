@@ -1,8 +1,106 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { overwriteGetLocale } from "#/paraglide/runtime";
 import { GoalForm } from "./GoalForm";
 
 describe("GoalForm", () => {
+	afterEach(() => {
+		overwriteGetLocale(() => "en");
+	});
+
+	it("accepts a decimal comma", async () => {
+		const onSubmit = vi.fn().mockResolvedValue(undefined);
+		render(<GoalForm unit="KG" onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "75,5" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		await waitFor(() =>
+			expect(onSubmit).toHaveBeenCalledWith(
+				expect.objectContaining({ targetWeightKg: 75.5 }),
+			),
+		);
+	});
+
+	it("prefills values with a decimal comma in German", () => {
+		overwriteGetLocale(() => "de");
+		render(
+			<GoalForm
+				unit="KG"
+				initialValues={{ targetWeightKg: 75.5 }}
+				onSubmit={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByDisplayValue("75,5")).toBeInTheDocument();
+	});
+
+	it("rejects text that is not a number", async () => {
+		const onSubmit = vi.fn();
+		render(<GoalForm unit="KG" onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "abc" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("hints at a contradicting direction without blocking the save", async () => {
+		const onSubmit = vi.fn().mockResolvedValue(undefined);
+		render(<GoalForm unit="KG" currentWeightKg={81.5} onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "95" },
+		});
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"This target is above your starting weight.",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		await waitFor(() =>
+			expect(onSubmit).toHaveBeenCalledWith(
+				expect.objectContaining({ targetWeightKg: 95, type: "CUT" }),
+			),
+		);
+	});
+
+	it("switches to the suggested type and compares with the start weight", () => {
+		render(
+			<GoalForm
+				unit="KG"
+				currentWeightKg={100}
+				defaultStartWeightKg={80}
+				onSubmit={vi.fn()}
+			/>,
+		);
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "95" },
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: 'Switch to "Bulk"' }));
+
+		expect(screen.getByRole("radio", { name: "Bulk" })).toBeChecked();
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+	});
+
+	it("never shows raw server text when saving fails", async () => {
+		const onSubmit = vi.fn().mockRejectedValue(new Error("db exploded"));
+		render(<GoalForm unit="KG" onSubmit={onSubmit} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "70" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		const alert = await screen.findByRole("alert");
+		expect(alert).not.toHaveTextContent("db exploded");
+	});
+
 	it("converts a pound goal to kilograms", async () => {
 		const onSubmit = vi.fn().mockResolvedValue(undefined);
 		render(<GoalForm unit="LB" onSubmit={onSubmit} />);
@@ -50,9 +148,9 @@ describe("GoalForm", () => {
 			/>,
 		);
 
-		expect(screen.getByLabelText("Target weight (lb)")).toHaveValue(154.3);
+		expect(screen.getByLabelText("Target weight (lb)")).toHaveValue("154.3");
 		expect(screen.getByLabelText("Start weight (lb, optional)")).toHaveValue(
-			176.4,
+			"176.4",
 		);
 	});
 

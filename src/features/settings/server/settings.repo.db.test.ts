@@ -6,6 +6,7 @@ import {
 	initializeSettingsLocale,
 	updateHeightForUser,
 	updateLocaleForUser,
+	updateSectionsForUser,
 	updateSettingsForUser,
 	updateTimezoneForUser,
 } from "./settings.repo";
@@ -77,6 +78,31 @@ describe("settings repository", () => {
 		expect((await updateHeightForUser(user.id, 175.5)).heightCm).toBe(175.5);
 		expect((await updateHeightForUser(user.id, 180)).heightCm).toBe(180);
 		expect((await updateHeightForUser(user.id, null)).heightCm).toBeNull();
+	});
+
+	it("changes only the given sections and only for that user", async () => {
+		const user = await createTestUser({ email: "a@example.com" });
+		const other = await createTestUser({ email: "b@example.com" });
+		const defaults = {
+			showMeasurements: false,
+			showBmi: true,
+			showStreak: true,
+			showWeekSummary: true,
+		};
+		expect(await getOrCreateSettings(other.id)).toMatchObject(defaults);
+
+		// The first save creates the row, the second one updates it.
+		await updateSectionsForUser(user.id, { showBmi: false });
+		const saved = await updateSectionsForUser(user.id, {
+			showMeasurements: true,
+		});
+
+		expect(saved).toMatchObject({
+			...defaults,
+			showBmi: false,
+			showMeasurements: true,
+		});
+		expect(await getOrCreateSettings(other.id)).toMatchObject(defaults);
 	});
 
 	it("keeps users isolated", async () => {

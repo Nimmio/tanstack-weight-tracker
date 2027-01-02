@@ -67,7 +67,9 @@ const mocks = vi.hoisted(() => ({
 		data: undefined,
 		refetch: vi.fn(),
 	} as RecentPhotosMock,
+	sections: {} as Record<string, boolean>,
 	upsert: vi.fn(),
+	startNew: vi.fn(),
 	openAddPhotoDialog: vi.fn(),
 	session: {
 		data: { user: { id: "user-1", name: "Test User" } },
@@ -101,7 +103,7 @@ vi.mock("#/features/goal/queries", () => ({
 	useGoal: () => mocks.goal,
 	useGoals: () => mocks.goals,
 	useStartNewGoal: () => ({
-		mutateAsync: vi.fn(),
+		mutateAsync: mocks.startNew,
 		isPending: false,
 	}),
 	useUpsertGoal: () => ({
@@ -119,7 +121,7 @@ vi.mock("#/features/settings/queries", () => ({
 	useWeightUnit: () => "KG",
 	useSettings: () => ({
 		...mocks.settings,
-		data: { weightUnit: "KG", heightCm: null },
+		data: { weightUnit: "KG", heightCm: 175, ...mocks.sections },
 	}),
 }));
 vi.mock("#/features/goal/components/GoalDialog", () => ({
@@ -136,8 +138,8 @@ vi.mock("#/lib/auth-client", () => ({
 vi.mock("#/features/weights/components/AddWeightButton", () => ({
 	AddWeightButton: () => <button type="button">Add weight</button>,
 }));
-vi.mock("#/features/progress/components/StatsCards", () => ({
-	StatsCards: ({
+vi.mock("#/features/progress/components/HeroCard", () => ({
+	HeroCard: ({
 		goalStatus,
 		onMaintainWeight,
 	}: {
@@ -145,7 +147,7 @@ vi.mock("#/features/progress/components/StatsCards", () => ({
 		onMaintainWeight: (weightKg: number) => void;
 	}) => (
 		<div>
-			<span>Stats cards</span>
+			<span>Hero card</span>
 			<span>Goal status: {goalStatus}</span>
 			<button type="button" onClick={() => onMaintainWeight(72)}>
 				Maintain weight
@@ -153,7 +155,25 @@ vi.mock("#/features/progress/components/StatsCards", () => ({
 		</div>
 	),
 }));
+vi.mock("#/features/progress/components/SecondaryStats", () => ({
+	SecondaryStats: ({
+		heightCm,
+		showStreak,
+	}: {
+		heightCm: number | null;
+		showStreak: boolean;
+	}) => (
+		<div>
+			<span>Secondary stats</span>
+			{heightCm === null ? null : <span>BMI height</span>}
+			{showStreak ? <span>Streak</span> : null}
+		</div>
+	),
+}));
 
+vi.mock("#/features/summary/components/WeekSummaryCard", () => ({
+	WeekSummaryCard: () => <div>Week summary</div>,
+}));
 vi.mock("sonner", () => ({
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -235,11 +255,47 @@ describe("Dashboard", () => {
 		};
 		mocks.goals = emptyQuery();
 		mocks.settings = emptyQuery();
+		mocks.sections = {};
 		mocks.photoDays = emptyQuery();
 		mocks.recentPhotos = recentPhotosQuery();
 		mocks.upsert.mockReset();
 		mocks.openAddPhotoDialog.mockReset();
 		mocks.session = { data: { user: { id: "user-1", name: "Test User" } } };
+	});
+
+	it("shows BMI, streak, and the week summary by default", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		render(<Dashboard />);
+
+		expect(screen.getByText("BMI height")).toBeInTheDocument();
+		expect(screen.getByText("Streak")).toBeInTheDocument();
+		expect(screen.getByText("Week summary")).toBeInTheDocument();
+	});
+
+	it("leaves out sections the user has hidden", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		mocks.sections = {
+			showBmi: false,
+			showStreak: false,
+			showWeekSummary: false,
+		};
+		render(<Dashboard />);
+
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
+		expect(screen.queryByText("BMI height")).not.toBeInTheDocument();
+		expect(screen.queryByText(/Add your height/)).not.toBeInTheDocument();
+		expect(screen.queryByText("Streak")).not.toBeInTheDocument();
+		expect(screen.queryByText("Week summary")).not.toBeInTheDocument();
+	});
+
+	it("suggests email reminders only when the server can send email", () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+		const { rerender } = render(<Dashboard emailConfigured />);
+		expect(screen.getByText(/email reminders/)).toBeInTheDocument();
+
+		rerender(<Dashboard emailConfigured={false} />);
+		expect(screen.getByText("Next steps")).toBeInTheDocument();
+		expect(screen.queryByText(/email reminders/)).not.toBeInTheDocument();
 	});
 
 	it("shows a layout skeleton while the core queries load", () => {
@@ -337,7 +393,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByText("Weight table")).toBeInTheDocument();
 		expect(screen.getByText("Recent photos")).toBeInTheDocument();
@@ -348,6 +404,22 @@ describe("Dashboard", () => {
 		expect(
 			viewAllLinks.some((link) => link.getAttribute("href") === "/history"),
 		).toBe(true);
+	});
+
+	it("puts the chart right after the hero card and before the other stats", async () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+
+		render(<Dashboard />);
+
+		const chart = await screen.findByText("Weight chart");
+		const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+		expect(
+			screen.getByText("Hero card").compareDocumentPosition(chart) & follows,
+		).toBeTruthy();
+		expect(
+			chart.compareDocumentPosition(screen.getByText("Secondary stats")) &
+				follows,
+		).toBeTruthy();
 	});
 
 	it("renders the weight history link in recent entries", async () => {
@@ -372,7 +444,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			"Couldn't load your data.",
@@ -396,7 +468,7 @@ describe("Dashboard", () => {
 			"Couldn't load your data.",
 		);
 		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
-		expect(screen.queryByText("Stats cards")).not.toBeInTheDocument();
+		expect(screen.queryByText("Hero card")).not.toBeInTheDocument();
 	});
 
 	it("keeps loaded entries visible when a background refresh fails", async () => {
@@ -404,7 +476,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(mocks.weights.refetch).toHaveBeenCalledOnce();
@@ -483,7 +555,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByRole("alert")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
@@ -611,7 +683,7 @@ describe("Dashboard", () => {
 		expect(screen.getByText("Next steps")).toBeInTheDocument();
 	});
 
-	it("updates the goal target to the current weight for maintenance", async () => {
+	it("starts a maintenance phase instead of overwriting the goal", async () => {
 		mocks.weights = { ...emptyQuery(), data: [entry] };
 		mocks.goal = {
 			isLoading: false,
@@ -620,19 +692,20 @@ describe("Dashboard", () => {
 			data: goal,
 			refetch: vi.fn(),
 		};
-		mocks.upsert.mockResolvedValue({});
+		mocks.startNew.mockResolvedValue({});
 
 		render(<Dashboard />);
 		fireEvent.click(screen.getByRole("button", { name: "Maintain weight" }));
 
 		await waitFor(() => {
-			expect(mocks.upsert).toHaveBeenCalledWith({
+			expect(mocks.startNew).toHaveBeenCalledWith({
 				targetWeightKg: 72,
-				startWeightKg: 80,
+				startWeightKg: 72,
 				targetDate: null,
 				type: "MAINTAIN",
 				bandKg: null,
 			});
 		});
+		expect(mocks.upsert).not.toHaveBeenCalled();
 	});
 });

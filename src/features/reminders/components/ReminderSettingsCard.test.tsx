@@ -60,7 +60,7 @@ describe("ReminderSettingsCard", () => {
 	});
 
 	it("loads saved settings and turns reminders off with one switch", async () => {
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		const toggle = screen.getByRole("switch", { name: "Email reminders" });
 		expect(toggle).toBeChecked();
@@ -83,7 +83,7 @@ describe("ReminderSettingsCard", () => {
 	});
 
 	it("saves a changed time and weekday selection", async () => {
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		fireEvent.change(screen.getByLabelText("Reminder time"), {
 			target: { value: "07:15" },
@@ -103,22 +103,8 @@ describe("ReminderSettingsCard", () => {
 		});
 	});
 
-	it("explains when email is not configured and disables the controls", () => {
-		render(<ReminderSettingsCard emailConfigured={false} />);
-
-		expect(
-			screen.getByText(/Email is not configured on this server/),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("switch", { name: "Email reminders" }),
-		).toBeDisabled();
-		expect(screen.getByLabelText("Reminder time")).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Monday" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-	});
-
 	it("tells users that reminder changes are applied on save", () => {
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		expect(
 			screen.getByText("Changes are applied when you save."),
@@ -127,7 +113,7 @@ describe("ReminderSettingsCard", () => {
 
 	it("keeps time and weekdays editable while reminders are off", async () => {
 		mocks.reminder.data.enabled = false;
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		const time = screen.getByLabelText("Reminder time");
 		expect(time).toBeEnabled();
@@ -146,7 +132,7 @@ describe("ReminderSettingsCard", () => {
 	});
 
 	it("validates the reminder time before saving", async () => {
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		fireEvent.change(screen.getByLabelText("Reminder time"), {
 			target: { value: "" },
@@ -161,7 +147,7 @@ describe("ReminderSettingsCard", () => {
 
 	it("explains why the last weekday cannot be deselected", () => {
 		mocks.reminder.data.weekdays = [1];
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		expect(
 			screen.getByText("At least one day must remain selected."),
@@ -178,7 +164,7 @@ describe("ReminderSettingsCard", () => {
 
 	it("shows an error toast when saving fails", async () => {
 		mocks.save.mockRejectedValue(new Error("network"));
-		render(<ReminderSettingsCard emailConfigured />);
+		render(<ReminderSettingsCard />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
 

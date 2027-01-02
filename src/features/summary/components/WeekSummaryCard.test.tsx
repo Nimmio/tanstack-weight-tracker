@@ -56,6 +56,21 @@ describe("WeekSummaryCard", () => {
 		expect(screen.getByText("Goal progress 50%")).toBeInTheDocument();
 	});
 
+	it("leaves out the streak when it is switched off", () => {
+		render(
+			<WeekSummaryCard
+				entries={entries}
+				goal={goal}
+				unit="KG"
+				today="2026-01-12"
+				showStreak={false}
+			/>,
+		);
+
+		expect(screen.getByText(/3 entries/)).toBeInTheDocument();
+		expect(screen.queryByText(/days in a row/)).not.toBeInTheDocument();
+	});
+
 	it("converts values to pounds", () => {
 		render(
 			<WeekSummaryCard

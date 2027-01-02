@@ -10,8 +10,8 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "categories": ["health", "fitness", "lifestyle"],
-  "background_color": "#e7f3ec",
-  "theme_color": "#e7f3ec",
+  "background_color": "#f5f6f7",
+  "theme_color": "#f5f6f7",
   "icons": [
     {
       "src": "/favicon.svg",

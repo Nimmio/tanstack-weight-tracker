@@ -18,6 +18,8 @@ type WeekSummaryCardProps = {
 	entries: WeightEntryDto[];
 	goal: GoalDto | null;
 	unit: WeightUnit;
+	/** Whether to mention the logging streak. */
+	showStreak?: boolean;
 	/** Today's plain date, injectable for tests. */
 	today?: string;
 };
@@ -29,6 +31,7 @@ type WeekSummaryCardProps = {
  * @param props.entries - Weight entries.
  * @param props.goal - The user's goal, if any.
  * @param props.unit - Display unit.
+ * @param props.showStreak - Whether to mention the streak.
  * @param props.today - Today's plain date for deterministic tests.
  * @returns The summary card, or null when hidden.
  */
@@ -36,6 +39,7 @@ export function WeekSummaryCard({
 	entries,
 	goal,
 	unit,
+	showStreak = true,
 	today = todayIso(),
 }: WeekSummaryCardProps) {
 	const weekStart = lastWeekStart(today);
@@ -64,7 +68,7 @@ export function WeekSummaryCard({
 
 	return (
 		<Card>
-			<CardContent className="space-y-3 pt-6">
+			<CardContent className="space-y-2">
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div>
 						<h2 className="font-medium">{m.week_summary_title()}</h2>
@@ -77,6 +81,7 @@ export function WeekSummaryCard({
 						type="button"
 						variant="ghost"
 						size="icon"
+						className="-mt-2 -mr-2"
 						aria-label={m.week_summary_dismiss()}
 						onClick={dismiss}
 					>
@@ -95,7 +100,7 @@ export function WeekSummaryCard({
 						average: formatWeight(summary.averageKg, unit),
 					})}{" "}
 					· {entriesText}
-					{summary.streak > 0 ? ` · ${streakText}` : ""}
+					{showStreak && summary.streak > 0 ? ` · ${streakText}` : ""}
 				</p>
 				{summary.goalProgress !== null ? (
 					<p className="text-sm text-muted-foreground">

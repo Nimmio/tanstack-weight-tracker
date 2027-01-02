@@ -30,5 +30,9 @@ test("serves the offline fallback page", async ({ request }) => {
 	const response = await request.get("/offline.html");
 
 	expect(response.ok()).toBe(true);
-	expect(await response.text()).toContain("offline");
+	const html = await response.text();
+	expect(html).toContain("You're offline");
+	expect(html).toContain("Du bist offline");
+	expect(html).toContain("Erneut versuchen");
+	expect(html).not.toContain("<script");
 });

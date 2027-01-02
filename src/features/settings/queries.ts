@@ -8,6 +8,7 @@ import { authClient } from "#/lib/auth-client";
 import type {
 	UpdateHeightInput,
 	UpdateLocaleInput,
+	UpdateSectionsInput,
 	UpdateSettingsInput,
 	UpdateWeeklySummaryInput,
 	WeightUnit,
@@ -16,6 +17,7 @@ import {
 	getSettings,
 	updateHeight,
 	updateLocale,
+	updateSections,
 	updateSettings,
 	updateWeeklySummary,
 } from "./server/settings";
@@ -101,6 +103,41 @@ export function useUpdateHeight() {
 		onSuccess: async (data) => {
 			if (userId) {
 				queryClient.setQueryData(settingsKeys.detail(userId), data);
+			}
+			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
+		},
+	});
+}
+
+const SECTIONS_MUTATION_KEY = ["settings", "sections"] as const;
+
+/**
+ * Shows or hides optional sections. The cache changes right away, so a switch
+ * reacts immediately; a failed save restores the stored settings.
+ *
+ * @returns A TanStack mutation.
+ */
+export function useUpdateSections() {
+	const queryClient = useQueryClient();
+	const { data: session } = authClient.useSession();
+	const userId = session?.user.id;
+
+	return useMutation({
+		mutationKey: SECTIONS_MUTATION_KEY,
+		mutationFn: (input: UpdateSectionsInput) => updateSections({ data: input }),
+		onMutate: async (input) => {
+			if (!userId) return;
+			const { queryKey } = settingsQueryOptions(userId);
+			await queryClient.cancelQueries({ queryKey });
+			queryClient.setQueryData(queryKey, (current) =>
+				current ? { ...current, ...input } : current,
+			);
+		},
+		onSettled: async () => {
+			// Wait for the last of several quick changes, so a refetch cannot show a
+			// state from before the later ones were saved.
+			if (queryClient.isMutating({ mutationKey: SECTIONS_MUTATION_KEY }) > 1) {
+				return;
 			}
 			await queryClient.invalidateQueries({ queryKey: settingsKeys.all });
 		},

@@ -4,6 +4,7 @@ import { requireUser } from "#/lib/session.server";
 import {
 	updateHeightSchema,
 	updateLocaleSchema,
+	updateSectionsSchema,
 	updateSettingsSchema,
 	updateWeeklySummarySchema,
 } from "../schemas";
@@ -12,6 +13,7 @@ import {
 	getOrCreateSettings,
 	updateHeightForUser,
 	updateLocaleForUser,
+	updateSectionsForUser,
 	updateSettingsForUser,
 	updateWeeklySummaryForUser,
 } from "./settings.repo";
@@ -41,6 +43,15 @@ export const updateHeight = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		const user = await requireUser();
 		return updateHeightForUser(user.id, data.heightCm);
+	});
+
+/** Server function that shows or hides the current user's optional sections. */
+export const updateSections = createServerFn({ method: "POST" })
+	.middleware([safeErrors])
+	.validator(updateSectionsSchema)
+	.handler(async ({ data }) => {
+		const user = await requireUser();
+		return updateSectionsForUser(user.id, data);
 	});
 
 /** Server function that toggles the current user's weekly summary email. */

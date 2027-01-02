@@ -6,41 +6,27 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --sea-ink: #173a40;
-  --sea-ink-soft: #416166;
+  /* Brand teal: the logo dot and the weight line in the chart. */
   --lagoon: #4fb8b2;
   --lagoon-deep: #328f97;
-  --link: #246f76;
-  --palm: #2f6a4a;
-  --sand: #e7f0e8;
-  --foam: #f3faf5;
-  --surface: rgba(255, 255, 255, 0.74);
-  --surface-strong: rgba(255, 255, 255, 0.9);
-  --line: rgba(23, 58, 64, 0.14);
-  --inset-glint: rgba(255, 255, 255, 0.82);
-  --kicker: rgba(47, 106, 74, 0.9);
-  --bg-base: #e7f3ec;
-  --header-bg: rgba(251, 255, 248, 0.84);
-  --chip-bg: rgba(255, 255, 255, 0.8);
-  --chip-line: rgba(47, 106, 74, 0.18);
-  --link-bg-hover: rgba(255, 255, 255, 0.9);
-  --hero-a: rgba(79, 184, 178, 0.36);
-  --hero-b: rgba(47, 106, 74, 0.2);
+  --link: #1d6870;
 
-  --background: oklch(1 0 0);
+  /* A quiet neutral page (#f5f6f7) so the white cards stand out. */
+  --background: oklch(0.973 0.002 247.84);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
+  /* Deep teal (#1d6870); white text on it reaches 6.4:1. */
+  --primary: #1d6870;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
-  /* Darkened from oklch(0.552 0.016 285.938) so muted text reaches 4.61:1 on
-     --muted and 5.08:1 on --background/--card (#6e6d78), clearing 4.5:1. */
-  --muted-foreground: oklch(0.54 0.016 285.938);
+  /* Darkened from oklch(0.552 0.016 285.938) so muted text clears 4.5:1 on the
+     page, on --muted, and on tinted cards such as the welcome card. */
+  --muted-foreground: oklch(0.5 0.016 285.938);
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
@@ -70,51 +56,33 @@
 }
 
 .dark {
-  --sea-ink: #d7ece8;
-  --sea-ink-soft: #afcdc8;
   --lagoon: #60d7cf;
   --lagoon-deep: #8de5db;
   --link: #8de5db;
-  --palm: #6ec89a;
-  --sand: #0f1a1e;
-  --foam: #101d22;
-  --surface: rgba(16, 30, 34, 0.8);
-  --surface-strong: rgba(15, 27, 31, 0.92);
-  --line: rgba(141, 229, 219, 0.18);
-  --inset-glint: rgba(194, 247, 238, 0.14);
-  --kicker: #b8efe5;
-  --bg-base: #0a1418;
-  --header-bg: rgba(10, 20, 24, 0.8);
-  --chip-bg: rgba(13, 28, 32, 0.9);
-  --chip-line: rgba(141, 229, 219, 0.24);
-  --link-bg-hover: rgba(24, 44, 49, 0.8);
-  --hero-a: rgba(96, 215, 207, 0.18);
-  --hero-b: rgba(110, 200, 154, 0.12);
 
-  --background: oklch(0.141 0.005 285.823);
+  --background: oklch(0.17 0.008 220);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.2 0.02 200);
+  --card: oklch(0.215 0.011 220);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.2 0.02 200);
+  --popover: oklch(0.215 0.011 220);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.25 0.02 200);
+  --primary: #7fd6ce;
+  --primary-foreground: oklch(0.2 0.02 200);
+  --secondary: oklch(0.265 0.012 220);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.25 0.02 200);
+  --muted: oklch(0.265 0.012 220);
   /* 6.04:1 on --muted and 6.85:1 on --card (calculated), clearing 4.5:1. */
   --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.25 0.02 200);
+  --accent: oklch(0.265 0.012 220);
   --accent-foreground: oklch(0.985 0 0);
   /* 5.59:1 error text on the dark background (5.07:1 on cards); the near-white
      foreground stays at 7.60:1 on the /60 destructive button fill. */
   --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.985 0 0);
-  /* Control borders are the only visual cue for inputs; raised from
-     oklch(0.3 0.02 200) (1.47:1 background, 1.33:1 card) to 3.97:1 on the
-     background, 3.59:1 on cards, and 3.17:1 on muted, clearing 3:1. */
-  --border: oklch(0.54 0.02 200);
-  --input: oklch(0.54 0.02 200);
+  /* Card outlines and dividers are decorative and stay soft. Input borders are
+     the only visual cue for a control and keep at least 3:1. */
+  --border: oklch(0.32 0.012 220);
+  --input: oklch(0.56 0.015 220);
   /* Focus rings render at 50% alpha; this gives 3.49:1 on the background and
      3.47:1 on cards (11.36:1 raw), clearing WCAG 1.4.11's 3:1 minimum. */
   --ring: oklch(0.82 0.015 285.823);
@@ -182,84 +150,10 @@ body,
 
 body {
   margin: 0;
-  color: var(--sea-ink);
   font-family: var(--font-sans);
-  background-color: var(--bg-base);
-  background:
-    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),
-    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),
-    radial-gradient(720px 380px at 50% 115%, rgba(79, 184, 178, 0.1), transparent 68%),
-    linear-gradient(180deg, color-mix(in oklab, var(--sand) 68%, white) 0%, var(--foam) 44%, var(--bg-base) 100%);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.28;
-  background:
-    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.8), transparent 34%),
-    radial-gradient(circle at 78% 26%, rgba(79, 184, 178, 0.2), transparent 42%),
-    radial-gradient(circle at 42% 82%, rgba(47, 106, 74, 0.14), transparent 36%);
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0.14;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
-}
-
-a {
-  color: var(--link);
-  text-decoration-color: rgba(50, 143, 151, 0.4);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
-
-a:hover {
-  color: var(--sea-ink);
-}
-
-code {
-  font-size: 0.9em;
-  border: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface-strong) 82%, white 18%);
-  border-radius: 7px;
-  padding: 2px 7px;
-}
-
-pre code {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  font-size: inherit;
-  color: inherit;
-}
-
-.prose pre {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #1d2e45;
-  color: #e8efff;
-}
-
-.page-wrap {
-  width: min(1080px, calc(100% - 2rem));
-  margin-inline: auto;
 }
 
 .brand-dot {
@@ -279,7 +173,7 @@ a {
 .nav-link {
   position: relative;
   text-decoration: none;
-  color: var(--sea-ink-soft);
+  color: var(--muted-foreground);
 }
 
 .nav-link::after {
@@ -297,32 +191,12 @@ a {
 
 .nav-link:hover,
 .nav-link.is-active {
-  color: var(--sea-ink);
+  color: var(--foreground);
 }
 
 .nav-link:hover::after,
 .nav-link.is-active::after {
   transform: scaleX(1);
-}
-
-.rise-in {
-  animation: rise-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.site-footer {
-  border-top: 1px solid var(--line);
-  background: color-mix(in oklab, var(--header-bg) 84%, transparent 16%);
 }
 
 @layer base {
@@ -332,6 +206,33 @@ a {
   body {
     background-color: var(--background);
     color: var(--foreground);
+  }
+  /* In the base layer so text utilities on a link still win. */
+  a {
+    color: var(--link);
+    text-decoration-color: color-mix(in oklab, var(--link) 40%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  a:hover {
+    color: var(--foreground);
+  }
+}
+
+@layer components {
+  /* One shared column for header, pages, and footer. The gutter is included, so
+     everything lines up; utilities such as max-w-2xl can still narrow it. */
+  .page-wrap {
+    width: 100%;
+    max-width: 70rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (width >= 40rem) {
+    .page-wrap {
+      padding-inline: 1.5rem;
+    }
   }
 }
 

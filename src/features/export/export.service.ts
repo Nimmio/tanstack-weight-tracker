@@ -54,6 +54,10 @@ export type ExportJson = {
 		timezone: string | null;
 		weeklySummary: boolean;
 		lastSummarySentOn: string | null;
+		showMeasurements: boolean;
+		showBmi: boolean;
+		showStreak: boolean;
+		showWeekSummary: boolean;
 		createdAt: string;
 		updatedAt: string;
 	} | null;
@@ -194,6 +198,10 @@ export async function collectExportData(userId: string): Promise<ExportData> {
 					timezone: settings.timezone,
 					weeklySummary: settings.weeklySummary,
 					lastSummarySentOn: settings.lastSummarySentOn?.toISOString() ?? null,
+					showMeasurements: settings.showMeasurements,
+					showBmi: settings.showBmi,
+					showStreak: settings.showStreak,
+					showWeekSummary: settings.showWeekSummary,
 					createdAt: settings.createdAt.toISOString(),
 					updatedAt: settings.updatedAt.toISOString(),
 				}

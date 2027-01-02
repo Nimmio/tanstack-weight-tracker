@@ -177,6 +177,10 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		fn: goal.startNewGoal as unknown as ProtectedServerFn,
 		data: goalInput,
 	},
+	{
+		name: "goal.endGoal",
+		fn: goal.endGoal as unknown as ProtectedServerFn,
+	},
 	// settings
 	{
 		name: "settings.getSettings",
@@ -196,6 +200,11 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		name: "settings.updateWeeklySummary",
 		fn: settings.updateWeeklySummary as unknown as ProtectedServerFn,
 		data: { weeklySummary: true },
+	},
+	{
+		name: "settings.updateSections",
+		fn: settings.updateSections as unknown as ProtectedServerFn,
+		data: { showBmi: false },
 	},
 	{
 		name: "settings.updateLocale",

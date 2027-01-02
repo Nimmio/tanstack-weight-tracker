@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalDialog } from "./GoalDialog";
 
@@ -20,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 	upsert: vi.fn(),
 	startNew: vi.fn(),
 	onOpenChange: vi.fn(),
+	end: vi.fn(),
 }));
 
 vi.mock("#/features/settings/queries", () => ({
@@ -35,6 +43,7 @@ vi.mock("../queries", () => ({
 	useGoals: () => ({ data: mocks.goals }),
 	useUpsertGoal: () => ({ mutateAsync: mocks.upsert, isPending: false }),
 	useStartNewGoal: () => ({ mutateAsync: mocks.startNew, isPending: false }),
+	useEndGoal: () => ({ mutateAsync: mocks.end, isPending: false }),
 }));
 
 vi.mock("sonner", () => ({
@@ -48,6 +57,9 @@ describe("GoalDialog", () => {
 		mocks.upsert.mockReset();
 		mocks.startNew.mockReset();
 		mocks.onOpenChange.mockReset();
+		mocks.end.mockReset();
+		vi.mocked(toast.success).mockReset();
+		vi.mocked(toast.error).mockReset();
 	});
 
 	it("prompts for a goal and saves it", async () => {
@@ -101,17 +113,95 @@ describe("GoalDialog", () => {
 		render(<GoalDialog open startNew onOpenChange={mocks.onOpenChange} />);
 
 		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
-			74.5,
+			"74.5",
 		);
 	});
 
-	it("prefills a first goal with the oldest weight", () => {
+	it("prefills a first goal with the current weight", () => {
+		mocks.goal = null;
 		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
 		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
 
 		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
-			90,
+			"74.5",
 		);
+	});
+
+	const activeGoal = {
+		id: "goal-1",
+		targetWeightKg: 70,
+		startWeightKg: null,
+		targetDate: null,
+		type: "CUT" as const,
+		status: "ACTIVE" as const,
+		bandKg: null,
+		endedAt: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+	};
+
+	it("keeps the oldest weight when editing a goal without a start", () => {
+		mocks.goal = activeGoal;
+		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+		expect(screen.getByLabelText("Start weight (kg, optional)")).toHaveValue(
+			"90",
+		);
+	});
+
+	it("offers ending only for an existing goal outside new-phase mode", () => {
+		mocks.goal = null;
+		const { unmount } = render(
+			<GoalDialog open onOpenChange={mocks.onOpenChange} />,
+		);
+		expect(
+			screen.queryByRole("button", { name: "End goal" }),
+		).not.toBeInTheDocument();
+		unmount();
+
+		mocks.goal = activeGoal;
+		render(<GoalDialog open startNew onOpenChange={mocks.onOpenChange} />);
+		expect(
+			screen.queryByRole("button", { name: "End goal" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("ends the goal only after confirmation", async () => {
+		mocks.goal = activeGoal;
+		mocks.end.mockResolvedValue({ ended: true });
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "End goal" }));
+		expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+		expect(mocks.end).not.toHaveBeenCalled();
+
+		fireEvent.click(
+			within(screen.getByRole("alertdialog")).getByRole("button", {
+				name: "End goal",
+			}),
+		);
+
+		await waitFor(() => expect(mocks.onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.end).toHaveBeenCalledTimes(1);
+		expect(toast.success).toHaveBeenCalledWith("Goal ended");
+	});
+
+	it("stays open and reports a failed end safely", async () => {
+		mocks.goal = activeGoal;
+		mocks.end.mockRejectedValue(new Error("db exploded"));
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "End goal" }));
+		fireEvent.click(
+			within(screen.getByRole("alertdialog")).getByRole("button", {
+				name: "End goal",
+			}),
+		);
+
+		await waitFor(() => expect(toast.error).toHaveBeenCalled());
+		expect(toast.error).not.toHaveBeenCalledWith("db exploded");
+		expect(mocks.onOpenChange).not.toHaveBeenCalled();
 	});
 
 	it("shows goal history and supports starting a new phase", async () => {
@@ -167,6 +257,89 @@ describe("GoalDialog", () => {
 				bandKg: null,
 			});
 		});
+	});
+
+	it("starts a new phase from the edit dialog and reopens in edit mode", async () => {
+		mocks.goal = {
+			id: "goal-1",
+			targetWeightKg: 70,
+			startWeightKg: 90,
+			targetDate: "2027-06-01",
+			type: "CUT",
+			status: "ACTIVE",
+			bandKg: null,
+			endedAt: null,
+			createdAt: "2026-01-01T00:00:00.000Z",
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		};
+		mocks.weights = [{ weightKg: 74.5 }, { weightKg: 90 }];
+		mocks.startNew.mockResolvedValue({});
+		const { rerender } = render(
+			<GoalDialog open onOpenChange={mocks.onOpenChange} />,
+		);
+		expect(screen.getByLabelText("Target weight (kg)")).toHaveValue("70");
+
+		fireEvent.click(screen.getByRole("button", { name: "Start a new phase" }));
+
+		expect(
+			screen.getByRole("heading", { name: "Start a new goal" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Start a new phase" }),
+		).not.toBeInTheDocument();
+		expect(screen.getByLabelText("Target weight (kg)")).toHaveValue("");
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "72" },
+		});
+		fireEvent.click(
+			screen.getByRole("button", { name: "Complete and start new" }),
+		);
+
+		await waitFor(() => expect(mocks.onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.startNew).toHaveBeenCalledWith({
+			targetWeightKg: 72,
+			startWeightKg: 74.5,
+			targetDate: null,
+			type: "CUT",
+			bandKg: null,
+		});
+		expect(mocks.upsert).not.toHaveBeenCalled();
+
+		rerender(<GoalDialog open={false} onOpenChange={mocks.onOpenChange} />);
+		rerender(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+		expect(
+			screen.getByRole("heading", { name: "Edit goal" }),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Target weight (kg)")).toHaveValue("70");
+	});
+
+	it("updates an existing goal in place when editing", async () => {
+		mocks.goal = {
+			id: "goal-1",
+			targetWeightKg: 70,
+			startWeightKg: 90,
+			targetDate: null,
+			type: "CUT",
+			status: "ACTIVE",
+			bandKg: null,
+			endedAt: null,
+			createdAt: "2026-01-01T00:00:00.000Z",
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		};
+		mocks.upsert.mockResolvedValue({});
+		render(<GoalDialog open onOpenChange={mocks.onOpenChange} />);
+
+		fireEvent.change(screen.getByLabelText("Target weight (kg)"), {
+			target: { value: "71" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+
+		await waitFor(() =>
+			expect(mocks.upsert).toHaveBeenCalledWith(
+				expect.objectContaining({ targetWeightKg: 71, startWeightKg: 90 }),
+			),
+		);
+		expect(mocks.startNew).not.toHaveBeenCalled();
 	});
 
 	it("shows history dates in the user's local calendar", () => {

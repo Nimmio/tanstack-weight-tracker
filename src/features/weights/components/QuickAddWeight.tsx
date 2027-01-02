@@ -1,24 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "#/components/ResponsiveDialog";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "#/components/ui/alert-dialog";
 import { photosKeys } from "#/features/photos/queries";
 import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
-import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
+import { isAppError } from "#/lib/errors";
+import { safeErrorReason } from "#/lib/safe-errors";
 import { m } from "#/paraglide/messages";
-import { useCreateWeight, useUpdateWeight, useWeights } from "../queries";
+import { showLostWeight } from "../lost-weight";
+import {
+	useCreateWeight,
+	useUpdateWeight,
+	useWeights,
+	weightsKeys,
+} from "../queries";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
 
 export type QuickAddWeightProps = {
@@ -27,19 +24,14 @@ export type QuickAddWeightProps = {
 };
 
 /**
- * Quick-add flow. Uses a dialog on desktop and a drawer on mobile, and asks
- * before replacing an entry that already exists for the chosen date.
+ * Quick-add flow. Uses a dialog on desktop and a drawer on mobile, and
+ * replaces the entry when the chosen date already has one.
  *
  * @param props.open - Whether the flow is visible.
  * @param props.onOpenChange - Called when the flow opens or closes.
  * @returns The quick-add modal content.
  */
 export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
-	const [pendingValues, setPendingValues] = useState<WeightFormValues | null>(
-		null,
-	);
-	const [pendingId, setPendingId] = useState<string | null>(null);
-	const [confirmOpen, setConfirmOpen] = useState(false);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
 	const unit = useWeightUnit();
@@ -47,14 +39,20 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	const createWeight = useCreateWeight();
 	const updateWeight = useUpdateWeight();
 	const isSubmitting = createWeight.isPending || updateWeight.isPending;
-	const confirmFocus = useFocusReturn(confirmOpen);
-	const confirmedRef = useRef(false);
+	// Counts closed dialogs: an entry that waited offline must not close a
+	// dialog the user has opened again in the meantime.
+	const closedCount = useRef(0);
 
-	const resetFlow = () => {
-		onOpenChange(false);
-		setPendingValues(null);
-		setPendingId(null);
-		setConfirmOpen(false);
+	useEffect(
+		() => () => {
+			closedCount.current += 1;
+		},
+		[],
+	);
+
+	const handleOpenChange = (next: boolean) => {
+		if (!next) closedCount.current += 1;
+		onOpenChange(next);
 	};
 
 	const uploadPhotoWithRetry = async (
@@ -70,9 +68,10 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 				});
 			}
 		} catch (error) {
+			const reason = safeErrorReason(error);
 			toast.error(
-				error instanceof Error
-					? m.weight_photo_failed({ message: error.message })
+				reason
+					? m.weight_photo_failed({ message: reason })
 					: m.weight_photo_failed_generic(),
 				{
 					action: {
@@ -89,103 +88,57 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	const handleSubmit = async (values: WeightFormValues) => {
 		const { photoFile, ...entryValues } = values;
 		const existing = entries.find((entry) => entry.date === entryValues.date);
+		const closedBefore = closedCount.current;
 
-		if (existing) {
-			confirmFocus.remember(
-				document.activeElement instanceof HTMLElement
-					? document.activeElement
-					: null,
-			);
-			confirmedRef.current = false;
-			setPendingValues(values);
-			setPendingId(existing.id);
-			setConfirmOpen(true);
-			return;
-		}
-
-		const created = await createWeight.mutateAsync(entryValues);
-		toast.success(m.weight_added());
-		resetFlow();
-		if (photoFile) {
-			await uploadPhotoWithRetry(photoFile, entryValues.date, created.id);
-		}
-	};
-
-	const handleConfirmUpdate = async () => {
-		if (!pendingValues || !pendingId) {
-			return;
-		}
-
-		const { photoFile, ...entryValues } = pendingValues;
-		const updated = await updateWeight.mutateAsync({
-			id: pendingId,
-			...entryValues,
+		// An omitted note stays undefined, which keeps the entry's stored note.
+		const saved = await (existing
+			? updateWeight.mutateAsync({ id: existing.id, ...entryValues })
+			: createWeight.mutateAsync(entryValues).catch(async (error) => {
+					// Another device logged this day: reload so the form offers to
+					// replace that entry.
+					if (
+						isAppError(error) &&
+						error.code === "CONFLICT" &&
+						session?.user.id
+					) {
+						await queryClient.invalidateQueries({
+							queryKey: weightsKeys.list(session.user.id),
+						});
+					}
+					throw error;
+				})
+		).catch((error) => {
+			// The form that would show the error is gone.
+			if (closedCount.current !== closedBefore) {
+				showLostWeight(error, entryValues, unit);
+			}
+			throw error;
 		});
-		toast.success(m.weight_updated());
-		confirmedRef.current = true;
-		resetFlow();
+		toast.success(existing ? m.weight_updated() : m.weight_added());
+		if (closedCount.current === closedBefore) handleOpenChange(false);
 		if (photoFile) {
-			await uploadPhotoWithRetry(photoFile, entryValues.date, updated.id);
+			await uploadPhotoWithRetry(photoFile, entryValues.date, saved.id);
 		}
 	};
-
-	const content = (
-		<WeightForm
-			unit={unit}
-			enablePhoto
-			isSubmitting={isSubmitting}
-			defaultWeightKg={entries[0]?.weightKg}
-			existingEntries={entries}
-			onSubmit={handleSubmit}
-			onCancel={resetFlow}
-		/>
-	);
 
 	return (
-		<>
-			<ResponsiveDialog
-				open={open}
-				onOpenChange={onOpenChange}
-				title={m.add_weight()}
-				description={m.add_weight_description()}
-			>
-				{content}
-			</ResponsiveDialog>
-
-			<AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-				<AlertDialogContent
-					onCloseAutoFocus={(event) => {
-						if (confirmedRef.current) {
-							// The whole flow closes; the outer dialog restores focus.
-							event.preventDefault();
-							return;
-						}
-						confirmFocus.onCloseAutoFocus(event);
-					}}
-				>
-					<AlertDialogHeader>
-						<AlertDialogTitle>{m.update_instead()}</AlertDialogTitle>
-						<AlertDialogDescription>
-							{m.update_instead_description()}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
-						<AlertDialogAction
-							disabled={isSubmitting}
-							onClick={() => {
-								void handleConfirmUpdate().catch((error: unknown) => {
-									toast.error(
-										error instanceof Error ? error.message : m.unable_update(),
-									);
-								});
-							}}
-						>
-							{m.update_entry()}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-		</>
+		<ResponsiveDialog
+			open={open}
+			onOpenChange={handleOpenChange}
+			title={m.add_weight()}
+			description={m.add_weight_description()}
+		>
+			<WeightForm
+				unit={unit}
+				enablePhoto
+				isSubmitting={isSubmitting}
+				isPaused={createWeight.isPaused || updateWeight.isPaused}
+				defaultWeightKg={entries[0]?.weightKg}
+				existingEntries={entries}
+				comparisonEntries={entries}
+				onSubmit={handleSubmit}
+				onCancel={() => handleOpenChange(false)}
+			/>
+		</ResponsiveDialog>
 	);
 }

@@ -3,6 +3,7 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { changeEmailSchema } from "../schemas";
@@ -78,11 +79,7 @@ export function ChangeEmailForm({ emailConfigured }: ChangeEmailFormProps) {
 			setSent(true);
 		} catch (caught) {
 			setErrorField("form");
-			setError(
-				localizeValidationMessage(
-					caught instanceof Error ? caught.message : m.change_email_error(),
-				),
-			);
+			setError(toSafeErrorMessage(caught, m.change_email_error()));
 		} finally {
 			setSaving(false);
 		}

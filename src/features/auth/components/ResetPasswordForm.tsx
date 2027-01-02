@@ -7,7 +7,7 @@ import { authClient } from "#/lib/auth-client";
 import { localizeValidationMessage } from "#/lib/validation";
 import { m } from "#/paraglide/messages";
 import { signupSchema } from "../schemas";
-import { isInvalidResetToken } from "./auth-error";
+import { isInvalidResetToken, isRateLimitError } from "./auth-error";
 
 type ResetPasswordFormProps = {
 	token: string | undefined;
@@ -77,9 +77,15 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 				token,
 			});
 			if (result.error) {
-				setError(m.reset_password_error());
 				if (isInvalidResetToken(result.error)) {
+					setError(m.reset_password_error());
 					setTokenRejected(true);
+				} else if (result.error.code === "PASSWORD_COMPROMISED") {
+					setError(m.password_compromised());
+				} else if (isRateLimitError(result.error)) {
+					setError(m.auth_error_too_many_requests());
+				} else {
+					setError(m.error_generic());
 				}
 				return;
 			}

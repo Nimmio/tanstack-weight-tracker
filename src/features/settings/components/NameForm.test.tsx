@@ -82,6 +82,18 @@ describe("NameForm", () => {
 		expect(input).toHaveValue("Grace Hopper");
 	});
 
+	it("does not claim success when the server rejects the name", async () => {
+		mocks.updateUser.mockResolvedValue({ data: null, error: { status: 500 } });
+		render(<NameForm initialName="Ada" />);
+
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		await waitFor(() => {
+			expect(mocks.toastError).toHaveBeenCalledWith("Unable to save");
+		});
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
 	it("shows an error toast when saving fails", async () => {
 		mocks.updateUser.mockRejectedValue(new Error("network"));
 		render(<NameForm initialName="Ada" />);

@@ -32,7 +32,7 @@ function ResetPasswordPage() {
 		<main
 			id="main"
 			tabIndex={-1}
-			className="page-wrap flex min-h-[70vh] flex-col items-center justify-center px-4 py-12 focus:outline-none"
+			className="page-wrap flex min-h-[70vh] flex-col items-center justify-center py-12 focus:outline-none"
 		>
 			<Card className="w-full max-w-md">
 				<CardHeader>

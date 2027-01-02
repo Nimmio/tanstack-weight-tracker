@@ -1,6 +1,7 @@
 import { LineChart as LineChartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Line, LineChart } from "recharts";
+import { Line, LineChart, ReferenceLine } from "recharts";
+import { Button } from "#/components/ui/button";
 import { ChartContainer, ChartTooltip } from "#/components/ui/chart";
 import { Switch } from "#/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
@@ -13,7 +14,7 @@ import { formatNumber } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 import type { ChartPoint } from "../buildSeries";
 import { ChartPhotoMarker } from "./ChartPhotoMarker";
-import { type RangeKey, useChartModel } from "./useChartModel";
+import { type ChartDatum, type RangeKey, useChartModel } from "./useChartModel";
 import { WeightChartAxes } from "./WeightChartAxes";
 import { WeightChartPhotoDays } from "./WeightChartPhotoDays";
 import { WeightTooltipContent } from "./WeightTooltip";
@@ -21,13 +22,15 @@ import { WeightTooltipContent } from "./WeightTooltip";
 export {
 	fillNearestWeight,
 	filterByRange,
-	getYAxisDomain,
+	getYAxisScale,
 	goalBoundaryDates,
 	type RangeKey,
-	snapBoundaryDates,
+	visibleBoundaryDates,
 } from "./useChartModel";
 
 const AVERAGE_PREFERENCE_KEY = "weight-tracker.chart-average";
+/** Line opacity for ranges with daily detail too dense to read. */
+const DENSE_OPACITY = 0.45;
 
 type WeightChartProps = {
 	entries: WeightEntryDto[];
@@ -87,11 +90,13 @@ export function WeightChart({
 	};
 
 	const {
+		chartDates,
 		boundaryDates,
 		symbol,
 		goalValue,
 		data,
-		yDomain,
+		yScale,
+		gapLines,
 		config,
 		weightedPoints,
 		firstWeight,
@@ -126,6 +131,46 @@ export function WeightChart({
 
 	const openPhotoDay = (point: ChartPoint) => {
 		onPhotoDayClick?.(point.date);
+	};
+
+	// Long ranges hold so many days that dots and a solid line hide the average.
+	const dense = range === "365" || range === "all";
+	const weightKeys = (["weightEven", "weightOdd"] as const).filter((key) =>
+		data.some((point) => point[key] !== null),
+	);
+	const renderDot = (
+		key: "weightEven" | "weightOdd",
+		props: { cx?: number; cy?: number; index?: number; payload?: ChartDatum },
+	) => {
+		const point = props.payload;
+		// The other series owns this point.
+		if (!point || point[key] === null || props.cy == null) {
+			return <g key={props.index} />;
+		}
+		if (point.photoCount > 0 && onPhotoDayClick) {
+			return (
+				<ChartPhotoMarker
+					key={props.index}
+					point={point}
+					cx={props.cx}
+					cy={props.cy}
+					onActivate={openPhotoDay}
+				/>
+			);
+		}
+		if (dense && !point.isolated) {
+			return <g key={props.index} />;
+		}
+		return (
+			<circle
+				key={props.index}
+				cx={props.cx}
+				cy={props.cy}
+				r={2}
+				fill="var(--color-weight)"
+				fillOpacity={0.35}
+			/>
+		);
 	};
 
 	return (
@@ -166,99 +211,107 @@ export function WeightChart({
 				</div>
 			</div>
 
-			<figure aria-label={m.weight_trend()} className="m-0">
-				<figcaption className="sr-only">
-					{firstWeight !== undefined && lastWeight !== undefined ? (
-						<p>
-							{m.chart_summary({
-								from: `${formatNumber(firstWeight)} ${symbol}`,
-								to: `${formatNumber(lastWeight)} ${symbol}`,
-							})}
-						</p>
-					) : null}
-					{weightChangeText !== null ? (
-						<p>{m.chart_summary_change({ change: weightChangeText })}</p>
-					) : null}
-					{showAverage && lastAverage !== undefined ? (
-						<p>
-							{m.chart_summary_average({
-								average: `${formatNumber(lastAverage)} ${symbol}`,
-							})}
-						</p>
-					) : null}
-				</figcaption>
-				<ChartContainer
-					config={config}
-					className="h-[220px] w-full sm:h-[320px]"
-				>
-					<LineChart
-						data={data}
-						margin={{
-							left: compact ? 0 : 8,
-							right: compact ? 8 : 16,
-							top: 8,
-						}}
-					>
-						<WeightChartAxes
-							boundaryDates={boundaryDates}
-							goal={goal}
-							goalValue={goalValue}
-							yDomain={yDomain}
-							symbol={symbol}
-							compact={compact}
-						/>
-						<ChartTooltip
-							cursor={false}
-							isAnimationActive={!prefersReducedMotion}
-							content={
-								<WeightTooltipContent unit={symbol} showAverage={showAverage} />
-							}
-						/>
-						<Line
-							dataKey="weight"
-							type="monotone"
-							stroke="var(--color-weight)"
-							strokeWidth={2}
-							isAnimationActive={!prefersReducedMotion}
-							dot={(props) => {
-								const point = props.payload as ChartPoint;
-								if (point?.photoCount > 0 && onPhotoDayClick) {
-									return (
-										<ChartPhotoMarker
-											point={point}
-											cx={props.cx}
-											cy={props.cy}
-											onActivate={openPhotoDay}
-										/>
-									);
-								}
-								return (
-									<circle
-										cx={props.cx}
-										cy={props.cy}
-										r={2}
-										fill="var(--color-weight)"
-										fillOpacity={0.35}
-									/>
-								);
-							}}
-						/>
-						{showAverage && hasAverage ? (
-							<Line
-								dataKey="avg"
-								type="monotone"
-								stroke="var(--color-average)"
-								strokeWidth={3}
-								dot={false}
-								activeDot={false}
-								isAnimationActive={!prefersReducedMotion}
-							/>
+			{data.length === 0 ? (
+				<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
+					<p className="text-sm text-muted-foreground">
+						{m.chart_empty_range()}
+					</p>
+					<Button variant="outline" onClick={() => setRange("all")}>
+						{m.view_all()}
+					</Button>
+				</div>
+			) : (
+				<figure aria-label={m.weight_trend()} className="m-0">
+					<figcaption className="sr-only">
+						{firstWeight !== undefined && lastWeight !== undefined ? (
+							<p>
+								{m.chart_summary({
+									from: `${formatNumber(firstWeight)} ${symbol}`,
+									to: `${formatNumber(lastWeight)} ${symbol}`,
+								})}
+							</p>
 						) : null}
-					</LineChart>
-				</ChartContainer>
-			</figure>
+						{weightChangeText !== null ? (
+							<p>{m.chart_summary_change({ change: weightChangeText })}</p>
+						) : null}
+						{showAverage && lastAverage !== undefined ? (
+							<p>
+								{m.chart_summary_average({
+									average: `${formatNumber(lastAverage)} ${symbol}`,
+								})}
+							</p>
+						) : null}
+					</figcaption>
+					<ChartContainer
+						config={config}
+						className="h-[220px] w-full sm:h-[320px]"
+					>
+						<LineChart
+							data={data}
+							margin={{
+								left: compact ? 0 : 8,
+								right: compact ? 8 : 16,
+								top: 8,
+							}}
+						>
+							<WeightChartAxes
+								chartDates={chartDates}
+								boundaryDates={boundaryDates}
+								goal={goal}
+								goalValue={goalValue}
+								yScale={yScale}
+								symbol={symbol}
+								compact={compact}
+							/>
+							<ChartTooltip
+								cursor={false}
+								isAnimationActive={!prefersReducedMotion}
+								content={
+									<WeightTooltipContent
+										unit={symbol}
+										showAverage={showAverage}
+									/>
+								}
+							/>
+							{gapLines.map((segment) => (
+								<ReferenceLine
+									key={segment[0].x}
+									segment={segment}
+									stroke="var(--color-weight)"
+									strokeWidth={1.5}
+									strokeOpacity={dense ? DENSE_OPACITY : 1}
+									strokeDasharray="3 5"
+								/>
+							))}
+							{weightKeys.map((key) => (
+								<Line
+									key={key}
+									dataKey={key}
+									type="monotone"
+									stroke="var(--color-weight)"
+									strokeWidth={2}
+									strokeOpacity={dense ? DENSE_OPACITY : 1}
+									isAnimationActive={!prefersReducedMotion}
+									dot={(props) => renderDot(key, props)}
+								/>
+							))}
+							{showAverage && hasAverage ? (
+								<Line
+									dataKey="avg"
+									type="monotone"
+									stroke="var(--color-average)"
+									strokeWidth={3}
+									dot={false}
+									activeDot={false}
+									isAnimationActive={!prefersReducedMotion}
+								/>
+							) : null}
+						</LineChart>
+					</ChartContainer>
+				</figure>
+			)}
 
-			{weightedPoints.length < 3 ? (
+			{data.length > 0 && weightedPoints.length < 3 ? (
 				<p className="text-sm text-muted-foreground">
 					{m.chart_not_enough_data()}
 				</p>

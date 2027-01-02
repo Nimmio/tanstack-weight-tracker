@@ -109,4 +109,29 @@ describe("ResetPasswordForm", () => {
 			screen.getByRole("link", { name: "Request a new reset link" }),
 		).toHaveAttribute("href", "/forgot-password");
 	});
+
+	it("keeps the link usable after a leaked password", async () => {
+		mocks.resetPassword.mockResolvedValue({
+			error: { code: "PASSWORD_COMPROMISED", status: 400 },
+		});
+		render(<ResetPasswordForm token="token" />);
+
+		fillPasswords("correct-horse-battery");
+		fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(/compromised/i);
+		expect(screen.getByLabelText("New password")).toBeInTheDocument();
+	});
+
+	it("does not blame the link for other errors", async () => {
+		mocks.resetPassword.mockResolvedValue({ error: { status: 429 } });
+		render(<ResetPasswordForm token="token" />);
+
+		fillPasswords("correct-horse-battery");
+		fireEvent.click(screen.getByRole("button", { name: "Reset password" }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Too many attempts. Please try again later.",
+		);
+	});
 });

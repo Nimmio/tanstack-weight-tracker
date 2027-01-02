@@ -39,7 +39,11 @@ export function NameForm({ initialName = "" }: NameFormProps) {
 
 		setSaving(true);
 		try {
-			await authClient.updateUser({ name: parsed.data });
+			// The client reports HTTP errors in the result and throws network errors.
+			const { error: saveError } = await authClient.updateUser({
+				name: parsed.data,
+			});
+			if (saveError) throw saveError;
 			setName(parsed.data);
 			toast.success(m.saved());
 		} catch {

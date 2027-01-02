@@ -212,12 +212,12 @@ describe("PhotoGallery", () => {
 	it("shows untagged old photos and filters by angle", () => {
 		render(<PhotoGallery />);
 
-		expect(screen.getAllByText("Untagged").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("No angle").length).toBeGreaterThan(0);
 		fireEvent.click(screen.getByRole("radio", { name: "Front" }));
 		expect(
 			screen.getByText("No photos match this filter."),
 		).toBeInTheDocument();
-		fireEvent.click(screen.getByRole("radio", { name: "Untagged" }));
+		fireEvent.click(screen.getByRole("radio", { name: "No angle" }));
 		expect(
 			screen.getByRole("img", { name: "Progress on January 1, 2026" }),
 		).toBeInTheDocument();
@@ -296,7 +296,7 @@ describe("PhotoGallery", () => {
 		expect(within(dialog).getByText("2 / 2")).toBeInTheDocument();
 		expect(
 			within(dialog).getByRole("img", {
-				name: "Progress on January 1, 2026, Untagged",
+				name: "Progress on January 1, 2026, No angle",
 			}),
 		).toHaveAttribute("src", "https://signed.example/photo-1-fresh");
 	});

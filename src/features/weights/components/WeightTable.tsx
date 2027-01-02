@@ -5,7 +5,7 @@ import {
 	useTable,
 } from "@tanstack/react-table";
 import { Pencil, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -46,10 +46,17 @@ import type { WeightUnit } from "#/features/settings/schemas";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
 import { formatDate } from "#/lib/format";
+import { safeErrorReason, toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotosByEntry } from "../hooks/usePhotosByEntry";
-import { useCreateWeight, useRemoveWeight, useUpdateWeight } from "../queries";
+import { showLostWeight } from "../lost-weight";
+import {
+	useCreateWeight,
+	useRemoveWeight,
+	useUpdateWeight,
+	useWeights,
+} from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
 import { WeightForm } from "./WeightForm";
 import { WeightTableChange } from "./WeightTableChange";
@@ -78,6 +85,14 @@ type WeightTableProps = {
  */
 export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
+	// Lets a save that waited offline know whether its dialog is still open.
+	const editingId = useRef<string | null>(null);
+	useEffect(() => {
+		editingId.current = editing?.id ?? null;
+		return () => {
+			editingId.current = null;
+		};
+	}, [editing]);
 	const [pendingDelete, setPendingDelete] = useState<{
 		entry: WeightEntryDto;
 		/** Linked photos, or null when the lookup failed. */
@@ -86,6 +101,8 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const lookupRef = useRef(false);
 	const queryClient = useQueryClient();
 	const { data: session } = authClient.useSession();
+	// The table may show one month only; plausibility needs the full history.
+	const allEntries = useWeights().data ?? entries;
 	const updateWeight = useUpdateWeight();
 	const removeWeight = useRemoveWeight();
 	const createWeight = useCreateWeight();
@@ -129,18 +146,14 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 										toast.success(m.weight_added());
 									})
 									.catch((error: unknown) => {
-										toast.error(
-											error instanceof Error ? error.message : m.unable_save(),
-										);
+										toast.error(toSafeErrorMessage(error, m.unable_save()));
 									});
 							},
 						},
 					});
 				})
 				.catch((error: unknown) => {
-					toast.error(
-						error instanceof Error ? error.message : m.delete_entry_error(),
-					);
+					toast.error(toSafeErrorMessage(error, m.delete_entry_error()));
 				});
 		},
 		[removeWeight, createWeight, queryClient, session?.user.id],
@@ -229,7 +242,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											type="button"
 											variant="ghost"
 											size="icon-sm"
-											className="max-sm:size-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+											className="max-sm:size-10 text-muted-foreground focus-visible:text-destructive hover:bg-destructive/10 hover:text-destructive"
 											aria-label={m.delete_entry_aria({
 												date: formatDate(row.original.date, "medium"),
 											})}
@@ -253,7 +266,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	return (
 		<>
 			<div className="hidden sm:block">
-				<div className="overflow-hidden rounded-lg border bg-card">
+				<div className="overflow-hidden rounded-xl border bg-card shadow-xs [&_:is(td,th):first-child]:pl-5 [&_:is(td,th):last-child]:pr-4">
 					<Table>
 						<TableHeader>
 							{table.getHeaderGroups().map((group) => (
@@ -263,7 +276,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											key={header.id}
 											className={
 												header.column.id === "actions"
-													? "sticky right-0 bg-card"
+													? "sticky right-0 bg-card text-right"
 													: undefined
 											}
 										>
@@ -308,37 +321,44 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 				</div>
 			</div>
 
-			<div className="space-y-2 sm:hidden">
+			<div className="sm:hidden">
 				{entries.length === 0 ? (
 					<div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
 						{m.no_entries_yet()}
 					</div>
 				) : (
-					entries.map((entry) => {
-						const change = changes.get(entry.id) ?? null;
-						return (
-							<div key={entry.id} className="rounded-lg border bg-card p-3">
-								<div className="flex items-center justify-between gap-2">
-									<span className="text-sm text-muted-foreground">
-										{formatDate(entry.date, "medium")}
-									</span>
-									<span className="font-medium tabular-nums">
-										{formatWeight(entry.weightKg, unit)}
-									</span>
-								</div>
-								<div className="mt-1 flex items-center justify-between gap-2">
-									<div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
-										{entry.note ? (
+					<div className="divide-y rounded-xl border bg-card shadow-xs">
+						{entries.map((entry) => {
+							const change = changes.get(entry.id) ?? null;
+							return (
+								<div
+									key={entry.id}
+									className="flex items-center gap-2 py-2 pr-2 pl-4"
+								>
+									<div className="min-w-0 flex-1 space-y-0.5">
+										<div className="flex items-baseline justify-between gap-2">
+											<span className="text-sm">
+												{formatDate(entry.date, "medium")}
+											</span>
+											<span className="font-semibold tabular-nums">
+												{formatWeight(entry.weightKg, unit)}
+											</span>
+										</div>
+										<div className="flex min-w-0 items-center justify-between gap-2 text-sm text-muted-foreground">
 											<span
 												className="min-w-0 flex-1 truncate"
-												title={entry.note}
+												title={entry.note ?? undefined}
 											>
 												{entry.note}
 											</span>
-										) : null}
-										<WeightTableChange change={change} unit={unit} withLabel />
+											<WeightTableChange
+												change={change}
+												unit={unit}
+												withLabel
+											/>
+										</div>
 									</div>
-									<div className="flex shrink-0 gap-1">
+									<div className="flex shrink-0">
 										<Button
 											type="button"
 											variant="ghost"
@@ -354,7 +374,7 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											type="button"
 											variant="ghost"
 											size="icon"
-											className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+											className="text-muted-foreground focus-visible:text-destructive hover:bg-destructive/10 hover:text-destructive"
 											aria-label={m.delete_entry_aria({
 												date: formatDate(entry.date, "medium"),
 											})}
@@ -364,9 +384,9 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 										</Button>
 									</div>
 								</div>
-							</div>
-						);
-					})
+							);
+						})}
+					</div>
 				)}
 			</div>
 
@@ -425,16 +445,33 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 							enablePhoto
 							submitLabel={m.update_entry()}
 							isSubmitting={updateWeight.isPending}
+							isPaused={updateWeight.isPaused}
 							initialValues={editing}
+							comparisonEntries={allEntries.filter(
+								(entry) => entry.id !== editing.id,
+							)}
 							onCancel={() => setEditing(null)}
 							onSubmit={async (values) => {
 								const { photoFile, ...entryValues } = values;
-								const updated = await updateWeight.mutateAsync({
-									id: editing.id,
-									...entryValues,
-								});
+								const updated = await updateWeight
+									.mutateAsync({
+										id: editing.id,
+										...entryValues,
+										// The dialog shows the stored note, so empty means clear it.
+										note: entryValues.note ?? null,
+									})
+									.catch((error) => {
+										// The form that would show the error is gone.
+										if (editingId.current !== editing.id) {
+											showLostWeight(error, entryValues, unit);
+										}
+										throw error;
+									});
 								toast.success(m.weight_updated());
-								setEditing(null);
+								// Saved after waiting offline: another entry may be open now.
+								setEditing((current) =>
+									current?.id === editing.id ? null : current,
+								);
 								if (photoFile) {
 									try {
 										await uploadPhotoFile({
@@ -448,9 +485,10 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 											});
 										}
 									} catch (error) {
+										const reason = safeErrorReason(error);
 										toast.error(
-											error instanceof Error
-												? m.entry_photo_failed({ message: error.message })
+											reason
+												? m.entry_photo_failed({ message: reason })
 												: m.entry_photo_failed_generic(),
 										);
 									}

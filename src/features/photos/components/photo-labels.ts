@@ -1,3 +1,4 @@
+import { formatDate } from "#/lib/format";
 import { m } from "#/paraglide/messages";
 import type { PhotoAngle } from "../schemas";
 
@@ -15,15 +16,15 @@ export function angleLabel(angle: PhotoAngle | null | undefined): string {
 }
 
 /**
- * Builds the option label used in the compare selects: the plain date plus the
- * angle so two photos from the same day stay distinguishable.
+ * Builds the option label used in the compare selects: the localized date plus
+ * the angle so two photos from the same day stay distinguishable.
  *
  * @param photo - Photo date and optional angle.
- * @returns A string such as "2027-01-02 · Front".
+ * @returns A string such as "Jan 2, 2027 · Front".
  */
 export function photoOptionLabel(photo: {
 	takenOn: string;
 	angle?: PhotoAngle | null;
 }): string {
-	return `${photo.takenOn} · ${angleLabel(photo.angle)}`;
+	return `${formatDate(photo.takenOn, "medium")} · ${angleLabel(photo.angle)}`;
 }

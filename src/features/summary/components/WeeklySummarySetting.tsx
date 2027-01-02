@@ -8,20 +8,17 @@ import { m } from "#/paraglide/messages";
 type WeeklySummarySettingProps = {
 	/** Saved opt-in state. */
 	initialEnabled: boolean;
-	/** Whether outbound email is configured on this server. */
-	emailConfigured: boolean;
 };
 
 /**
- * Opt-in switch for weekly summary emails, off by default.
+ * Opt-in switch for weekly summary emails, off by default. Only rendered when
+ * the server can send email.
  *
  * @param props.initialEnabled - Current opt-in state.
- * @param props.emailConfigured - Whether the server can send email.
  * @returns The weekly summary settings card.
  */
 export function WeeklySummarySetting({
 	initialEnabled,
-	emailConfigured,
 }: WeeklySummarySettingProps) {
 	const mutation = useUpdateWeeklySummary();
 	const [enabled, setEnabled] = useState(initialEnabled);
@@ -69,16 +66,9 @@ export function WeeklySummarySetting({
 						timezone: browserTimezone ?? "UTC",
 					})}
 				</p>
-				{!emailConfigured ? (
-					<p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-						{m.weekly_summary_email_not_configured()}
-					</p>
-				) : null}
 				<label
 					htmlFor="weekly-summary-enabled"
-					className={`flex min-h-10 items-center gap-2 text-sm font-medium ${
-						emailConfigured ? "cursor-pointer" : "cursor-not-allowed"
-					}`}
+					className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium"
 				>
 					<Switch
 						id="weekly-summary-enabled"
@@ -86,7 +76,7 @@ export function WeeklySummarySetting({
 						onCheckedChange={(checked) => {
 							void toggle(checked);
 						}}
-						disabled={mutation.isPending || !emailConfigured}
+						disabled={mutation.isPending}
 					/>
 					{m.weekly_summary_label()}
 				</label>

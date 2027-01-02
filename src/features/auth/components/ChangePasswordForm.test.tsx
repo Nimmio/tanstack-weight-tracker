@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "#/lib/errors";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 
 const mocks = vi.hoisted(() => ({
@@ -88,9 +89,6 @@ describe("ChangePasswordForm", () => {
 		fireEvent.change(screen.getByLabelText("Confirm password"), {
 			target: { value: "new-correct-horse-battery" },
 		});
-		fireEvent.click(
-			screen.getByRole("switch", { name: "Sign out all other sessions" }),
-		);
 		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
 		await waitFor(() => {
@@ -103,10 +101,15 @@ describe("ChangePasswordForm", () => {
 			});
 		});
 		expect(mocks.toastSuccess).toHaveBeenCalledWith("Password updated");
+		expect(
+			screen.getByRole("switch", { name: "Sign out all other sessions" }),
+		).toBeChecked();
 	});
 
 	it("shows the wrong-password error from the server", async () => {
-		mocks.changePassword.mockRejectedValue(new Error("Invalid password"));
+		mocks.changePassword.mockRejectedValue(
+			new AppError("Invalid password", "INVALID"),
+		);
 		render(<ChangePasswordForm />);
 
 		fireEvent.change(screen.getByLabelText("Current password"), {
@@ -121,5 +124,25 @@ describe("ChangePasswordForm", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
 		expect(await screen.findByText("Invalid password")).toBeInTheDocument();
+	});
+
+	it("never shows unknown server text", async () => {
+		mocks.changePassword.mockRejectedValue(new Error("Something went wrong"));
+		render(<ChangePasswordForm />);
+
+		fireEvent.change(screen.getByLabelText("Current password"), {
+			target: { value: "old-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("New password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.change(screen.getByLabelText("Confirm password"), {
+			target: { value: "new-correct-horse-battery" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+		expect(await screen.findByRole("alert")).not.toHaveTextContent(
+			"Something went wrong",
+		);
 	});
 });

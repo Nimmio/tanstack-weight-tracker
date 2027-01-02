@@ -7,10 +7,13 @@ const mocks = vi.hoisted(() => ({
 	setThemeMode: vi.fn(),
 	updateUnit: vi.fn(),
 	updateLocale: vi.fn(),
+	showBmi: true,
 }));
 
 vi.mock("#/features/settings/queries", () => ({
-	useSettings: () => ({ data: { heightCm: 175, weightUnit: "KG" } }),
+	useSettings: () => ({
+		data: { heightCm: 175, weightUnit: "KG", showBmi: mocks.showBmi },
+	}),
 	useWeightUnit: () => "KG",
 	useUpdateWeightUnit: () => ({
 		mutate: mocks.updateUnit,
@@ -67,6 +70,17 @@ describe("AppearanceSection", () => {
 		mocks.setThemeMode.mockReset();
 		mocks.updateUnit.mockReset();
 		mocks.updateLocale.mockReset();
+		mocks.showBmi = true;
+	});
+
+	it("asks for the height only while the BMI is shown", () => {
+		const { unmount } = render(<AppearanceSection />);
+		expect(screen.getByText("Height form")).toBeInTheDocument();
+		unmount();
+
+		mocks.showBmi = false;
+		render(<AppearanceSection />);
+		expect(screen.queryByText("Height form")).not.toBeInTheDocument();
 	});
 
 	it("renders a titled section with all appearance controls", () => {
@@ -85,6 +99,15 @@ describe("AppearanceSection", () => {
 		expect(screen.getByText("Height form")).toBeInTheDocument();
 	});
 
+	it("groups all four settings as rows of one card", () => {
+		const { container } = render(<AppearanceSection />);
+
+		expect(container.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
+		expect(screen.getByText("Units")).toBeInTheDocument();
+		expect(screen.getByText("Language")).toBeInTheDocument();
+		expect(screen.getByText("Theme")).toBeInTheDocument();
+	});
+
 	it("switches the language immediately with a radiogroup and no saved toast", () => {
 		render(<AppearanceSection />);
 
@@ -100,6 +123,10 @@ describe("AppearanceSection", () => {
 
 		expect(mocks.setLocale).toHaveBeenCalledWith("de");
 		expect(mocks.updateLocale).toHaveBeenCalledWith({ locale: "de" });
+		// Switching reloads the page, so the save has to start first.
+		expect(mocks.updateLocale.mock.invocationCallOrder[0]).toBeLessThan(
+			mocks.setLocale.mock.invocationCallOrder[0],
+		);
 		expect(german).toHaveAttribute("aria-checked", "true");
 		expect(english).toHaveAttribute("aria-checked", "false");
 	});

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authed/photos")({
  */
 function PhotosPage() {
 	return (
-		<main id="main" className="page-wrap px-4 pb-8 pt-10">
+		<main id="main" className="page-wrap pb-8 pt-6 sm:pt-8">
 			<header className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{m.progress_gallery()}

@@ -123,6 +123,15 @@ describe("Header", () => {
 		);
 	});
 
+	it("keeps the blur off the header so the fixed add button stays in place", () => {
+		render(<Header />);
+
+		const header = screen.getByRole("banner");
+		expect(header).not.toHaveClass("backdrop-blur-lg");
+		expect(header.firstElementChild).toHaveClass("backdrop-blur-lg");
+		expect(header.firstElementChild).toHaveAttribute("aria-hidden", "true");
+	});
+
 	it("highlights the active History link", () => {
 		mocks.pathname = "/history";
 

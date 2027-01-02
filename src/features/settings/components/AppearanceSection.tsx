@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { type ReactNode, useEffect, useState } from "react";
+import { Card } from "#/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import {
 	useSettings,
@@ -7,9 +7,11 @@ import {
 	useUpdateWeightUnit,
 	useWeightUnit,
 } from "#/features/settings/queries";
+import { chooseLocale } from "#/lib/locale-preference";
 import { getInitialMode, setThemeMode, type ThemeMode } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
-import { getLocale, setLocale } from "#/paraglide/runtime";
+import { getLocale } from "#/paraglide/runtime";
+import { visibleSections } from "../visible-sections";
 import { HeightForm } from "./HeightForm";
 import { SettingsSection } from "./SettingsSection";
 import { UnitToggle } from "./UnitToggle";
@@ -21,6 +23,29 @@ const THEMES: Array<{ value: ThemeMode; label: () => string }> = [
 ];
 
 type LocaleCode = "en" | "de";
+
+/**
+ * One setting: label on the left, control on the right. The control moves to
+ * its own line when both do not fit.
+ *
+ * @param props.label - Visible name of the setting.
+ * @param props.children - The control.
+ * @returns The row.
+ */
+function SettingRow({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+			<p className="text-sm font-medium">{label}</p>
+			<div className="ml-auto">{children}</div>
+		</div>
+	);
+}
 
 /**
  * Appearance and units section: weight unit, height, language, and theme.
@@ -45,13 +70,14 @@ export function AppearanceSection() {
 	const changeLocale = (next: string) => {
 		if (next !== "en" && next !== "de") return;
 		setLocaleState(next);
-		void Promise.resolve(setLocale(next));
-		// Best effort persistence: a failed save must not undo the locale switch.
+		// Save first because switching reloads the page. Best effort: a failed save
+		// must not prevent the switch.
 		try {
 			updateLocale.mutate({ locale: next });
 		} catch {
 			// Keep the immediate language switch even if persistence fails.
 		}
+		chooseLocale(next);
 	};
 
 	const changeTheme = (next: string) => {
@@ -66,36 +92,26 @@ export function AppearanceSection() {
 			title={m.settings_appearance_title()}
 			description={m.settings_appearance_description()}
 		>
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.units()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+			<Card className="gap-0 divide-y py-0">
+				<SettingRow label={m.units()}>
 					<UnitToggle
 						value={unit}
 						onChange={(next) => updateUnit.mutate({ weightUnit: next })}
 						disabled={updateUnit.isPending}
 					/>
-				</CardContent>
-			</Card>
+				</SettingRow>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.height_label()}</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<HeightForm
-						initialHeightCm={settings.data?.heightCm ?? null}
-						unit={unit}
-					/>
-				</CardContent>
-			</Card>
+				{/* The height is only used for the BMI. */}
+				{visibleSections(settings.data).showBmi ? (
+					<SettingRow label={m.height_label()}>
+						<HeightForm
+							initialHeightCm={settings.data?.heightCm ?? null}
+							unit={unit}
+						/>
+					</SettingRow>
+				) : null}
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.language()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+				<SettingRow label={m.language()}>
 					<ToggleGroup
 						type="single"
 						value={locale}
@@ -103,29 +119,16 @@ export function AppearanceSection() {
 						aria-label={m.language()}
 						size="sm"
 					>
-						<ToggleGroupItem
-							value="en"
-							aria-label={m.english()}
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
+						<ToggleGroupItem value="en" aria-label={m.english()}>
 							{m.english()}
 						</ToggleGroupItem>
-						<ToggleGroupItem
-							value="de"
-							aria-label={m.deutsch()}
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
+						<ToggleGroupItem value="de" aria-label={m.deutsch()}>
 							{m.deutsch()}
 						</ToggleGroupItem>
 					</ToggleGroup>
-				</CardContent>
-			</Card>
+				</SettingRow>
 
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-base">{m.theme()}</CardTitle>
-				</CardHeader>
-				<CardContent>
+				<SettingRow label={m.theme()}>
 					<ToggleGroup
 						type="single"
 						value={mode}
@@ -134,16 +137,12 @@ export function AppearanceSection() {
 						size="sm"
 					>
 						{THEMES.map((theme) => (
-							<ToggleGroupItem
-								key={theme.value}
-								value={theme.value}
-								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-							>
+							<ToggleGroupItem key={theme.value} value={theme.value}>
 								{theme.label()}
 							</ToggleGroupItem>
 						))}
 					</ToggleGroup>
-				</CardContent>
+				</SettingRow>
 			</Card>
 		</SettingsSection>
 	);

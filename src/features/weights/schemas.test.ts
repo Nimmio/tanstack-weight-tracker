@@ -65,6 +65,17 @@ describe("weight schemas", () => {
 		).toBe(72.46);
 	});
 
+	it("accepts null to clear a note on update only", () => {
+		const update = { ...valid, id: "entry-1" };
+		expect(updateWeightSchema.parse({ ...update, note: null }).note).toBeNull();
+		expect(
+			updateWeightSchema.parse({ ...update, note: undefined }).note,
+		).toBeUndefined();
+		expect(createWeightSchema.safeParse({ ...valid, note: null }).success).toBe(
+			false,
+		);
+	});
+
 	it("requires an id for updates", () => {
 		expect(updateWeightSchema.safeParse(valid).success).toBe(false);
 		expect(
@@ -77,6 +88,13 @@ describe("weight schemas", () => {
 			true,
 		);
 		expect(importWeightsSchema.safeParse({ entries: [] }).success).toBe(false);
+		expect(
+			importWeightsSchema.parse({ entries: [valid], mode: "update" }).mode,
+		).toBe("update");
+		expect(
+			importWeightsSchema.safeParse({ entries: [valid], mode: "delete" })
+				.success,
+		).toBe(false);
 		expect(
 			importWeightsSchema.safeParse({ entries: [valid, valid] }).success,
 		).toBe(false);

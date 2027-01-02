@@ -162,3 +162,20 @@ export async function completeGoalAndStartNew(
 		return toDto(row);
 	});
 }
+
+/**
+ * Ends the user's active goal without starting a new phase. The goal stays in
+ * the history.
+ *
+ * @param userId - The authenticated user's ID.
+ * @returns Whether an active goal was ended.
+ */
+export async function endActiveGoalForUser(
+	userId: string,
+): Promise<{ ended: boolean }> {
+	const { count } = await prisma.goal.updateMany({
+		where: { userId, status: "ACTIVE" },
+		data: { status: "DONE", endedAt: new Date() },
+	});
+	return { ended: count > 0 };
+}

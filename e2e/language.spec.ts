@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { signUp, waitForHydration } from "./helpers";
 
 test.use({ colorScheme: "light" });
 
@@ -65,4 +65,56 @@ test("uses localized document titles on German app routes", async ({
 	await expect(page).toHaveTitle("Einstellungen · Gewichtstracker");
 	await page.goto("/de/photos");
 	await expect(page).toHaveTitle("Fotos · Gewichtstracker");
+});
+
+test("remembers the chosen language for addresses without a prefix", async ({
+	page,
+}) => {
+	await page.goto("/login");
+	await waitForHydration(page);
+	await page.getByRole("button", { name: "English" }).click();
+	await chooseOption(page, "Deutsch");
+	await expect(page).toHaveURL(/\/de\/login$/);
+
+	await page.goto("/login");
+	await expect(page).toHaveURL(/\/de\/login$/);
+	await expect(page.locator("html")).toHaveAttribute("lang", "de");
+
+	await waitForHydration(page);
+	await page.getByRole("button", { name: "Deutsch" }).click();
+	await chooseOption(page, "Englisch");
+	await expect(page).toHaveURL((url) => url.pathname === "/login");
+
+	await page.goto("/login");
+	await expect(page).toHaveURL((url) => url.pathname === "/login");
+	await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("opening a German address does not count as choosing German", async ({
+	context,
+	page,
+}) => {
+	await page.goto("/de/history");
+	await waitForHydration(page);
+
+	const cookies = await context.cookies();
+	expect(cookies.map((cookie) => cookie.name)).not.toContain(
+		"PARAGLIDE_LOCALE",
+	);
+});
+
+test.describe("with a German browser", () => {
+	test.use({ locale: "de-DE" });
+
+	test("shows German without storing a choice", async ({ context, page }) => {
+		await page.goto("/login");
+		await expect(page).toHaveURL(/\/de\/login$/);
+		await expect(page.locator("html")).toHaveAttribute("lang", "de");
+		await waitForHydration(page);
+
+		const cookies = await context.cookies();
+		expect(cookies.map((cookie) => cookie.name)).not.toContain(
+			"PARAGLIDE_LOCALE",
+		);
+	});
 });
