@@ -34,6 +34,8 @@ const result = {
 	goals: 0,
 	keptCurrentGoal: true,
 	settings: false,
+	missingPhotos: [] as Array<{ id: string; weightEntryId: null }>,
+	photos: { added: 0, failed: 0, error: null as unknown },
 };
 
 const choose = () =>
@@ -66,12 +68,39 @@ describe("RestoreDialog", () => {
 		expect(await screen.findByText(/Weights: 1/)).toBeVisible();
 		await userEvent.click(screen.getByRole("switch"));
 		await userEvent.click(restoreButton());
-		expect(mocks.mutateAsync).toHaveBeenCalledWith({
-			backup,
-			applySettings: false,
-		});
+		expect(mocks.mutateAsync).toHaveBeenCalledWith(
+			expect.objectContaining({ backup, applySettings: false }),
+		);
 		expect(await screen.findByText(/current goal was kept/)).toBeVisible();
 		expect(screen.queryByText("Settings were applied.")).toBeNull();
+	});
+
+	it("shows photo progress and how to continue after an interruption", async () => {
+		let finish: (value: typeof result) => void = () => {};
+		mocks.mutateAsync.mockImplementation(({ onPhotoProgress }) => {
+			onPhotoProgress(1, 4);
+			return new Promise((resolve) => {
+				finish = resolve;
+			});
+		});
+		render(<RestoreDialog open onOpenChange={vi.fn()} />);
+		await choose();
+		await waitFor(() => expect(restoreButton()).toBeEnabled());
+		await userEvent.click(restoreButton());
+		expect(await screen.findByText("Photo 2 of 4")).toBeVisible();
+		finish({
+			...result,
+			missingPhotos: ["a", "b", "c", "d"].map((id) => ({
+				id,
+				weightEntryId: null,
+			})),
+			photos: { added: 1, failed: 1, error: new Error("Upload failed") },
+		});
+		expect(await screen.findByText("Added photos: 1.")).toBeVisible();
+		expect(screen.getByText(/could not be restored: 1/)).toBeVisible();
+		expect(screen.getByText(/was interrupted/)).toHaveTextContent(
+			"Still missing: 2. Then restore the same backup again.",
+		);
 	});
 
 	it("still reports success when it was closed while saving", async () => {

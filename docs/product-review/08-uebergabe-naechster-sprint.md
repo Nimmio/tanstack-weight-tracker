@@ -1,8 +1,21 @@
 # Übergabe an den nächsten Sprint
 
-Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ ist in `main`, aber noch nicht veröffentlicht. „Updates“ liegt auf `chore/dependency-updates`.
+Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ und „Updates“ sind in `main`, aber noch nicht veröffentlicht. „Fotos wiederherstellen“ liegt auf `feat/restore-photos`.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
+
+## Kleiner Sprint „Fotos wiederherstellen“
+
+Ein Backup bringt jetzt auch die Fotos zurück, mit Datum, Ansicht, Notiz und Verknüpfung zum Gewicht. Commit `72c443f`.
+
+- **Ablauf:** Der Server meldet, welche Fotos fehlen. Der Browser holt sie einzeln aus dem ZIP und lädt sie unverändert über den normalen Foto-Upload hoch.
+- **Wiedererkennen:** im selben Konto an der ID, sonst an Erstellungszeitpunkt und Dateigröße. Deshalb gibt der Upload beim Wiederherstellen `createdAt` mit.
+- **Unterbrechung:** Beschädigte Fotos werden übersprungen. Bei Verbindungsfehler oder vollem Speicher stoppt das Hochladen. Dasselbe Backup noch einmal einspielen ergänzt den Rest.
+- Das Upload-Limit stieg von 60 auf 250 Fotos je Stunde und Konto, damit ein volles Konto (200 Fotos) in einem Durchgang passt.
+- Keine Migration. Unit: 1.117 bestanden, 1 übersprungen. Datenbank: 176. E2E: 25 von 25, darunter ein Umzug mit Foto. Build sauber.
+- Unabhängiges Review mit `web-security`: sieben Funde, sechs behoben, darunter doppelte Fotos bei zwei gleichzeitigen Wiederherstellungen.
+  Offen: Ein abgebrochener Upload belegt seinen Platz bis zu 15 Minuten. Der Dialog weist darauf hin.
+- Nicht geprüft: echtes Handy (Bildschirmsperre während des Hochladens), ein Backup mit sehr vielen großen Fotos, HEIC.
 
 ## Kleiner Sprint „Updates“
 
@@ -15,7 +28,7 @@ Alle verträglichen Updates sind drin, dazu die GitHub Actions aus Pull Request 
 - **Biome 2.6:** Die Regel `useMathMinMax` ist aus, weil sie Datumstexte mit `Math.min` vergleichen wollte. Das ergäbe `NaN`.
 - Unit: 1.109 bestanden, 1 übersprungen. Datenbank: 175. E2E: 25 von 25, lokal mit dem bisherigen Chromium. Der Produktions-Build lief in
   Node 24 mit leerer Datenbank: Migrationen, Anmeldung, Export und CSRF-Schutz in Ordnung.
-- Nicht geprüft: das Docker-Image selbst (lokal fehlt BuildKit, die CI baut es), `image.yml` mit den neuen Actions (läuft erst beim nächsten Release), echter Mailversand.
+- Nicht geprüft: `image.yml` mit den neuen Actions (läuft erst beim nächsten Release), echter Mailversand.
 - Lokal einmal nötig: `npx playwright install chromium`.
 - Unabhängiges Review: kein Blocker, sechs kleine Funde, fünf behoben. Der sechste: Dependabot darf höchstens zehn npm-Pull-Requests offen halten, mit allen großen Sprüngen wird es knapp.
 - Dependabot überspringt Prisma 8 und neuere jsdom-Versionen ganz. Nach dem jeweiligen Umbau den Eintrag in `.github/dependabot.yml` löschen.
@@ -27,7 +40,7 @@ Vor dem Speichern zeigt der Dialog, was im Backup steckt.
 
 - **Regel:** Es wird nur ergänzt. Vorhandene Tage und das aktuelle Ziel bleiben. Dasselbe Backup zweimal einzuspielen ändert nichts.
   Ein Ziel wird an seinem Erstellungszeitpunkt wiedererkannt. Alles wird gespeichert oder nichts.
-- **Nicht dabei:** Fotos, Erinnerungen, Wochen-E-Mail und Sprache. Der Dialog sagt das, außer bei der Sprache.
+- **Nicht dabei:** Erinnerungen, Wochen-E-Mail und Sprache (Fotos: siehe oben). Der Dialog sagt das, außer bei der Sprache.
 - Das ZIP wird im Browser gelesen, nur der geprüfte Inhalt geht an den Server. Neue Felder im Export müssen auch in
   `src/features/export/backup-schema.ts`, sonst gehen sie beim Wiederherstellen still verloren.
 - Gelöschte und wiederhergestellte Tage bekommen ihre Fotos zurück, wenn diese noch im Konto liegen.
@@ -86,10 +99,9 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
-2. **N3b Fotos wiederherstellen** (M bis L): die Fotos aus demselben ZIP wieder hochladen, mit Datum, Ansicht, Notiz und Verknüpfung zum Gewicht. Speichergrenzen und abgebrochene Uploads bedenken.
-3. **Große Versionssprünge** (je S bis M): siehe „Zurückgestellt“ oben, einzeln. Zuerst die kleinen (lucide, fontsource, nodemailer), Prisma 8 zuletzt.
-4. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
-5. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
+2. **Große Versionssprünge** (je S bis M): siehe „Zurückgestellt“ oben, einzeln. Zuerst die kleinen (lucide, fontsource, nodemailer), Prisma 8 zuletzt.
+3. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
+4. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
 
 ## Entscheidungen
 

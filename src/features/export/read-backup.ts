@@ -1,5 +1,6 @@
 import { inflateSync, strFromU8 } from "fflate";
-import { type Backup, backupSchema } from "./backup-schema";
+import { MAX_PHOTO_BYTES } from "#/lib/s3-keys";
+import { type Backup, type BackupPhoto, backupSchema } from "./backup-schema";
 
 const BACKUP_FILE = "weight-tracker.json";
 /** Far above a full account; stops a manipulated archive from filling memory. */
@@ -30,6 +31,14 @@ async function readRange(
 	return new DataView(await file.slice(start, end).arrayBuffer());
 }
 
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+	let value = index;
+	for (let bit = 0; bit < 8; bit += 1) {
+		value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+	}
+	return value;
+});
+
 /**
  * Calculates the CRC-32 checksum used in ZIP files.
  *
@@ -37,27 +46,26 @@ async function readRange(
  * @returns The unsigned checksum.
  */
 function crc32(bytes: Uint8Array): number {
-	const table = Uint32Array.from({ length: 256 }, (_, index) => {
-		let value = index;
-		for (let bit = 0; bit < 8; bit += 1) {
-			value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
-		}
-		return value;
-	});
 	let crc = 0xffffffff;
-	for (const byte of bytes) crc = (crc >>> 8) ^ table[(crc ^ byte) & 0xff];
+	for (const byte of bytes) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ byte) & 0xff];
 	return ~crc >>> 0;
 }
 
 /**
- * Unpacks only `weight-tracker.json` from an export. It is located through the
- * archive's directory, so hundreds of megabytes of photos are never read.
+ * Unpacks one file from an export. It is located through the archive's
+ * directory, so hundreds of megabytes of photos are never read at once.
  *
- * @param file - The chosen file.
- * @returns The JSON text.
- * @throws Error when the file is no archive, lacks the JSON, or is damaged.
+ * @param file - The chosen archive.
+ * @param path - Path inside the archive.
+ * @param maxBytes - Largest accepted unpacked size.
+ * @returns The unpacked bytes.
+ * @throws Error when the file is no archive, lacks the path, or is damaged.
  */
-async function unpackJson(file: Blob): Promise<string> {
+async function unpack(
+	file: Blob,
+	path: string,
+	maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
 	const tail = await readRange(
 		file,
 		Math.max(0, file.size - MAX_END_LENGTH),
@@ -79,7 +87,7 @@ async function unpackJson(file: Blob): Promise<string> {
 		const name = strFromU8(
 			new Uint8Array(directory.buffer, at + ENTRY_LENGTH, nameLength),
 		);
-		if (name === BACKUP_FILE) break;
+		if (name === path) break;
 		at +=
 			ENTRY_LENGTH +
 			nameLength +
@@ -92,7 +100,7 @@ async function unpackJson(file: Blob): Promise<string> {
 	const packedSize = directory.getUint32(at + 20, true);
 	const size = directory.getUint32(at + 24, true);
 	const localStart = directory.getUint32(at + 42, true);
-	if (method !== DEFLATE || size > MAX_JSON_BYTES) {
+	if (method !== DEFLATE || size > maxBytes) {
 		throw new Error("Unsupported archive");
 	}
 
@@ -104,13 +112,12 @@ async function unpackJson(file: Blob): Promise<string> {
 		local.getUint16(28, true);
 	const packed = await readRange(file, dataStart, dataStart + packedSize);
 	// The fixed output buffer also limits what a manipulated archive can unpack.
-	const json = inflateSync(new Uint8Array(packed.buffer), {
-		out: new Uint8Array(size),
-	});
-	if (json.length !== size || crc32(json) !== checksum) {
+	const out = new Uint8Array(size);
+	const bytes = inflateSync(new Uint8Array(packed.buffer), { out });
+	if (bytes.length !== size || crc32(out) !== checksum) {
 		throw new Error("Damaged archive");
 	}
-	return strFromU8(json);
+	return out;
 }
 
 /**
@@ -121,9 +128,31 @@ async function unpackJson(file: Blob): Promise<string> {
  */
 export async function readBackup(file: Blob): Promise<Backup | null> {
 	try {
-		const result = backupSchema.safeParse(JSON.parse(await unpackJson(file)));
+		const json = strFromU8(await unpack(file, BACKUP_FILE, MAX_JSON_BYTES));
+		const result = backupSchema.safeParse(JSON.parse(json));
 		return result.success ? result.data : null;
 	} catch {
+		return null;
+	}
+}
+
+/**
+ * Reads the image of one photo from a backup.
+ *
+ * @param file - The backup archive.
+ * @param photo - The photo's entry in the backup.
+ * @returns The image, or null when it is missing or damaged.
+ * @throws DOMException when the archive itself can no longer be read.
+ */
+export async function readBackupPhoto(
+	file: Blob,
+	photo: BackupPhoto,
+): Promise<File | null> {
+	try {
+		const bytes = await unpack(file, photo.file, MAX_PHOTO_BYTES);
+		return new File([bytes], photo.id, { type: photo.contentType });
+	} catch (error) {
+		if (error instanceof DOMException) throw error;
 		return null;
 	}
 }

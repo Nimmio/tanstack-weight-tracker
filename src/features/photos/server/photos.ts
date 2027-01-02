@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { assertRateLimit, productionLimit } from "#/lib/limits";
+import { MAX_PHOTOS_PER_USER } from "#/lib/s3-keys";
 import { safeErrors } from "#/lib/safe-errors";
 import { requireUser } from "#/lib/session.server";
 import { idSchema } from "#/lib/validation";
@@ -26,6 +27,9 @@ import {
 	updatePhotoDateForUser,
 } from "./photos.service";
 
+/** A backup with every photo an account can hold must fit into one hour. */
+const UPLOADS_PER_HOUR = MAX_PHOTOS_PER_USER + 50;
+
 /** Issues a presigned PUT under the current user's prefix. */
 export const requestPhotoUpload = createServerFn({ method: "POST" })
 	.middleware([safeErrors])
@@ -35,7 +39,7 @@ export const requestPhotoUpload = createServerFn({ method: "POST" })
 		await assertRateLimit(
 			`photo-upload:${user.id}`,
 			3600,
-			productionLimit(60, 10_000),
+			productionLimit(UPLOADS_PER_HOUR, 10_000),
 			"Too many uploads. Try again later.",
 		);
 		return requestUploadForUser(user.id, data);
@@ -52,7 +56,7 @@ export const confirmPhotoUpload = createServerFn({ method: "POST" })
 		await assertRateLimit(
 			`photo-confirm:${user.id}`,
 			3600,
-			productionLimit(120, 10_000),
+			productionLimit(UPLOADS_PER_HOUR * 2, 10_000),
 			"Too many upload confirmations. Try again later.",
 		);
 		return confirmUploadForUser(user.id, data);

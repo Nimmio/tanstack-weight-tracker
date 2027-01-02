@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { Readable } from "node:stream";
 import { ZipArchive } from "archiver";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { readBackup } from "./read-backup";
+import { readBackup, readBackupPhoto } from "./read-backup";
 
 const json = {
 	version: 1,
@@ -34,7 +35,19 @@ const json = {
 	],
 	weights: [{ id: "w1", date: "2026-01-01", weightKg: 80.25, note: null }],
 	measurements: [{ id: "m1", date: "2026-01-01", type: "WAIST", value: 90 }],
-	photos: [{ id: "p1", weightEntryId: "w1" }],
+	photos: [
+		{
+			id: "p1",
+			file: "photos/p1.jpg",
+			takenOn: "2026-01-01",
+			weightEntryId: "w1",
+			angle: "FRONT",
+			note: null,
+			contentType: "image/jpeg",
+			sizeBytes: 100_000,
+			createdAt: "2026-01-01T08:00:00.000Z",
+		},
+	],
 };
 
 const zip = (files: Record<string, string | Uint8Array>) =>
@@ -75,11 +88,21 @@ describe("readBackup", () => {
 			return new Uint8Array(Buffer.concat(chunks));
 		})();
 		archive.append(JSON.stringify(json), { name: "weight-tracker.json" });
-		archive.append(Buffer.alloc(100_000, 7), { name: "photos/p1.jpg" });
+		archive.append(Readable.from([Buffer.alloc(100_000, 7)]), {
+			name: "photos/p1.jpg",
+		});
 		await archive.finalize();
 		const bytes = await collected;
 		const original = await readBackup(new Blob([bytes]));
 		expect(original?.weights).toHaveLength(1);
+
+		const entry = original?.photos?.[0];
+		if (!entry) throw new Error("Photo missing");
+		const photo = await readBackupPhoto(new Blob([bytes]), entry);
+		expect(photo).toMatchObject({ type: "image/jpeg", size: 100_000 });
+		expect(
+			await readBackupPhoto(new Blob([bytes]), { ...entry, file: "nope" }),
+		).toBeNull();
 
 		// One flipped bit must never turn into other values.
 		for (let offset = 0; offset < 700; offset += 1) {

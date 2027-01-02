@@ -95,6 +95,7 @@ describe("restoreBackupForUser", () => {
 			goals: 2,
 			keptCurrentGoal: false,
 			settings: true,
+			missingPhotos: [],
 		});
 		expect(await contentOf(target.id)).toEqual(before);
 		expect(await contentOf(source.id)).toEqual(before);
@@ -166,10 +167,34 @@ describe("restoreBackupForUser", () => {
 		await prisma.weightEntry.delete({ where: { id: entry.id } });
 
 		// The same backup in another account must not touch this photo.
-		await restoreBackupForUser(other.id, { backup, applySettings: false });
+		const moved = await restoreBackupForUser(other.id, {
+			backup,
+			applySettings: false,
+		});
+		const otherEntry = await prisma.weightEntry.findFirstOrThrow({
+			where: { userId: other.id, date: new Date("2026-01-01") },
+		});
+		expect(moved.missingPhotos).toEqual([
+			{ id: photo.id, weightEntryId: otherEntry.id },
+		]);
 		expect(
 			await prisma.photo.findUniqueOrThrow({ where: { id: photo.id } }),
 		).toMatchObject({ weightEntryId: null });
+
+		// Once uploaded, the photo has a new ID but is not asked for again.
+		await prisma.photo.create({
+			data: {
+				userId: other.id,
+				s3Key: "photos/b",
+				takenOn: photo.takenOn,
+				contentType: photo.contentType,
+				sizeBytes: photo.sizeBytes,
+				createdAt: photo.createdAt,
+			},
+		});
+		expect(
+			await restoreBackupForUser(other.id, { backup, applySettings: false }),
+		).toMatchObject({ missingPhotos: [] });
 
 		await restoreBackupForUser(user.id, { backup, applySettings: false });
 		expect(

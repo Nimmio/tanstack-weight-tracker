@@ -1,4 +1,5 @@
 import { prisma } from "#/db";
+import { lockUserForWrite } from "#/features/weights/server/weights.repo";
 import type { Prisma } from "#/generated/prisma/client";
 import { AppError } from "#/lib/errors";
 import type { PhotoPageCursor } from "../pagination";
@@ -101,6 +102,9 @@ export async function findPhoto(userId: string, id: string) {
  * so a failed insert rolls back and leaves the pending upload intact instead
  * of stranding an unconfirmable object.
  *
+ * A restored photo (`createdAt` is set) that the account already has is not
+ * added twice: the existing photo is returned, recognizable by its other key.
+ *
  * @param userId - The authenticated user's ID.
  * @param input - Validated upload metadata with the promoted object key.
  * @param pendingKey - Original upload key whose pending row is being consumed.
@@ -124,18 +128,30 @@ export async function createPhotoFromPending(
 			}
 		}
 
-		const row = await tx.photo.create({
-			data: {
-				userId,
-				s3Key: input.s3Key,
-				takenOn: new Date(`${input.takenOn}T00:00:00.000Z`),
-				contentType: input.contentType,
-				sizeBytes: input.sizeBytes,
-				weightEntryId: input.weightEntryId ?? null,
-				angle: input.angle ?? null,
-				note: input.note ?? null,
-			},
-		});
+		const createdAt = input.createdAt ? new Date(input.createdAt) : undefined;
+		// The lock makes two restores running side by side see each other's photos.
+		if (createdAt) await lockUserForWrite(tx, userId);
+		const existing = createdAt
+			? await tx.photo.findFirst({
+					where: { userId, createdAt, sizeBytes: input.sizeBytes },
+				})
+			: null;
+
+		const row =
+			existing ??
+			(await tx.photo.create({
+				data: {
+					userId,
+					s3Key: input.s3Key,
+					takenOn: new Date(`${input.takenOn}T00:00:00.000Z`),
+					contentType: input.contentType,
+					sizeBytes: input.sizeBytes,
+					weightEntryId: input.weightEntryId ?? null,
+					angle: input.angle ?? null,
+					note: input.note ?? null,
+					createdAt,
+				},
+			}));
 		const consumed = await tx.pendingUpload.deleteMany({
 			where: { userId, s3Key: pendingKey },
 		});

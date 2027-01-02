@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { entryDateSchema } from "#/features/weights/schemas";
-import { MAX_PHOTO_BYTES, PHOTO_KEY_PATTERN } from "#/lib/s3";
+import { MAX_PHOTO_BYTES, PHOTO_KEY_PATTERN } from "#/lib/s3-keys";
 import { idSchema } from "#/lib/validation";
 import { PHOTO_PAGE_MAX_LIMIT } from "./pagination";
 
@@ -15,7 +15,10 @@ export const photoContentTypeSchema = z.enum([
 export const photoAngleSchema = z.enum(["FRONT", "SIDE", "BACK"]);
 export type PhotoAngle = z.infer<typeof photoAngleSchema>;
 
-const photoNoteSchema = z.string().trim().max(200, "Note is too long");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Optional short note on a photo. */
+export const photoNoteSchema = z.string().trim().max(200, "Note is too long");
 
 /** Client request for a presigned upload. */
 export const requestUploadSchema = z.object({
@@ -39,6 +42,11 @@ export const confirmUploadSchema = z.object({
 	weightEntryId: idSchema.nullish(),
 	angle: photoAngleSchema.nullish(),
 	note: photoNoteSchema.nullish(),
+	/** Kept when restoring a backup, so the same photo is recognized again. */
+	createdAt: z.iso
+		.datetime()
+		.refine((value) => new Date(value).getTime() <= Date.now() + DAY_MS)
+		.optional(),
 });
 
 /** Input for changing a photo's date and optional tags. */

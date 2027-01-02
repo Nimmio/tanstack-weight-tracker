@@ -676,7 +676,7 @@
   "goal_ended": "Ziel beendet",
   "email_unavailable": "E-Mail ist auf diesem Server nicht eingerichtet. Erinnerungen, Wochenübersicht und das Ändern der E-Mail-Adresse sind nicht verfügbar.",
   "restore_title": "Backup wiederherstellen",
-  "restore_hint": "Holt Gewichte, Ziele, Körpermaße und Einstellungen aus einem hier heruntergeladenen ZIP zurück. Fotos sind im ZIP, werden aber noch nicht wiederhergestellt.",
+  "restore_hint": "Holt Gewichte, Ziele, Körpermaße, Fotos und Einstellungen aus einem hier heruntergeladenen ZIP zurück.",
   "restore_action": "Backup auswählen",
   "restore_description": "Einträge und Ziele werden nur ergänzt. Tage mit einem Eintrag und dein aktuelles Ziel bleiben, wie sie sind.",
   "restore_file_label": "ZIP-Datei",
@@ -693,5 +693,14 @@
   "restore_done_title": "Backup wiederhergestellt",
   "restore_done": "Hinzugefügt: Gewichte {weights}, Ziele {goals}, Körpermaße {measurements}. Vorhandene Einträge und Ziele sind unverändert.",
   "restore_settings_applied": "Einstellungen wurden übernommen.",
-  "restore_kept_goal": "Dein aktuelles Ziel ist geblieben, das aus dem Backup wurde ausgelassen."
+  "restore_kept_goal": "Dein aktuelles Ziel ist geblieben, das aus dem Backup wurde ausgelassen.",
+  "restore_count_photos": "Fotos: {count}",
+  "restore_photos_label": "Hochladen der Fotos",
+  "restore_photos_progress": "Foto {current} von {total}",
+  "restore_photos_keep_open": "Lass diese Seite offen, bis alle Fotos hochgeladen sind.",
+  "restore_photos_done": "Hinzugefügte Fotos: {count}.",
+  "restore_photos_failed": "Nicht wiederherstellbare Fotos: {count}. Sie sind beschädigt oder werden nicht unterstützt.",
+  "restore_photos_interrupted": "Das Hochladen der Fotos wurde unterbrochen.",
+  "restore_photos_retry": "Es fehlen noch: {count}. Spiele dann dasselbe Backup noch einmal ein. Scheint nach einer Unterbrechung der Platz zu fehlen, warte vorher 15 Minuten.",
+  "restore_photos_incomplete_toast": "Backup wiederhergestellt, aber einige Fotos fehlen."
 }

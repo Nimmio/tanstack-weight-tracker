@@ -235,6 +235,16 @@ export async function confirmUploadForUser(
 		throw error;
 	}
 
+	if (photo.s3Key !== confirmedKey) {
+		// The account already had this photo, so the new copy is not needed.
+		try {
+			await deleteObject(userId, confirmedKey);
+		} catch (error) {
+			logError("[photos] Failed to clean up duplicate object:", error);
+		}
+		return photo;
+	}
+
 	// Only after the commit: a slow thumbnail must not keep the pending row open,
 	// because a client retry in that window would reject the whole upload.
 	try {
