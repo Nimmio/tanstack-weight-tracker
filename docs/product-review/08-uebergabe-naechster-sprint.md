@@ -1,8 +1,26 @@
 # Übergabe an den nächsten Sprint
 
-Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint danach liegt auf `feat/sprint-2027-01-c`.
+Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ liegt auf `feat/restore-backup`.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
+
+## Kleiner Sprint „Backup wiederherstellen“
+
+Einstellungen → Daten → „Backup auswählen“ holt Gewichte, Ziele, Körpermaße und Einstellungen aus dem eigenen ZIP zurück.
+Vor dem Speichern zeigt der Dialog, was im Backup steckt.
+
+- **Regel:** Es wird nur ergänzt. Vorhandene Tage und das aktuelle Ziel bleiben. Dasselbe Backup zweimal einzuspielen ändert nichts.
+  Ein Ziel wird an seinem Erstellungszeitpunkt wiedererkannt. Alles wird gespeichert oder nichts.
+- **Nicht dabei:** Fotos, Erinnerungen, Wochen-E-Mail und Sprache. Der Dialog sagt das, außer bei der Sprache.
+- Das ZIP wird im Browser gelesen, nur der geprüfte Inhalt geht an den Server. Neue Felder im Export müssen auch in
+  `src/features/export/backup-schema.ts`, sonst gehen sie beim Wiederherstellen still verloren.
+- Gelöschte und wiederhergestellte Tage bekommen ihre Fotos zurück, wenn diese noch im Konto liegen.
+- Beschädigte ZIPs werden über die Prüfsumme erkannt und abgelehnt.
+- Keine Migration. Commit `9dcc39f`. Unit: 1.109 bestanden, 1 übersprungen. Datenbank: 175. E2E: 25 von 25. Linter, Typen und Build sauber.
+- Unabhängiges Review mit `web-security`: nichts Schweres, acht Funde, sechs behoben. Offen und gering:
+  Ziele und Körpermaße sperren beim Speichern die Nutzerzeile nicht (gleichzeitig am zweiten Gerät ist höchstens eine Fehlermeldung möglich),
+  und Serverfunktionen prüfen die Eingabe vor der Anmeldung. Eine Größengrenze für Anfragen am Proxy würde Letzteres abfangen.
+- Nicht geprüft: Dateiauswahl am echten Handy, ein sehr großes Backup, Screenreader.
 
 ## Kleiner Sprint „Ziel und Diagramm“
 
@@ -52,7 +70,7 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
-2. **N3 Wiederherstellen aus dem eigenen ZIP-Export** (L): zuerst Gewichte, Ziele und Einstellungen, danach Fotos. Vorher festlegen, was bei vorhandenen Tagen passiert. Gewichte lassen sich schon per CSV zurückspielen.
+2. **N3b Fotos wiederherstellen** (M bis L): die Fotos aus demselben ZIP wieder hochladen, mit Datum, Ansicht, Notiz und Verknüpfung zum Gewicht. Speichergrenzen und abgebrochene Uploads bedenken.
 3. **Dependabot-Updates** (M): vier offene Pull Requests (Nummern 11 bis 14), bei allen schlägt die CI fehl. Große Sprünge wie Prisma 8, nodemailer 11 und lucide 1 einzeln prüfen. `npm audit` meldet für Produktionspakete nichts.
 4. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
 5. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.

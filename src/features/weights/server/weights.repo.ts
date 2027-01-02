@@ -121,7 +121,7 @@ export type WeightWriteOptions = {
  * @param tx - The active transaction client.
  * @param userId - The user whose row to lock.
  */
-async function lockUserForWrite(
+export async function lockUserForWrite(
 	tx: Prisma.TransactionClient,
 	userId: string,
 ): Promise<void> {

@@ -18,6 +18,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Label } from "#/components/ui/label";
 import { PasswordInput } from "#/components/ui/password-input";
+import { RestoreButton } from "#/features/export/components/RestoreButton";
 import { downloadExportZip } from "#/features/export/download";
 import { useWeightUnit } from "#/features/settings/queries";
 import { deleteAccount } from "#/features/settings/server/account";
@@ -152,6 +153,16 @@ export function DataAccountSection() {
 							</p>
 						) : null}
 					</div>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-base">{m.restore_title()}</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-2">
+					<p className="text-sm text-muted-foreground">{m.restore_hint()}</p>
+					<RestoreButton />
 				</CardContent>
 			</Card>
 
