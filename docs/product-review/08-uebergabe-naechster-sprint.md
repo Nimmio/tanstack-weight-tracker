@@ -4,6 +4,19 @@ Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der 
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
 
+## Kleiner Sprint „Fotos wiederherstellen“
+
+Ein Backup bringt jetzt auch die Fotos zurück, mit Datum, Ansicht, Notiz und Verknüpfung zum Gewicht. Commit `72c443f`.
+
+- **Ablauf:** Der Server meldet, welche Fotos fehlen. Der Browser holt sie einzeln aus dem ZIP und lädt sie unverändert über den normalen Foto-Upload hoch.
+- **Wiedererkennen:** im selben Konto an der ID, sonst an Erstellungszeitpunkt und Dateigröße. Deshalb gibt der Upload beim Wiederherstellen `createdAt` mit.
+- **Unterbrechung:** Beschädigte Fotos werden übersprungen. Bei Verbindungsfehler oder vollem Speicher stoppt das Hochladen. Dasselbe Backup noch einmal einspielen ergänzt den Rest.
+- Das Upload-Limit stieg von 60 auf 250 Fotos je Stunde und Konto, damit ein volles Konto (200 Fotos) in einem Durchgang passt.
+- Keine Migration. Unit: 1.117 bestanden, 1 übersprungen. Datenbank: 176. E2E: 25 von 25, darunter ein Umzug mit Foto. Build sauber.
+- Unabhängiges Review mit `web-security`: sieben Funde, sechs behoben, darunter doppelte Fotos bei zwei gleichzeitigen Wiederherstellungen.
+  Offen: Ein abgebrochener Upload belegt seinen Platz bis zu 15 Minuten. Der Dialog weist darauf hin.
+- Nicht geprüft: echtes Handy (Bildschirmsperre während des Hochladens), ein Backup mit sehr vielen großen Fotos, HEIC.
+
 ## Kleiner Sprint „Backup wiederherstellen“
 
 Einstellungen → Daten → „Backup auswählen“ holt Gewichte, Ziele, Körpermaße und Einstellungen aus dem eigenen ZIP zurück.
@@ -11,7 +24,7 @@ Vor dem Speichern zeigt der Dialog, was im Backup steckt.
 
 - **Regel:** Es wird nur ergänzt. Vorhandene Tage und das aktuelle Ziel bleiben. Dasselbe Backup zweimal einzuspielen ändert nichts.
   Ein Ziel wird an seinem Erstellungszeitpunkt wiedererkannt. Alles wird gespeichert oder nichts.
-- **Nicht dabei:** Fotos, Erinnerungen, Wochen-E-Mail und Sprache. Der Dialog sagt das, außer bei der Sprache.
+- **Nicht dabei:** Erinnerungen, Wochen-E-Mail und Sprache (Fotos: siehe oben). Der Dialog sagt das, außer bei der Sprache.
 - Das ZIP wird im Browser gelesen, nur der geprüfte Inhalt geht an den Server. Neue Felder im Export müssen auch in
   `src/features/export/backup-schema.ts`, sonst gehen sie beim Wiederherstellen still verloren.
 - Gelöschte und wiederhergestellte Tage bekommen ihre Fotos zurück, wenn diese noch im Konto liegen.
@@ -70,10 +83,9 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
-2. **N3b Fotos wiederherstellen** (M bis L): die Fotos aus demselben ZIP wieder hochladen, mit Datum, Ansicht, Notiz und Verknüpfung zum Gewicht. Speichergrenzen und abgebrochene Uploads bedenken.
-3. **Dependabot-Updates** (M): vier offene Pull Requests (Nummern 11 bis 14), bei allen schlägt die CI fehl. Große Sprünge wie Prisma 8, nodemailer 11 und lucide 1 einzeln prüfen. `npm audit` meldet für Produktionspakete nichts.
-4. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
-5. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
+2. **Dependabot-Updates** (M): vier offene Pull Requests (Nummern 11 bis 14), bei allen schlägt die CI fehl. Große Sprünge wie Prisma 8, nodemailer 11 und lucide 1 einzeln prüfen. `npm audit` meldet für Produktionspakete nichts.
+3. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
+4. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
 
 ## Entscheidungen
 
