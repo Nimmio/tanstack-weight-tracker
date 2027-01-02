@@ -56,8 +56,8 @@ vi.mock("#/features/photos/queries", () => ({
 	photosKeys: { list: (userId: string) => ["photos", userId] },
 }));
 
-vi.mock("#/features/photos/upload-photo", () => ({
-	uploadPhotoFile: mocks.uploadPhoto,
+vi.mock("../upload-entry-photo", () => ({
+	uploadEntryPhoto: mocks.uploadPhoto,
 }));
 
 vi.mock("sonner", () => ({
@@ -136,10 +136,11 @@ describe("QuickAddWeight", () => {
 		expect(mocks.update.mock.calls[0][0].note).toBeUndefined();
 	});
 
-	it("keeps the weight and offers retry when the photo fails", async () => {
+	it("saves the weight, then hands the photo to the upload", async () => {
 		mocks.entries = [];
 		mocks.create.mockResolvedValue({ id: "entry-new" });
-		mocks.uploadPhoto.mockRejectedValue(new Error("network down"));
+		mocks.invalidate.mockReset();
+		mocks.uploadPhoto.mockResolvedValue(undefined);
 		renderOpen();
 
 		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
@@ -152,17 +153,16 @@ describe("QuickAddWeight", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
 
-		await waitFor(() => {
+		await waitFor(() =>
 			expect(mocks.uploadPhoto).toHaveBeenCalledWith(
-				expect.objectContaining({ file, weightEntryId: "entry-new" }),
-			);
-		});
-		expect(mocks.toastError).toHaveBeenCalledWith(
-			expect.stringContaining("Weight saved"),
-			expect.objectContaining({
-				action: expect.objectContaining({ label: "Retry" }),
-			}),
+				{ file, takenOn: todayIso(), weightEntryId: "entry-new" },
+				expect.any(Function),
+			),
 		);
+		await mocks.uploadPhoto.mock.calls[0][1]();
+		expect(mocks.invalidate).toHaveBeenCalledWith({
+			queryKey: ["photos", "user-a"],
+		});
 	});
 
 	it("reloads the list when another device logged the day first", async () => {

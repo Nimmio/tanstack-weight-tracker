@@ -161,17 +161,3 @@ export async function storePhoto(
 		}),
 	);
 }
-
-/**
- * Prepares, uploads, and confirms a photo for a weight entry. Used after the
- * weight entry already exists, so a failed upload never loses the weight.
- *
- * @param input - The file, its date, and the optional weight entry to link.
- * @returns The confirmed photo.
- */
-export async function uploadPhotoFile({
-	file,
-	...details
-}: PhotoDetails & { file: File }): Promise<PhotoDto> {
-	return storePhoto(await preparePhoto(file), details);
-}

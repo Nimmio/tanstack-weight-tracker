@@ -3,11 +3,9 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "#/components/ResponsiveDialog";
 import { photosKeys } from "#/features/photos/queries";
-import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import { useWeightUnit } from "#/features/settings/queries";
 import { authClient } from "#/lib/auth-client";
 import { isAppError } from "#/lib/errors";
-import { safeErrorReason } from "#/lib/safe-errors";
 import { m } from "#/paraglide/messages";
 import { showLostWeight } from "../lost-weight";
 import {
@@ -16,6 +14,7 @@ import {
 	useWeights,
 	weightsKeys,
 } from "../queries";
+import { uploadEntryPhoto } from "../upload-entry-photo";
 import { WeightForm, type WeightFormValues } from "./WeightForm";
 
 export type QuickAddWeightProps = {
@@ -55,36 +54,6 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		onOpenChange(next);
 	};
 
-	const uploadPhotoWithRetry = async (
-		file: File,
-		takenOn: string,
-		weightEntryId: string,
-	) => {
-		try {
-			await uploadPhotoFile({ file, takenOn, weightEntryId });
-			if (session?.user.id) {
-				await queryClient.invalidateQueries({
-					queryKey: photosKeys.list(session.user.id),
-				});
-			}
-		} catch (error) {
-			const reason = safeErrorReason(error);
-			toast.error(
-				reason
-					? m.weight_photo_failed({ message: reason })
-					: m.weight_photo_failed_generic(),
-				{
-					action: {
-						label: m.retry(),
-						onClick: () => {
-							void uploadPhotoWithRetry(file, takenOn, weightEntryId);
-						},
-					},
-				},
-			);
-		}
-	};
-
 	const handleSubmit = async (values: WeightFormValues) => {
 		const { photoFile, ...entryValues } = values;
 		const existing = entries.find((entry) => entry.date === entryValues.date);
@@ -117,7 +86,17 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		toast.success(existing ? m.weight_updated() : m.weight_added());
 		if (closedCount.current === closedBefore) handleOpenChange(false);
 		if (photoFile) {
-			await uploadPhotoWithRetry(photoFile, entryValues.date, saved.id);
+			const userId = session?.user.id;
+			void uploadEntryPhoto(
+				{ file: photoFile, takenOn: entryValues.date, weightEntryId: saved.id },
+				async () => {
+					if (userId) {
+						await queryClient.invalidateQueries({
+							queryKey: photosKeys.list(userId),
+						});
+					}
+				},
+			);
 		}
 	};
 
