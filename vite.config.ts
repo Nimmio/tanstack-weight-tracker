@@ -142,9 +142,9 @@ const config = defineConfig({
 			// Nitro matches route rules from least to most specific and shallow-merges
 			// their options. Every rule here contributes to the single `headers`
 			// option, so a more specific Cache-Control replaces the broader one.
-			// `/**` supplies the hardening headers; `/*` only matches single-segment
-			// paths (HTML pages), so the explicit static-file rules below override its
-			// `no-store` for files like `/manifest.webmanifest` and `/sw.js`.
+			// `/**` supplies the hardening headers. `/*` adds `no-store` and also
+			// matches nested paths, so every static file that may be cached needs
+			// its own rule below, like `/manifest.webmanifest` and `/sw.js`.
 			routeRules: {
 				"/**": { headers: securityHeaders },
 				"/_serverFn/**": { headers: { "Cache-Control": "no-store" } },

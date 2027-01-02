@@ -73,30 +73,28 @@ describe("Header", () => {
 		overwriteGetLocale(() => "en");
 	});
 
-	it.each([
-		"/login",
-		"/signup",
-		"/forgot-password",
-		"/reset-password",
-	])("hides app navigation on the public %s screen", (pathname) => {
-		mocks.pathname = pathname;
+	it.each(["/login", "/signup", "/forgot-password", "/reset-password"])(
+		"hides app navigation on the public %s screen",
+		(pathname) => {
+			mocks.pathname = pathname;
 
-		render(<Header />);
+			render(<Header />);
 
-		expect(
-			screen.queryByRole("link", { name: "Dashboard" }),
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("link", { name: "History" }),
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("link", { name: "Photos" }),
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("link", { name: "Sign in" }),
-		).not.toBeInTheDocument();
-		expect(screen.queryByText("Account menu")).not.toBeInTheDocument();
-	});
+			expect(
+				screen.queryByRole("link", { name: "Dashboard" }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("link", { name: "History" }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("link", { name: "Photos" }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("link", { name: "Sign in" }),
+			).not.toBeInTheDocument();
+			expect(screen.queryByText("Account menu")).not.toBeInTheDocument();
+		},
+	);
 
 	it("shows a labelled brand that stays recognizable on mobile", () => {
 		render(<Header />);

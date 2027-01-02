@@ -326,16 +326,14 @@ describe("authenticated server functions", () => {
 		mocks.requireUser.mockClear();
 	});
 
-	it.each(
-		PROTECTED_SERVER_FNS,
-	)("$name rejects anonymous callers with UNAUTHORIZED", async ({
-		fn,
-		data,
-	}) => {
-		await expect(invokeServerFn(fn, data)).rejects.toMatchObject({
-			name: "AppError",
-			code: "UNAUTHORIZED",
-		});
-		expect(mocks.requireUser).toHaveBeenCalled();
-	});
+	it.each(PROTECTED_SERVER_FNS)(
+		"$name rejects anonymous callers with UNAUTHORIZED",
+		async ({ fn, data }) => {
+			await expect(invokeServerFn(fn, data)).rejects.toMatchObject({
+				name: "AppError",
+				code: "UNAUTHORIZED",
+			});
+			expect(mocks.requireUser).toHaveBeenCalled();
+		},
+	);
 });

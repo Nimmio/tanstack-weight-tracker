@@ -19,19 +19,12 @@ describe("decimal input", () => {
 		expect(parseDecimalInput(raw)).toBe(expected);
 	});
 
-	it.each([
-		"",
-		"  ",
-		"abc",
-		"1,2,3",
-		"1.234,5",
-		",",
-		"-",
-		"1e3",
-		"Infinity",
-	])("rejects %j", (raw) => {
-		expect(parseDecimalInput(raw)).toBeNull();
-	});
+	it.each(["", "  ", "abc", "1,2,3", "1.234,5", ",", "-", "1e3", "Infinity"])(
+		"rejects %j",
+		(raw) => {
+			expect(parseDecimalInput(raw)).toBeNull();
+		},
+	);
 
 	it("rejects digits that overflow to Infinity", () => {
 		expect(parseDecimalInput("9".repeat(400))).toBeNull();

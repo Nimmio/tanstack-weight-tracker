@@ -149,16 +149,14 @@ describe("MobileTabBar", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 
-	it.each([
-		"/login",
-		"/signup",
-		"/forgot-password",
-		"/reset-password",
-	])("stays hidden on the public %s screen", (pathname) => {
-		mocks.pathname = pathname;
+	it.each(["/login", "/signup", "/forgot-password", "/reset-password"])(
+		"stays hidden on the public %s screen",
+		(pathname) => {
+			mocks.pathname = pathname;
 
-		const { container } = render(<MobileTabBar />);
+			const { container } = render(<MobileTabBar />);
 
-		expect(container).toBeEmptyDOMElement();
-	});
+			expect(container).toBeEmptyDOMElement();
+		},
+	);
 });

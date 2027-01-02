@@ -287,29 +287,28 @@ describe("PhotoGallery pagination", () => {
 	it.each([
 		{ others: 1, text: "No photos match this filter.", hasFilter: true },
 		{ others: 0, text: "No photos yet", hasFilter: false },
-	])("shows '$text' after deleting the last match with $others other photos", async ({
-		others,
-		text,
-		hasFilter,
-	}) => {
-		server.photos = [
-			...createPhotos(1, "FRONT"),
-			...createPhotos(2, "SIDE").slice(1, 1 + others),
-		];
-		renderGallery();
-		fireEvent.click(await screen.findByRole("radio", { name: "Front" }));
-		await waitFor(() => expect(thumbs()).toHaveLength(1));
-		fireEvent.click(thumbs()[0]);
-		fireEvent.click(
-			await screen.findByRole("button", { name: "Delete photo" }),
-		);
-		fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+	])(
+		"shows '$text' after deleting the last match with $others other photos",
+		async ({ others, text, hasFilter }) => {
+			server.photos = [
+				...createPhotos(1, "FRONT"),
+				...createPhotos(2, "SIDE").slice(1, 1 + others),
+			];
+			renderGallery();
+			fireEvent.click(await screen.findByRole("radio", { name: "Front" }));
+			await waitFor(() => expect(thumbs()).toHaveLength(1));
+			fireEvent.click(thumbs()[0]);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "Delete photo" }),
+			);
+			fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
-		expect(await screen.findByText(text)).toBeInTheDocument();
-		await waitFor(() =>
-			expect(screen.queryAllByRole("radio")).toHaveLength(hasFilter ? 5 : 0),
-		);
-	});
+			expect(await screen.findByText(text)).toBeInTheDocument();
+			await waitFor(() =>
+				expect(screen.queryAllByRole("radio")).toHaveLength(hasFilter ? 5 : 0),
+			);
+		},
+	);
 
 	it("requests fresh URLs once when thumbnails have expired", async () => {
 		renderGallery();

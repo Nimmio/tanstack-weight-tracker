@@ -9,22 +9,22 @@ const sources = import.meta.glob<string>(
 );
 
 describe("touch targets", () => {
-	it.each([
-		"default",
-		"sm",
-	] as const)("keeps %s buttons 40px on mobile", (size) => {
-		expect(buttonVariants({ size }).split(" ")).toContain("max-sm:h-10");
-	});
+	it.each(["default", "sm"] as const)(
+		"keeps %s buttons 40px on mobile",
+		(size) => {
+			expect(buttonVariants({ size }).split(" ")).toContain("max-sm:h-10");
+		},
+	);
 
-	it.each([
-		"default",
-		"sm",
-	] as const)("keeps %s toggles 40px on mobile", (size) => {
-		const classes = toggleVariants({ size }).split(" ");
+	it.each(["default", "sm"] as const)(
+		"keeps %s toggles 40px on mobile",
+		(size) => {
+			const classes = toggleVariants({ size }).split(" ");
 
-		expect(classes).toContain("max-sm:h-10");
-		expect(classes).toContain("max-sm:min-w-10");
-	});
+			expect(classes).toContain("max-sm:h-10");
+			expect(classes).toContain("max-sm:min-w-10");
+		},
+	);
 
 	it("leaves xs buttons compact", () => {
 		expect(buttonVariants({ size: "xs" })).not.toContain("max-sm:h-10");
