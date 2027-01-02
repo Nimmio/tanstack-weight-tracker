@@ -39,6 +39,7 @@ vi.mock("#/env", () => ({ env: mocks.env }));
 vi.mock("#/lib/session.server", () => ({ requireUser: mocks.requireUser }));
 
 import * as account from "#/features/auth/server/account";
+import * as restore from "#/features/export/server/restore";
 import * as goal from "#/features/goal/server/goal";
 import * as measurements from "#/features/measurements/server/measurements";
 import * as photos from "#/features/photos/server/photos";
@@ -160,6 +161,21 @@ const PROTECTED_SERVER_FNS: RegistryEntry[] = [
 		name: "weights.importWeights",
 		fn: weights.importWeights as unknown as ProtectedServerFn,
 		data: { entries: [weightInput] },
+	},
+	// export
+	{
+		name: "restore.restoreBackup",
+		fn: restore.restoreBackup as unknown as ProtectedServerFn,
+		data: {
+			applySettings: false,
+			backup: {
+				version: 1,
+				settings: null,
+				goals: [],
+				weights: [],
+				measurements: [],
+			},
+		},
 	},
 	// goal
 	{ name: "goal.getGoal", fn: goal.getGoal as unknown as ProtectedServerFn },

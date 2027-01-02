@@ -141,6 +141,11 @@ The archive is streamed from `GET /api/export`, fetching photos from S3 one at a
 time, with a 500 MB size cap and a rate limit of one export per hour in
 production.
 
+Settings → Restore a backup reads that ZIP in the browser and sends only the
+validated weights, goals, measurements, and settings to the server. Only missing
+records are added: days with an entry and the current goal stay as they are.
+Photos, reminders, the weekly email, and the language are not restored.
+
 ## Installable PWA and offline behavior
 
 The app ships a web manifest (`public/manifest.webmanifest` with an SVG icon,
