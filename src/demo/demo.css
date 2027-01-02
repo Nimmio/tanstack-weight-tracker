@@ -1,0 +1,3 @@
+@import "../styles.css";
+/* Vite's root is this folder, so the classes of the app are found from here. */
+@source "..";

@@ -174,6 +174,25 @@ only.
   not supported. Without a connection the app shows only the offline fallback
   page; all data requires the server.
 
+## Demo
+
+`npm run build:demo` builds the app as static files into `dist-demo/`. They run
+in any folder of any static host, without a server, database, or storage. The
+visitor gets a sample person with generated data; changes stay in
+`sessionStorage` of the browser tab, and uploaded photos only until the next
+reload.
+
+`vite.demo.config.ts` uses the normal routes and components. A file in
+`src/demo/overrides/` replaces the file with the same path in `src/`, mainly the
+server functions. The overrides are typed against the originals, and a unit test
+fails when a server function has no counterpart. The build stops when server code
+would end up in the demo. Page addresses are behind a `#`, and the language comes
+from the browser instead of the address. There is no service worker.
+
+To publish it on GitHub Pages, set the Pages source to "GitHub Actions" and the
+repository variable `DEMO_PAGES` to `true`. `.github/workflows/demo.yml` then
+deploys every push to `main`.
+
 ## Admin recovery
 
 This is the fallback when no outbound email provider is configured, or when a
@@ -204,6 +223,9 @@ the host:
 ```bash
 npm run dev             # Vite dev server
 npm run build           # production build
+npm run dev:demo        # demo without a server on port 3100
+npm run build:demo      # demo as static files in dist-demo/
+npm run test:demo       # smoke test of the built demo
 npm run check           # Biome lint + format check
 npm test                # unit, component, and integration tests
 npm run test:watch      # Vitest watch mode

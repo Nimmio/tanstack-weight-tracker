@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SignOutMenuItem } from "#/components/SignOutMenuItem";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -11,7 +12,6 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { useSignOut } from "#/features/auth/hooks/useSignOut";
 import {
 	useUpdateLocale,
 	useUpdateWeightUnit,
@@ -37,7 +37,6 @@ import { getLocale } from "#/paraglide/runtime";
  */
 export function AccountMenu() {
 	const { data: session, isPending } = authClient.useSession();
-	const signOut = useSignOut();
 	const unit = useWeightUnit();
 	const updateUnit = useUpdateWeightUnit();
 	const updateLocale = useUpdateLocale();
@@ -169,15 +168,7 @@ export function AccountMenu() {
 						{m.settings()}
 					</Link>
 				</DropdownMenuItem>
-				<DropdownMenuItem
-					variant="destructive"
-					onClick={() => {
-						setOpen(false);
-						void signOut();
-					}}
-				>
-					{m.sign_out()}
-				</DropdownMenuItem>
+				<SignOutMenuItem onSelect={() => setOpen(false)} />
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

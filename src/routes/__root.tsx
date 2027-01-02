@@ -9,22 +9,18 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
-import { MobileTabBar } from "#/components/MobileTabBar";
-import { Toaster } from "#/components/ui/sonner";
+import { AppShell, BODY_CLASS } from "#/components/AppShell";
 import { useServiceWorker } from "#/hooks/use-service-worker";
+import { THEME_INIT_SCRIPT } from "#/lib/theme";
 import { m } from "#/paraglide/messages";
 import { getLocale } from "#/paraglide/runtime";
 import { ErrorFallback, NotFound } from "../components/ErrorFallback";
-import Footer from "../components/Footer";
-import Header from "../components/Header";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {
 	queryClient: QueryClient;
 }
-
-const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();`;
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
 	beforeLoad: async () => {
@@ -99,25 +95,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
 				<HeadContent />
 			</head>
-			<body className="pb-[calc(6.5rem+env(safe-area-inset-bottom))] font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)] sm:pb-0">
-				<a
-					href="#main"
-					className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
-				>
-					{m.skip_to_content()}
-				</a>
-				<Header />
-				{children}
-				<Footer />
-				<MobileTabBar />
-				<Toaster
-					richColors
-					position="bottom-center"
-					offset={16}
-					mobileOffset={{
-						bottom: "calc(6.5rem + env(safe-area-inset-bottom))",
-					}}
-				/>
+			<body className={BODY_CLASS}>
+				<AppShell>{children}</AppShell>
 				{import.meta.env.DEV ? (
 					<TanStackDevtools
 						config={{
