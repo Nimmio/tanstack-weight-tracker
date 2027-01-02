@@ -11,6 +11,8 @@ export type GoalLike = {
 	targetDate?: string | null;
 	type?: "CUT" | "BULK" | "MAINTAIN";
 	bandKg?: number | null;
+	/** When the goal was set: an ISO timestamp or a plain date. */
+	createdAt?: string;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

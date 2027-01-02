@@ -223,24 +223,35 @@ describe("weekly summary emails", () => {
 		expect(mocks.sendEmail).toHaveBeenCalledOnce();
 	});
 
-	it("keeps goal progress equal when the oldest entry predates the lookback", async () => {
+	it("keeps goal progress equal when the goal's start predates the lookback", async () => {
 		const user = await setupUser();
 		await upsertGoalForUser(user.id, {
 			targetWeightKg: 70,
 			startWeightKg: null,
 			targetDate: "2026-06-01",
 		});
+		await prisma.goal.updateMany({
+			where: { userId: user.id },
+			data: { createdAt: new Date("2020-02-01T12:00:00.000Z") },
+		});
+		await createWeightEntry(user.id, { date: "2019-01-01", weightKg: 60 });
 		await createWeightEntry(user.id, { date: "2020-01-01", weightKg: 95 });
 		await createWeightEntry(user.id, { date: "2026-01-11", weightKg: 80 });
 		const expected = weekSummary(
 			[
+				{ date: "2019-01-01", weightKg: 60 },
 				{ date: "2020-01-01", weightKg: 95 },
 				{ date: "2026-01-11", weightKg: 80 },
 			],
-			{ targetWeightKg: 70, startWeightKg: null, targetDate: "2026-06-01" },
+			{
+				type: "CUT",
+				targetWeightKg: 70,
+				startWeightKg: null,
+				createdAt: "2020-02-01",
+			},
 			"2026-01-05",
 		);
-		expect(expected).not.toBeNull();
+		expect(expected?.goalProgress).toBeCloseTo(60);
 		expect(STREAK_LOOKBACK_DAYS).toBe(365);
 
 		await sendWeeklySummaries(monday);
