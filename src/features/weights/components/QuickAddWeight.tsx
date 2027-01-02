@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "#/components/ResponsiveDialog";
 import { photosKeys } from "#/features/photos/queries";
@@ -9,6 +9,7 @@ import { authClient } from "#/lib/auth-client";
 import { isAppError } from "#/lib/errors";
 import { safeErrorReason } from "#/lib/safe-errors";
 import { m } from "#/paraglide/messages";
+import { showLostWeight } from "../lost-weight";
 import {
 	useCreateWeight,
 	useUpdateWeight,
@@ -41,6 +42,13 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 	// Counts closed dialogs: an entry that waited offline must not close a
 	// dialog the user has opened again in the meantime.
 	const closedCount = useRef(0);
+
+	useEffect(
+		() => () => {
+			closedCount.current += 1;
+		},
+		[],
+	);
 
 	const handleOpenChange = (next: boolean) => {
 		if (!next) closedCount.current += 1;
@@ -83,9 +91,9 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 		const closedBefore = closedCount.current;
 
 		// An omitted note stays undefined, which keeps the entry's stored note.
-		const saved = existing
-			? await updateWeight.mutateAsync({ id: existing.id, ...entryValues })
-			: await createWeight.mutateAsync(entryValues).catch(async (error) => {
+		const saved = await (existing
+			? updateWeight.mutateAsync({ id: existing.id, ...entryValues })
+			: createWeight.mutateAsync(entryValues).catch(async (error) => {
 					// Another device logged this day: reload so the form offers to
 					// replace that entry.
 					if (
@@ -98,7 +106,14 @@ export function QuickAddWeight({ open, onOpenChange }: QuickAddWeightProps) {
 						});
 					}
 					throw error;
-				});
+				})
+		).catch((error) => {
+			// The form that would show the error is gone.
+			if (closedCount.current !== closedBefore) {
+				showLostWeight(error, entryValues, unit);
+			}
+			throw error;
+		});
 		toast.success(existing ? m.weight_updated() : m.weight_added());
 		if (closedCount.current === closedBefore) handleOpenChange(false);
 		if (photoFile) {

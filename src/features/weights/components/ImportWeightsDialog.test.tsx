@@ -99,6 +99,17 @@ describe("ImportWeightsDialog", () => {
 		).toBeEnabled();
 	});
 
+	it("does not warn about a row that will be skipped", async () => {
+		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
+
+		selectFile("date,weight\n2026-01-01,27.4\n2026-01-03,72.4\n");
+
+		expect(
+			await screen.findByRole("button", { name: "Import 2 entries" }),
+		).toBeEnabled();
+		expect(screen.queryByText(/Unusual values/)).not.toBeInTheDocument();
+	});
+
 	it("shows header errors instead of enabling the import button", async () => {
 		render(<ImportWeightsDialog open onOpenChange={mocks.onOpenChange} />);
 

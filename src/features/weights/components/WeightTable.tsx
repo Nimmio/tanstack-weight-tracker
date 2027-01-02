@@ -5,7 +5,7 @@ import {
 	useTable,
 } from "@tanstack/react-table";
 import { Pencil, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -50,6 +50,7 @@ import { safeErrorReason, toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotosByEntry } from "../hooks/usePhotosByEntry";
+import { showLostWeight } from "../lost-weight";
 import {
 	useCreateWeight,
 	useRemoveWeight,
@@ -84,6 +85,14 @@ type WeightTableProps = {
  */
 export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 	const [editing, setEditing] = useState<WeightEntryDto | null>(null);
+	// Lets a save that waited offline know whether its dialog is still open.
+	const editingId = useRef<string | null>(null);
+	useEffect(() => {
+		editingId.current = editing?.id ?? null;
+		return () => {
+			editingId.current = null;
+		};
+	}, [editing]);
 	const [pendingDelete, setPendingDelete] = useState<{
 		entry: WeightEntryDto;
 		/** Linked photos, or null when the lookup failed. */
@@ -444,12 +453,20 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 							onCancel={() => setEditing(null)}
 							onSubmit={async (values) => {
 								const { photoFile, ...entryValues } = values;
-								const updated = await updateWeight.mutateAsync({
-									id: editing.id,
-									...entryValues,
-									// The dialog shows the stored note, so empty means clear it.
-									note: entryValues.note ?? null,
-								});
+								const updated = await updateWeight
+									.mutateAsync({
+										id: editing.id,
+										...entryValues,
+										// The dialog shows the stored note, so empty means clear it.
+										note: entryValues.note ?? null,
+									})
+									.catch((error) => {
+										// The form that would show the error is gone.
+										if (editingId.current !== editing.id) {
+											showLostWeight(error, entryValues, unit);
+										}
+										throw error;
+									});
 								toast.success(m.weight_updated());
 								// Saved after waiting offline: another entry may be open now.
 								setEditing((current) =>

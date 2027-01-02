@@ -188,6 +188,49 @@ describe("QuickAddWeight", () => {
 		expect(await screen.findByRole("alert")).toBeInTheDocument();
 	});
 
+	it("names the lost weight when an entry fails after the dialog is gone", async () => {
+		mocks.entries = [];
+		mocks.toastError.mockClear();
+		let reject: (error: Error) => void = () => undefined;
+		mocks.create.mockReturnValue(
+			new Promise((_, fail) => {
+				reject = fail;
+			}),
+		);
+		const view = renderOpen();
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "72.4" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+		await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+
+		view.unmount();
+		reject(new AppError("Entry limit reached", "CONFLICT"));
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				"You have reached the maximum number of entries.",
+				expect.objectContaining({
+					description: expect.stringContaining("72.4 kg"),
+				}),
+			),
+		);
+	});
+
+	it("shows a failed save only in the form while it is open", async () => {
+		mocks.entries = [];
+		mocks.toastError.mockClear();
+		mocks.create.mockRejectedValue(new Error("boom"));
+		renderOpen();
+		fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+			target: { value: "72.4" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save weight" }));
+
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
 	it("renders the form when opened", async () => {
 		mocks.entries = [];
 		renderOpen();

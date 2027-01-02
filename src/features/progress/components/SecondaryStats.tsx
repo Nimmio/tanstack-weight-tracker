@@ -71,6 +71,8 @@ export function SecondaryStats({
 		goal &&
 		goal.type !== "MAINTAIN" &&
 		current !== null &&
+		// Same rule as the weight card: a visible remainder of 0.0 is reached.
+		toDisplay(current, unit) !== toDisplay(goal.targetWeightKg, unit) &&
 		!isGoalReached(current, withStartWeight(goal, entries))
 			? goal
 			: null;

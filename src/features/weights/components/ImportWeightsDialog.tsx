@@ -87,10 +87,14 @@ export function ImportWeightsDialog({
 	);
 
 	const storedEntries = useWeights().data;
-	const unusualRows = useMemo(
-		() => findUnusualRows(parsed?.valid ?? [], storedEntries ?? []),
-		[parsed, storedEntries],
-	);
+	const unusualRows = useMemo(() => {
+		const stored = storedEntries ?? [];
+		const storedDates = new Set(stored.map((entry) => entry.date));
+		const rows = (parsed?.valid ?? []).filter(
+			(row) => mode === "update" || !storedDates.has(row.date),
+		);
+		return findUnusualRows(rows, stored);
+	}, [parsed, storedEntries, mode]);
 
 	const reset = () => {
 		setChosenUnit(null);

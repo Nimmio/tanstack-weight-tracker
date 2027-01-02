@@ -110,6 +110,12 @@ describe("SecondaryStats", () => {
 		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
 	});
 
+	it("agrees with the weight card that a remainder of 0.0 is reached", () => {
+		renderStats({ goal: { ...goal, targetWeightKg: 74.96 } });
+		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
+		expect(screen.queryByText(m.off_track())).not.toBeInTheDocument();
+	});
+
 	it("does not judge the trend of a maintain goal", () => {
 		renderStats({ goal: { ...goal, type: "MAINTAIN", bandKg: 1 } });
 		expect(screen.queryByText(m.on_track())).not.toBeInTheDocument();
