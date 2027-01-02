@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { formatIsoDate } from "#/lib/dates";
+import { formatIsoDate, todayIso } from "#/lib/dates";
 import { AppError } from "#/lib/errors";
 import { uploadCancelled } from "#/lib/upload";
 import { AddPhotoDialog } from "./AddPhotoDialog";
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	put: vi.fn(),
 	compress: vi.fn(),
 	readDate: vi.fn(),
+	update: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -53,6 +54,7 @@ vi.mock("#/lib/upload", async (importOriginal) => ({
 vi.mock("../server/photos", () => ({
 	requestPhotoUpload: mocks.request,
 	confirmPhotoUpload: mocks.confirm,
+	updatePhotoDate: mocks.update,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -412,6 +414,34 @@ describe("AddPhotoDialog", () => {
 		expect(second.createdAt).toBe(first.createdAt);
 		expect(mocks.compress).toHaveBeenCalledTimes(1);
 		expect(mocks.put.mock.calls[1][1]).toBe(mocks.put.mock.calls[0][1]);
+	});
+
+	it("applies details changed after an answer got lost", async () => {
+		// The first attempt was stored, so the server returns that photo again.
+		mocks.confirm
+			.mockRejectedValueOnce(new Error("connection lost"))
+			.mockResolvedValueOnce({
+				id: "photo-1",
+				takenOn: todayIso(),
+				angle: null,
+				note: null,
+			});
+		renderDialog();
+		await choose(png("a.png"));
+		fireEvent.click(button("Upload"));
+		await screen.findByRole("alert");
+		fireEvent.click(screen.getByRole("radio", { name: "Side" }));
+		fireEvent.click(button("Upload"));
+
+		await waitFor(() => expect(mocks.onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+			data: {
+				id: "photo-1",
+				takenOn: todayIso(),
+				angle: "SIDE",
+				note: null,
+			},
+		});
 	});
 
 	it("offers to sign in when the session has expired", async () => {

@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { preparePhoto, storePhoto } from "#/features/photos/upload-photo";
+import { isAppError } from "#/lib/errors";
 import { safeErrorReason } from "#/lib/safe-errors";
 import { m } from "#/paraglide/messages";
 
@@ -18,7 +19,8 @@ export function uploadEntryPhoto(
 	input: { file: File; takenOn: string; weightEntryId: string },
 	onUploaded: () => Promise<unknown>,
 ): Promise<void> {
-	const { file, takenOn, weightEntryId } = input;
+	const { file, takenOn } = input;
+	let weightEntryId: string | null = input.weightEntryId;
 	// Both stay the same for a retry, so the server recognizes a photo it has
 	// already stored and does not add it twice.
 	const createdAt = new Date().toISOString();
@@ -29,7 +31,14 @@ export function uploadEntryPhoto(
 		const id = toast.loading(m.photo_uploading());
 		try {
 			prepared ??= await preparePhoto(file);
-			await storePhoto(prepared, { takenOn, weightEntryId, createdAt });
+			try {
+				await storePhoto(prepared, { takenOn, weightEntryId, createdAt });
+			} catch (error) {
+				if (!isAppError(error) || error.code !== "NOT_FOUND") throw error;
+				// The entry was deleted meanwhile: keep the photo on its day.
+				weightEntryId = null;
+				await storePhoto(prepared, { takenOn, weightEntryId, createdAt });
+			}
 		} catch (error) {
 			const reason = safeErrorReason(error);
 			toast.error(

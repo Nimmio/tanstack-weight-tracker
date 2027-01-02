@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "#/lib/errors";
 import { UploadError } from "#/lib/upload";
 import { uploadEntryPhoto } from "./upload-entry-photo";
 
@@ -69,6 +70,20 @@ describe("uploadEntryPhoto", () => {
 		});
 		expect(mocks.success).toHaveBeenCalledWith("Photo uploaded", { id: 1 });
 		expect(onUploaded).toHaveBeenCalledOnce();
+		expect(mocks.error).not.toHaveBeenCalled();
+	});
+
+	it("keeps the photo on its day when the entry no longer exists", async () => {
+		mocks.store.mockRejectedValueOnce(new AppError("Not found", "NOT_FOUND"));
+
+		await uploadEntryPhoto(input, vi.fn());
+
+		expect(mocks.store).toHaveBeenCalledTimes(2);
+		expect(mocks.store.mock.calls[1][1]).toMatchObject({
+			takenOn: "2026-01-02",
+			weightEntryId: null,
+		});
+		expect(mocks.success).toHaveBeenCalledOnce();
 		expect(mocks.error).not.toHaveBeenCalled();
 	});
 

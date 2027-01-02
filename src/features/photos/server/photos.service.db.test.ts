@@ -856,6 +856,26 @@ describe("photo server logic", () => {
 			);
 		});
 
+		it("rejects a photo whose slot was renewed with another size meanwhile", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			await seedPending(user.id);
+			s3.promote.mockImplementation(async () => {
+				await requestUploadForUser(user.id, {
+					contentType: "image/jpeg",
+					sizeBytes: 1,
+					reuseKey: PHOTO_KEY,
+				});
+				return COPY_KEY;
+			});
+
+			await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+				"Not found",
+			);
+
+			expect(await prisma.photo.count()).toBe(0);
+			expect(s3.delete).toHaveBeenCalledWith(user.id, COPY_KEY);
+		});
+
 		it("removes the copy when its size cannot be read", async () => {
 			const user = await createTestUser({ id: "user-a" });
 			await seedPending(user.id);

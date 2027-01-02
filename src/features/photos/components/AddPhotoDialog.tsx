@@ -27,6 +27,7 @@ import { uploadCancelled } from "#/lib/upload";
 import { m } from "#/paraglide/messages";
 import { photosKeys } from "../queries";
 import type { PhotoAngle } from "../schemas";
+import { updatePhotoDate } from "../server/photos";
 import { preparePhoto, storePhoto } from "../upload-photo";
 
 type AngleChoice = PhotoAngle | "NONE";
@@ -150,6 +151,7 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 				setStatus("preparing");
 				setProgress(0);
 				let attempt = attempts.current.get(file);
+				const isRetry = attempt !== undefined;
 				if (!attempt) {
 					attempt = {
 						prepared: await preparePhoto(file),
@@ -157,15 +159,14 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 					};
 					attempts.current.set(file, attempt);
 				}
-				await storePhoto(
+				const details = {
+					takenOn: dateOf(file).date,
+					angle: angle === "NONE" ? null : angle,
+					note: note.trim() ? note.trim() : null,
+				};
+				const saved = await storePhoto(
 					attempt.prepared,
-					{
-						takenOn: dateOf(file).date,
-						createdAt: attempt.createdAt,
-						weightEntryId: null,
-						angle: angle === "NONE" ? null : angle,
-						note: note.trim() ? note.trim() : null,
-					},
+					{ ...details, createdAt: attempt.createdAt, weightEntryId: null },
 					{
 						signal,
 						onPhase: setStatus,
@@ -176,6 +177,16 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 						},
 					},
 				);
+				// Only the answer to the first attempt may have been lost. Then the
+				// server returns that photo, without what was changed since.
+				if (
+					isRetry &&
+					(saved.takenOn !== details.takenOn ||
+						saved.angle !== details.angle ||
+						saved.note !== details.note)
+				) {
+					await updatePhotoDate({ data: { id: saved.id, ...details } });
+				}
 				uploaded.add(file);
 			}
 
