@@ -20,7 +20,7 @@ Keine Migration, keine neue Abhängigkeit.
 
 - `npm run dev:demo` (Port 3100), `npm run build:demo` (Ordner `dist-demo/`), `npm run test:demo`.
 - Eine Datei in `src/demo/overrides/` ersetzt im Demo-Build die Datei mit demselben Pfad in `src/`. Ein Test schlägt fehl, wenn eine Serverfunktion kein Gegenstück hat. Lädt die Demo Servercode, bricht der Build ab.
-- **Noch nicht veröffentlicht.** Einschalten nach dem Merge: im Repo unter Settings → Pages als Quelle „GitHub Actions“ wählen und die Repository-Variable `DEMO_PAGES` auf `true` setzen. Dann aktualisiert `demo.yml` die Seite bei jedem Push auf `main`. Der Workflow lief noch nie.
+- **Veröffentlichung:** GitHub Pages mit Quelle „GitHub Actions“ und die Repository-Variable `DEMO_PAGES` = `true`. `demo.yml` veröffentlicht bei jedem Push auf `main`, zum ersten Mal mit dem Merge dieses Sprints. Adresse: https://nimmio.github.io/tanstack-weight-tracker/
 - Eigene Fotos verschwinden beim Neuladen. Die Link-Vorschau ist englisch und hat kein Bild.
 
 ## Prüfstand
@@ -35,7 +35,7 @@ Unabhängiges Review mit `web-security`: nichts Schweres, drei Funde, alle behob
 
 ## Offen, in dieser Reihenfolge
 
-1. **Demo veröffentlichen** (S), siehe oben. Danach den Link ins README und ins Portfolio.
+1. **Demo nach dem Merge prüfen** (S): Lief `demo.yml` durch, und lädt die Seite? Danach den Link ins README und ins Portfolio.
 2. **Anmeldebremse im Cluster** (S): `TRUSTED_PROXY_HEADER` fehlt dort, deshalb ist die Begrenzung falscher Anmeldungen aus. Der Inhaber hat zugestimmt, das beim nächsten Ausrollen zu ergänzen. Danach prüfen, dass sie greift.
 3. **Abnahme am echten Handy** (S): Skalenband, Foto hochladen, Aufnahmedatum, Bildschirmsperre beim Hochladen.
 4. **Prisma 8** (M): eigener Branch, das Dockerfile muss umgebaut werden.
@@ -50,7 +50,7 @@ Unabhängiges Review mit `web-security`: nichts Schweres, drei Funde, alle behob
 | Demo ohne Server und Datenbank für das Portfolio | Inhaber |
 | Aufnahmedatum automatisch eintragen, mit Hinweis (E12) | Empfehlung des Audits |
 | „Ziel erreicht“ zählt weiter nach dem Tageswert (E13) | Empfehlung des Audits |
-| GitHub Pages als Ort für die Demo | Vorschlag, noch nicht bestätigt |
+| GitHub Pages als Ort für die Demo | Inhaber |
 
 ## Arbeitsweise
 
