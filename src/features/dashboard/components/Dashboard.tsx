@@ -9,8 +9,9 @@ import { PhotoDayDialog } from "#/features/chart/components/PhotoDayDialog";
 import { GoalDialog } from "#/features/goal/components/GoalDialog";
 import { useGoal, useGoals, useStartNewGoal } from "#/features/goal/queries";
 import { usePhotoDays } from "#/features/photos/day-queries";
+import { HeroCard } from "#/features/progress/components/HeroCard";
 import { NextStepsCard } from "#/features/progress/components/NextStepsCard";
-import { StatsCards } from "#/features/progress/components/StatsCards";
+import { SecondaryStats } from "#/features/progress/components/SecondaryStats";
 import { WelcomeCard } from "#/features/progress/components/WelcomeCard";
 import { useSettings, useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
@@ -138,6 +139,7 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 	}
 
 	const entries = weights.data;
+	const hasEntries = entries.length > 0;
 	const goalData = goal.data ?? null;
 	const goalHistory = goals.data ?? [];
 	// Treat an unresolved goal query as "has goal" so the onboarding card does
@@ -203,22 +205,31 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 				<QueryErrorAlert compact onRetry={refetchAll} retrying={isRetrying} />
 			) : null}
 
-			{entries.length === 0 ? (
-				<WelcomeCard />
+			{hasEntries ? (
+				<NextStepsCard
+					entryCount={entries.length}
+					hasGoal={goalResolved ? Boolean(goalData) : true}
+					showHeightStep={sections.showBmi}
+					showReminderStep={emailConfigured}
+					onOpenGoal={() => openGoal()}
+				/>
 			) : (
-				<>
-					<NextStepsCard
-						entryCount={entries.length}
-						hasGoal={goalResolved ? Boolean(goalData) : true}
-						showHeightStep={sections.showBmi}
-						showReminderStep={emailConfigured}
-						onOpenGoal={() => openGoal()}
-					/>
-					<section aria-labelledby="dashboard-stats-heading">
+				<WelcomeCard />
+			)}
+
+			{/* The chart follows the hero card in reading order; large screens place
+			    the secondary stats beside the hero card instead. */}
+			<div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-4">
+				{hasEntries ? (
+					<section
+						aria-labelledby="dashboard-stats-heading"
+						className="flex min-w-0 flex-col lg:col-span-3"
+					>
 						<h2 id="dashboard-stats-heading" className="sr-only">
 							{m.progress()}
 						</h2>
-						<StatsCards
+						<HeroCard
+							className="flex-1"
 							entries={entries}
 							goal={goalData}
 							goalStatus={
@@ -228,40 +239,52 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 							onOpenGoal={openGoal}
 							onMaintainWeight={maintainWeight}
 							maintaining={startNewGoal.isPending}
-							heightCm={
-								sections.showBmi ? (settings.data?.heightCm ?? null) : null
-							}
-							showStreak={sections.showStreak}
 						/>
 					</section>
-				</>
-			)}
+				) : null}
 
-			<section aria-labelledby="dashboard-chart-heading">
-				<h2 id="dashboard-chart-heading" className="sr-only">
-					{m.weight_trend()}
-				</h2>
-				<Card>
-					<CardContent className="space-y-3">
-						<LazyWeightChart
-							entries={entries}
-							photoDays={photoDays.data ?? []}
-							goal={goalData}
-							goals={goalHistory}
-							unit={unit}
-							onPhotoDayClick={setPhotoDay}
-						/>
-						{photoDays.isError && !photoDays.data ? (
-							<QueryErrorAlert
-								compact
-								message={m.photo_days_error()}
-								onRetry={() => void photoDays.refetch()}
-								retrying={photoDays.isFetching}
+				<section
+					aria-labelledby="dashboard-chart-heading"
+					className="min-w-0 lg:col-span-4"
+				>
+					<h2 id="dashboard-chart-heading" className="sr-only">
+						{m.weight_trend()}
+					</h2>
+					<Card>
+						<CardContent className="space-y-3">
+							<LazyWeightChart
+								entries={entries}
+								photoDays={photoDays.data ?? []}
+								goal={goalData}
+								goals={goalHistory}
+								unit={unit}
+								onPhotoDayClick={setPhotoDay}
 							/>
-						) : null}
-					</CardContent>
-				</Card>
-			</section>
+							{photoDays.isError && !photoDays.data ? (
+								<QueryErrorAlert
+									compact
+									message={m.photo_days_error()}
+									onRetry={() => void photoDays.refetch()}
+									retrying={photoDays.isFetching}
+								/>
+							) : null}
+						</CardContent>
+					</Card>
+				</section>
+
+				{hasEntries ? (
+					<SecondaryStats
+						className="lg:col-start-4 lg:row-start-1"
+						entries={entries}
+						goal={goalData}
+						unit={unit}
+						heightCm={
+							sections.showBmi ? (settings.data?.heightCm ?? null) : null
+						}
+						showStreak={sections.showStreak}
+					/>
+				) : null}
+			</div>
 
 			{sections.showWeekSummary ? (
 				<WeekSummaryCard
@@ -272,9 +295,7 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 				/>
 			) : null}
 
-			{entries.length > 0 ? (
-				<RecentEntries entries={entries} unit={unit} />
-			) : null}
+			{hasEntries ? <RecentEntries entries={entries} unit={unit} /> : null}
 
 			<RecentPhotosCard
 				photos={recentPhotos.data?.items ?? []}

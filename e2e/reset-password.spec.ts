@@ -58,7 +58,7 @@ test("resets the password from a reset token", async ({ page }) => {
 	await page.getByLabel("Password", { exact: true }).fill(newPassword);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole("heading", { name: /progress/ })).toBeVisible();
+	await expect(page.getByRole("heading", { name: /^Hi / })).toBeVisible();
 
 	// The old password is no longer accepted.
 	await page.context().clearCookies();

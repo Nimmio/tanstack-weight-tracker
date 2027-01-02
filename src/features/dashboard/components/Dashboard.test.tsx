@@ -138,26 +138,35 @@ vi.mock("#/lib/auth-client", () => ({
 vi.mock("#/features/weights/components/AddWeightButton", () => ({
 	AddWeightButton: () => <button type="button">Add weight</button>,
 }));
-vi.mock("#/features/progress/components/StatsCards", () => ({
-	StatsCards: ({
+vi.mock("#/features/progress/components/HeroCard", () => ({
+	HeroCard: ({
 		goalStatus,
 		onMaintainWeight,
-		heightCm,
-		showStreak,
 	}: {
 		goalStatus: string;
-		heightCm: number | null;
-		showStreak: boolean;
 		onMaintainWeight: (weightKg: number) => void;
 	}) => (
 		<div>
-			<span>Stats cards</span>
+			<span>Hero card</span>
 			<span>Goal status: {goalStatus}</span>
-			{heightCm === null ? null : <span>BMI height</span>}
-			{showStreak ? <span>Streak</span> : null}
 			<button type="button" onClick={() => onMaintainWeight(72)}>
 				Maintain weight
 			</button>
+		</div>
+	),
+}));
+vi.mock("#/features/progress/components/SecondaryStats", () => ({
+	SecondaryStats: ({
+		heightCm,
+		showStreak,
+	}: {
+		heightCm: number | null;
+		showStreak: boolean;
+	}) => (
+		<div>
+			<span>Secondary stats</span>
+			{heightCm === null ? null : <span>BMI height</span>}
+			{showStreak ? <span>Streak</span> : null}
 		</div>
 	),
 }));
@@ -272,7 +281,7 @@ describe("Dashboard", () => {
 		};
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(screen.queryByText("BMI height")).not.toBeInTheDocument();
 		expect(screen.queryByText(/Add your height/)).not.toBeInTheDocument();
 		expect(screen.queryByText("Streak")).not.toBeInTheDocument();
@@ -384,7 +393,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByText("Weight table")).toBeInTheDocument();
 		expect(screen.getByText("Recent photos")).toBeInTheDocument();
@@ -395,6 +404,22 @@ describe("Dashboard", () => {
 		expect(
 			viewAllLinks.some((link) => link.getAttribute("href") === "/history"),
 		).toBe(true);
+	});
+
+	it("puts the chart right after the hero card and before the other stats", async () => {
+		mocks.weights = { ...emptyQuery(), data: [entry] };
+
+		render(<Dashboard />);
+
+		const chart = await screen.findByText("Weight chart");
+		const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+		expect(
+			screen.getByText("Hero card").compareDocumentPosition(chart) & follows,
+		).toBeTruthy();
+		expect(
+			chart.compareDocumentPosition(screen.getByText("Secondary stats")) &
+				follows,
+		).toBeTruthy();
 	});
 
 	it("renders the weight history link in recent entries", async () => {
@@ -419,7 +444,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			"Couldn't load your data.",
@@ -443,7 +468,7 @@ describe("Dashboard", () => {
 			"Couldn't load your data.",
 		);
 		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
-		expect(screen.queryByText("Stats cards")).not.toBeInTheDocument();
+		expect(screen.queryByText("Hero card")).not.toBeInTheDocument();
 	});
 
 	it("keeps loaded entries visible when a background refresh fails", async () => {
@@ -451,7 +476,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(mocks.weights.refetch).toHaveBeenCalledOnce();
@@ -530,7 +555,7 @@ describe("Dashboard", () => {
 
 		render(<Dashboard />);
 
-		expect(screen.getByText("Stats cards")).toBeInTheDocument();
+		expect(screen.getByText("Hero card")).toBeInTheDocument();
 		expect(await screen.findByText("Weight chart")).toBeInTheDocument();
 		expect(screen.getByRole("alert")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
