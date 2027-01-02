@@ -39,7 +39,7 @@
     "@aws-sdk/client-s3": "^3.1200.0",
     "@aws-sdk/s3-request-presigner": "^3.1200.0",
     "@fontsource-variable/fraunces": "^6.0.3",
-    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/manrope": "^6.0.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@t3-oss/env-core": "^0.13.11",
