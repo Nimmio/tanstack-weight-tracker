@@ -236,6 +236,23 @@ uploads that were started but never confirmed. In production, run it from cron
 (for example nightly):
 `ORPHAN_PHOTO_MAX_AGE_HOURS=24 npm run photos:cleanup`.
 
+### Photo uploads
+
+The browser asks the server for a presigned PUT, uploads straight to S3, and
+then asks the server to confirm. Each requested upload takes one of five slots
+and counts towards the storage quota until it is confirmed or 15 minutes have
+passed. When an upload fails or is cancelled before confirming, the browser sends
+its key as `reuseKey` with the next request, and the server renews that slot
+instead of using another one. After a page reload the key is forgotten and the
+slot expires by itself.
+
+Uploads have no total time limit. They stop after 30 seconds without progress, or
+60 seconds after the last byte without an answer. Requesting and confirming stop
+after 30 seconds.
+
+On confirmation the server checks type and size, copies the object to a new key
+that no upload URL can reach, and checks the size of the copy again.
+
 ### Photo thumbnails
 
 When an upload is confirmed, the server renders a WebP thumbnail (at most

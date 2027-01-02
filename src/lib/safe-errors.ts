@@ -3,6 +3,7 @@ import type { WeightUnit } from "#/features/settings/schemas";
 import { m } from "#/paraglide/messages";
 import { isAppError } from "./errors";
 import { logError } from "./logging";
+import type { UploadError } from "./upload";
 import { localizeKnownMessage } from "./validation";
 
 /**
@@ -28,6 +29,22 @@ export const safeErrors = createMiddleware({ type: "function" }).server(
 const NETWORK_ERROR = /Failed to fetch|NetworkError|Load failed/;
 
 /**
+ * Checks for an upload that never reached the storage. Compares the name, like
+ * `isAppError`, so the upload code is not loaded here.
+ *
+ * @param error - Any caught error.
+ * @returns True when the connection failed or the upload took too long.
+ */
+function isLostUpload(error: unknown): error is UploadError {
+	return (
+		error instanceof Error &&
+		error.name === "UploadError" &&
+		"reason" in error &&
+		error.reason !== "rejected"
+	);
+}
+
+/**
  * Explains a caught error in the app language, only when its cause is known and
  * safe to show. Raw server text is never returned.
  *
@@ -39,7 +56,10 @@ export function safeErrorReason(
 	error: unknown,
 	unit?: WeightUnit,
 ): string | null {
-	if (error instanceof TypeError && NETWORK_ERROR.test(error.message)) {
+	if (
+		isLostUpload(error) ||
+		(error instanceof TypeError && NETWORK_ERROR.test(error.message))
+	) {
 		return m.auth_error_network();
 	}
 	if (!isAppError(error)) return null;

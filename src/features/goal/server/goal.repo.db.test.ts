@@ -126,6 +126,28 @@ describe("goal repository", () => {
 		).rejects.toThrow();
 	});
 
+	it.each([
+		["saving", upsertGoalForUser],
+		["starting a new phase", completeGoalAndStartNew],
+	])("handles several requests %s at the same time", async (_name, save) => {
+		await prisma.$executeRawUnsafe(
+			`CREATE UNIQUE INDEX IF NOT EXISTS "goal_one_active_per_user" ON "goal"("userId") WHERE "status" = 'ACTIVE'`,
+		);
+		const user = await createTestUser();
+
+		const outcomes = await Promise.allSettled(
+			Array.from({ length: 6 }, (_, index) =>
+				save(user.id, { ...goal, targetWeightKg: 60 + index }),
+			),
+		);
+
+		expect(outcomes.map((outcome) => outcome.status)).toEqual(
+			Array.from({ length: 6 }, () => "fulfilled"),
+		);
+		const goals = await listGoalsForUser(user.id);
+		expect(goals.filter((item) => item.status === "ACTIVE")).toHaveLength(1);
+	});
+
 	it("ends the active goal, keeps it in the history and allows a new one", async () => {
 		const user = await createTestUser();
 		const first = await upsertGoalForUser(user.id, goal);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "#/lib/errors";
+import { UploadError } from "#/lib/upload";
 import type { Backup } from "./backup-schema";
 import { restorePhotos } from "./restore-photos";
 
@@ -81,7 +82,9 @@ describe("restorePhotos", () => {
 		new AppError("Storage limit reached", "CONFLICT"),
 		new AppError("Too many uploads. Try again later.", "TOO_MANY_REQUESTS"),
 		new AppError("Not found", "NOT_FOUND"),
-		new Error("Upload failed"),
+		new UploadError("network", "Upload failed"),
+		new UploadError("timeout", "Upload timed out"),
+		new UploadError("rejected", "Upload failed (403)"),
 	])("stops when the next photo would fail too: %s", async (error) => {
 		mocks.storePhoto.mockResolvedValueOnce({}).mockRejectedValueOnce(error);
 		expect(await restorePhotos(archive, backup, missing, vi.fn())).toEqual({

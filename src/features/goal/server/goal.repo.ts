@@ -1,4 +1,5 @@
 import { prisma } from "#/db";
+import { lockUserForWrite } from "#/features/weights/server/weights.repo";
 import type { GoalType, UpsertGoalInput } from "../schemas";
 
 export type GoalStatus = "ACTIVE" | "DONE";
@@ -121,6 +122,8 @@ export async function upsertGoalForUser(
 ): Promise<GoalDto> {
 	const data = goalData(input);
 	return prisma.$transaction(async (tx) => {
+		// Requests running side by side would each create an active goal.
+		await lockUserForWrite(tx, userId);
 		const active = await tx.goal.findFirst({
 			where: { userId, status: "ACTIVE" },
 		});
@@ -152,6 +155,8 @@ export async function completeGoalAndStartNew(
 ): Promise<GoalDto> {
 	const data = goalData(input);
 	return prisma.$transaction(async (tx) => {
+		// Requests running side by side would each create an active goal.
+		await lockUserForWrite(tx, userId);
 		await tx.goal.updateMany({
 			where: { userId, status: "ACTIVE" },
 			data: { status: "DONE", endedAt: new Date() },

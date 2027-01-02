@@ -92,8 +92,12 @@ export function AddPhotoDialog({ open, onOpenChange }: AddPhotoDialogProps) {
 				});
 
 				setStatus("uploading");
-				await uploadFileToS3(uploadTarget.url, compressed, (value) => {
-					setProgress(Math.round(((index + value / 100) / batch.length) * 100));
+				await uploadFileToS3(uploadTarget.url, compressed, {
+					onProgress: (value) => {
+						setProgress(
+							Math.round(((index + value / 100) / batch.length) * 100),
+						);
+					},
 				});
 
 				setStatus("saving");

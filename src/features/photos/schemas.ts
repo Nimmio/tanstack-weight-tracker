@@ -20,6 +20,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Optional short note on a photo. */
 export const photoNoteSchema = z.string().trim().max(200, "Note is too long");
 
+/** Object key in the exact shape the server generates. */
+const photoKeySchema = z
+	.string()
+	.min(1)
+	.refine((key) => PHOTO_KEY_PATTERN.test(key), "Unexpected photo key");
+
 /** Client request for a presigned upload. */
 export const requestUploadSchema = z.object({
 	contentType: photoContentTypeSchema,
@@ -28,14 +34,13 @@ export const requestUploadSchema = z.object({
 		.int()
 		.positive()
 		.max(MAX_PHOTO_BYTES, "Photo must be 10 MB or smaller"),
+	/** Key of an earlier upload that was never confirmed. */
+	reuseKey: photoKeySchema.optional(),
 });
 
 /** Confirmation sent after the browser uploads directly to S3. */
 export const confirmUploadSchema = z.object({
-	key: z
-		.string()
-		.min(1)
-		.refine((key) => PHOTO_KEY_PATTERN.test(key), "Unexpected photo key"),
+	key: photoKeySchema,
 	takenOn: entryDateSchema,
 	contentType: photoContentTypeSchema,
 	sizeBytes: z.number().int().positive().max(MAX_PHOTO_BYTES),

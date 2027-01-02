@@ -65,42 +65,66 @@ export function assertUploadQuota(
 }
 
 /**
- * Re-checks the quota and inserts the pending upload inside one transaction so
- * two concurrent upload requests cannot both pass a stale quota check.
+ * Reserves an upload slot within the quota, all in one transaction so two
+ * concurrent requests cannot both pass a stale quota check.
+ *
+ * With `reuseKey`, an open slot of the same user and image type is renewed
+ * instead of taking another one. Any other key is silently ignored, so the
+ * answer never tells whether a key exists.
  *
  * @param userId - The authenticated user's ID.
- * @param input - Object key, type, size, and expiry.
+ * @param input - New object key, type, size, expiry, and the key to reuse.
  * @param limits - Per-user limits.
+ * @returns The reserved key: `reuseKey` when its slot was renewed, else `s3Key`.
  * @throws {AppError} With code `CONFLICT` when a limit is reached.
  */
-export async function createPendingUploadWithinQuota(
+export async function reservePendingUpload(
 	userId: string,
-	input: PendingUploadInput,
+	{ reuseKey, ...input }: PendingUploadInput & { reuseKey?: string },
 	limits: UploadQuotaLimits,
-): Promise<void> {
+): Promise<string> {
 	const now = new Date(Date.now());
-	await prisma.$transaction(async (tx) => {
+	return prisma.$transaction(async (tx) => {
 		// Serialize concurrent quota reservations for the same user by locking
 		// the user row; aggregates alone would not stop two transactions from
 		// reading the same usage snapshot and both inserting.
 		await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+
+		// Renewed before the quota check, which undoes it when it throws. This
+		// way a confirmation running meanwhile cannot remove the row in between.
+		const renewed = reuseKey
+			? await tx.pendingUpload.updateMany({
+					where: {
+						userId,
+						s3Key: reuseKey,
+						contentType: input.contentType,
+						expiresAt: { gte: now },
+					},
+					data: { sizeBytes: input.sizeBytes, expiresAt: input.expiresAt },
+				})
+			: { count: 0 };
+		const key = reuseKey && renewed.count === 1 ? reuseKey : input.s3Key;
+
 		const photos = await tx.photo.aggregate({
 			where: { userId },
 			_count: { _all: true },
 			_sum: { sizeBytes: true },
 		});
-		const pending = await tx.pendingUpload.aggregate({
-			where: { userId, expiresAt: { gte: now } },
+		const others = await tx.pendingUpload.aggregate({
+			where: { userId, expiresAt: { gte: now }, s3Key: { not: key } },
 			_count: { _all: true },
 			_sum: { sizeBytes: true },
 		});
 		assertUploadQuota(
 			{ count: photos._count._all, bytes: photos._sum.sizeBytes ?? 0 },
-			{ count: pending._count._all, bytes: pending._sum.sizeBytes ?? 0 },
+			{ count: others._count._all, bytes: others._sum.sizeBytes ?? 0 },
 			input.sizeBytes,
 			limits,
 		);
-		await tx.pendingUpload.create({ data: { userId, ...input } });
+		if (key === input.s3Key) {
+			await tx.pendingUpload.create({ data: { userId, ...input } });
+		}
+		return key;
 	});
 }
 

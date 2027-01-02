@@ -290,6 +290,50 @@ describe("presigning", () => {
 		});
 	});
 
+	it("signs a reserved key again instead of a new one", async () => {
+		const key = "users/user-a/photos/11111111-1111-4111-8111-111111111111.jpg";
+
+		const result = await presignPut(
+			"user-a",
+			{ contentType: "image/jpeg", sizeBytes: 2000 },
+			key,
+		);
+
+		expect(result.key).toBe(key);
+		expect(mocks.getSignedUrl.mock.calls[0][1].input).toMatchObject({
+			Key: key,
+			ContentLength: 2000,
+		});
+	});
+
+	it.each([
+		[
+			"another user's key",
+			"users/user-b/photos/11111111-1111-4111-8111-111111111111.jpg",
+		],
+		[
+			"a thumbnail",
+			"users/user-a/photos/11111111-1111-4111-8111-111111111111.thumb.webp",
+		],
+		[
+			"another image type",
+			"users/user-a/photos/11111111-1111-4111-8111-111111111111.png",
+		],
+		["a malformed key", "users/user-a/photos/x.jpg"],
+	])("refuses to sign a PUT for %s", async (_name, key) => {
+		await expect(
+			presignPut(
+				"user-a",
+				{
+					contentType: key.endsWith(".webp") ? "image/webp" : "image/jpeg",
+					sizeBytes: 1000,
+				},
+				key,
+			),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+		expect(mocks.getSignedUrl).not.toHaveBeenCalled();
+	});
+
 	it("refuses to sign a GET for another user's key", async () => {
 		await expect(
 			presignGet("user-b", "users/user-a/photos/x.jpg", "image/jpeg"),
