@@ -25,19 +25,17 @@ type NextStepsCardProps = {
 	showHeightStep?: boolean;
 	/** Whether to suggest reminders, which need a server that can send email. */
 	showReminderStep?: boolean;
-	/** Opens the goal dialog. */
-	onOpenGoal: () => void;
 };
 
 /**
- * Post-first-entry onboarding card. Visible while the user has 1-3 entries and
- * no goal; dismissal is persisted locally and SSR-safe.
+ * Post-first-entry onboarding card. Visible while the user has 1-3 entries, no
+ * goal, and a step left; dismissal is persisted locally and SSR-safe. Setting a
+ * goal is offered by the hero card.
  *
  * @param props.entryCount - Current number of weight entries.
  * @param props.hasGoal - Whether a goal exists.
  * @param props.showHeightStep - Whether to suggest adding the height.
  * @param props.showReminderStep - Whether to suggest email reminders.
- * @param props.onOpenGoal - Opens the goal dialog from the dashboard.
  * @returns The next-steps card, or null when hidden.
  */
 export function NextStepsCard({
@@ -45,13 +43,13 @@ export function NextStepsCard({
 	hasGoal,
 	showHeightStep = true,
 	showReminderStep = true,
-	onOpenGoal,
 }: NextStepsCardProps) {
 	const dismissed = useNextStepsDismissed();
 
 	if (
 		dismissed ||
 		hasGoal ||
+		(!showHeightStep && !showReminderStep) ||
 		entryCount === 0 ||
 		entryCount > MAX_ONBOARDING_ENTRIES
 	) {
@@ -82,17 +80,6 @@ export function NextStepsCard({
 					{m.next_steps_description()}
 				</p>
 				<ul className="space-y-2 text-sm">
-					<li className="flex flex-wrap items-center justify-between gap-2">
-						<span>{m.next_steps_goal()}</span>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={onOpenGoal}
-						>
-							{m.set_goal()}
-						</Button>
-					</li>
 					{showHeightStep ? (
 						<li className="flex flex-wrap items-center justify-between gap-2">
 							<span>{m.next_steps_height()}</span>

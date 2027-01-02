@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { DatePickerField } from "#/components/DatePickerField";
 import { PhotoPicker } from "#/components/PhotoPicker";
+import { SignInLink } from "#/components/SignInLink";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -104,6 +105,8 @@ export function WeightForm({
 	const [weightError, setWeightError] = useState<string | null>(null);
 	const [dateError, setDateError] = useState<string | null>(null);
 	const [generalError, setGeneralError] = useState<string | null>(null);
+	// Kept besides its message, to offer a new login after an expired session.
+	const [saveError, setSaveError] = useState<unknown>(null);
 	const [photoFiles, setPhotoFiles] = useState<File[]>([]);
 	const initialWeight = useRef(weight);
 	const extrasRef = useRef<HTMLDivElement>(null);
@@ -184,6 +187,7 @@ export function WeightForm({
 		setWeightError(null);
 		setDateError(null);
 		setGeneralError(null);
+		setSaveError(null);
 
 		const numericWeight = parseDecimalInput(weight);
 		if (numericWeight === null) {
@@ -248,6 +252,7 @@ export function WeightForm({
 		try {
 			await onSubmit({ ...parsed.data, photoFile: photoFiles[0] });
 		} catch (submitError) {
+			setSaveError(submitError);
 			setGeneralError(toSafeErrorMessage(submitError, m.unable_save(), unit));
 		}
 	};
@@ -447,9 +452,12 @@ export function WeightForm({
 				</div>
 
 				{generalError ? (
-					<p role="alert" className="text-sm text-destructive">
-						{generalError}
-					</p>
+					<div>
+						<p role="alert" className="text-sm text-destructive">
+							{generalError}
+						</p>
+						<SignInLink error={saveError} />
+					</div>
 				) : null}
 			</div>
 

@@ -1,5 +1,5 @@
 import { Columns2 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "#/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { QueryErrorAlert } from "#/features/dashboard/components/QueryErrorAlert";
+import type { WeightPoint } from "#/features/progress/calc";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
@@ -28,6 +29,7 @@ import { formatWeight, toDisplay, unitSymbol } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { isPhotoNotFoundError } from "../hooks/photo-not-found";
 import { usePhotoUrlRecovery } from "../hooks/use-photo-url-recovery";
+import { nearestWeight } from "../nearest-weight";
 import { usePhoto, usePhotoPickerOptions } from "../queries";
 import type { PhotoAngle } from "../schemas";
 import { photoOptionLabel } from "./photo-labels";
@@ -92,7 +94,7 @@ export function resolveComparePair(
 
 type PhotoMetaProps = {
 	date: string;
-	weightKg: number | undefined;
+	weight: WeightPoint | null;
 	unit: WeightUnit;
 };
 
@@ -100,21 +102,29 @@ type PhotoMetaProps = {
  * Caption under a compared photo with the date and the matching weight.
  *
  * @param props.date - The photo's plain date.
- * @param props.weightKg - The weight entry on that date, if one exists.
+ * @param props.weight - The closest weight entry, if one is near enough. Its
+ *   date is named when it differs from the photo's.
  * @param props.unit - The display unit.
  * @returns The photo metadata lines.
  */
-function PhotoMeta({ date, weightKg, unit }: PhotoMetaProps) {
+function PhotoMeta({ date, weight, unit }: PhotoMetaProps) {
 	return (
 		<div className="space-y-1 text-center text-sm">
 			<p className="font-medium">{formatDate(date, "medium")}</p>
-			{weightKg === undefined ? (
+			{weight === null ? (
 				<p className="text-muted-foreground" title={m.compare_no_weight_hint()}>
 					<span aria-hidden="true">—</span>
 					<span className="sr-only">{m.compare_no_weight_hint()}</span>
 				</p>
 			) : (
-				<p className="text-muted-foreground">{formatWeight(weightKg, unit)}</p>
+				<p className="text-muted-foreground">
+					{weight.date === date
+						? formatWeight(weight.weightKg, unit)
+						: m.compare_weight_on({
+								weight: formatWeight(weight.weightKg, unit),
+								date: formatDate(weight.date, "medium"),
+							})}
+				</p>
 			)}
 		</div>
 	);
@@ -233,11 +243,6 @@ export function PhotoCompare() {
 		if (isPhotoMissing) void refetchOptions();
 	}, [isPhotoMissing, refetchOptions]);
 
-	const weightsByDate = useMemo(
-		() => new Map(entries.map((entry) => [entry.date, entry.weightKg])),
-		[entries],
-	);
-
 	const left = photos.find((photo) => photo.id === leftId);
 	const right = photos.find((photo) => photo.id === rightId);
 	// After a failed load the dialog opens anyway and offers a retry.
@@ -247,11 +252,11 @@ export function PhotoCompare() {
 		leftPhoto.data && rightPhoto.data && !isPhotoMissing,
 	);
 
-	const leftWeightKg = left ? weightsByDate.get(left.takenOn) : undefined;
-	const rightWeightKg = right ? weightsByDate.get(right.takenOn) : undefined;
+	const leftWeight = left ? nearestWeight(entries, left.takenOn) : null;
+	const rightWeight = right ? nearestWeight(entries, right.takenOn) : null;
 	const deltaKg =
-		leftWeightKg !== undefined && rightWeightKg !== undefined
-			? rightWeightKg - leftWeightKg
+		leftWeight && rightWeight
+			? rightWeight.weightKg - leftWeight.weightKg
 			: null;
 	const dayCount =
 		left && right
@@ -387,7 +392,7 @@ export function PhotoCompare() {
 										</ComparePhotoState>
 										<PhotoMeta
 											date={left.takenOn}
-											weightKg={leftWeightKg}
+											weight={leftWeight}
 											unit={unit}
 										/>
 									</>
@@ -412,7 +417,7 @@ export function PhotoCompare() {
 										</ComparePhotoState>
 										<PhotoMeta
 											date={right.takenOn}
-											weightKg={rightWeightKg}
+											weight={rightWeight}
 											unit={unit}
 										/>
 									</>
@@ -468,7 +473,7 @@ export function PhotoCompare() {
 									{left ? (
 										<PhotoMeta
 											date={left.takenOn}
-											weightKg={leftWeightKg}
+											weight={leftWeight}
 											unit={unit}
 										/>
 									) : null}
@@ -482,7 +487,7 @@ export function PhotoCompare() {
 									{right ? (
 										<PhotoMeta
 											date={right.takenOn}
-											weightKg={rightWeightKg}
+											weight={rightWeight}
 											unit={unit}
 										/>
 									) : null}

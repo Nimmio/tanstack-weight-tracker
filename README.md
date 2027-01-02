@@ -174,6 +174,25 @@ only.
   not supported. Without a connection the app shows only the offline fallback
   page; all data requires the server.
 
+## Demo
+
+`npm run build:demo` builds the app as static files into `dist-demo/`. They run
+in any folder of any static host, without a server, database, or storage. The
+visitor gets a sample person with generated data; changes stay in
+`sessionStorage` of the browser tab, and uploaded photos only until the next
+reload.
+
+`vite.demo.config.ts` uses the normal routes and components. A file in
+`src/demo/overrides/` replaces the file with the same path in `src/`, mainly the
+server functions. The overrides are typed against the originals, and a unit test
+fails when a server function has no counterpart. The build stops when server code
+would end up in the demo. Page addresses are behind a `#`, and the language comes
+from the browser instead of the address. There is no service worker.
+
+To publish it on GitHub Pages, set the Pages source to "GitHub Actions" and the
+repository variable `DEMO_PAGES` to `true`. `.github/workflows/demo.yml` then
+deploys every push to `main`.
+
 ## Admin recovery
 
 This is the fallback when no outbound email provider is configured, or when a
@@ -204,6 +223,9 @@ the host:
 ```bash
 npm run dev             # Vite dev server
 npm run build           # production build
+npm run dev:demo        # demo without a server on port 3100
+npm run build:demo      # demo as static files in dist-demo/
+npm run test:demo       # smoke test of the built demo
 npm run check           # Biome lint + format check
 npm test                # unit, component, and integration tests
 npm run test:watch      # Vitest watch mode
@@ -235,6 +257,23 @@ hours and are not referenced by a `photo` row as original or thumbnail, covering
 uploads that were started but never confirmed. In production, run it from cron
 (for example nightly):
 `ORPHAN_PHOTO_MAX_AGE_HOURS=24 npm run photos:cleanup`.
+
+### Photo uploads
+
+The browser asks the server for a presigned PUT, uploads straight to S3, and
+then asks the server to confirm. Each requested upload takes one of five slots
+and counts towards the storage quota until it is confirmed or 15 minutes have
+passed. When an upload fails or is cancelled before confirming, the browser sends
+its key as `reuseKey` with the next request, and the server renews that slot
+instead of using another one. After a page reload the key is forgotten and the
+slot expires by itself.
+
+Uploads have no total time limit. They stop after 30 seconds without progress, or
+60 seconds after the last byte without an answer. Requesting and confirming stop
+after 30 seconds.
+
+On confirmation the server checks type and size, copies the object to a new key
+that no upload URL can reach, and checks the size of the copy again.
 
 ### Photo thumbnails
 

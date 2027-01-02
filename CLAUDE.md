@@ -18,6 +18,7 @@ Garage (S3) für Fotos, Paraglide (en/de), Vitest, Playwright, Biome. Architektu
 | E2E | `npm run test:e2e` |
 | Texte neu kompilieren | `npm run i18n:compile` |
 | Produktions-Build | `npm run build` |
+| Demo ohne Server: Port 3100, Build nach `dist-demo/`, Test | `npm run dev:demo`, `build:demo`, `test:demo` |
 
 Vor einem Commit: `check`, `typecheck` und `test:unit`. Bei Serveränderungen auch `test:db`, bei Abläufen auch `test:e2e`.
 
@@ -30,6 +31,7 @@ Vor einem Commit: `check`, `typecheck` und `test:unit`. Bei Serveränderungen au
 - **Gewichte** intern immer in kg; lb nur bei Ein- und Ausgabe (`#/lib/units`). Datumswerte über `#/lib/dates`.
   Zahleneingaben mit Komma und Punkt über `#/lib/decimal-input`.
 - **Serverfunktionen:** `requireUser()`, `.middleware([safeErrors])`, `.validator(zod)` und ein Eintrag in `src/lib/server-fns.auth.test.ts`.
+  Dazu ein Gegenstück für die Demo in `src/demo/overrides/` unter demselben Pfad.
 - **Fehler anzeigen:** `toSafeErrorMessage(error, fallback)`, nie `error.message` direkt.
 - **Migrationen:** veröffentlichte nie ändern. Der letzte Zeitstempel ist `20270105000000`, neue müssen danach liegen.
 - **Commits:** Conventional Commits auf einem Feature-Branch. Pushen, PR und `main` nur auf ausdrücklichen Wunsch.
@@ -54,7 +56,7 @@ Vor einem Commit: `check`, `typecheck` und `test:unit`. Bei Serveränderungen au
 - Ohne den Adapter in `src/lib/app-error-adapter.ts` verlieren Serverfehler ihren Code. Unit-Tests merken das nicht, nur ein echter Aufruf.
 - Better Auth gibt HTTP-Fehler als `{ error }` zurück und wirft nur bei Netzwerkfehlern. Beides behandeln.
 - Nach neuen Dateien wie `src/start.ts` oder Änderungen an `vite.config.ts` den Dev-Server neu starten.
-- Build und Vitest nie gleichzeitig starten: Der Build schreibt `src/paraglide/` neu, dann fehlen den Tests die Texte (`virtual:paraglide/…`).
+- Build und Vitest nie gleichzeitig starten: Der Build schreibt `src/paraglide/` neu, dann fehlen den Tests die Texte (`virtual:paraglide/…`). Nach einem Build vor den Tests `npm run i18n:compile`.
 - Das runde Symbol unten rechts ist das TanStack-Entwicklerwerkzeug und fehlt in Produktion.
 - E2E-Tests erwarten Englisch (Browsersprache `en-US`) und legen Testkonten in der lokalen Datenbank an.
 

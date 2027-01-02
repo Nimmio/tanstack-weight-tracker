@@ -77,12 +77,12 @@ export function WeightTooltipContent({
 				<p className="font-medium">{formatDate(datum.date, "long")}</p>
 			) : null}
 			{weight !== null ? (
-				<p className="font-mono font-medium tabular-nums text-foreground">
+				<p className="font-medium tabular-nums text-foreground">
 					{`${formatNumber(weight)}${unit ? ` ${unit}` : ""}`}
 				</p>
 			) : null}
 			{showAverage && average !== null ? (
-				<p className="font-mono tabular-nums text-muted-foreground">
+				<p className="tabular-nums text-muted-foreground">
 					{m.chart_average_tooltip({
 						value: formatNumber(average),
 						unit: unit ?? "",

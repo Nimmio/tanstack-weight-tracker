@@ -12,13 +12,18 @@
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
+			"**/vite.demo.config.ts",
 			"**/vitest.config.ts",
 			"**/playwright.config.ts",
+			"**/playwright.demo.config.ts",
 			"**/e2e/**/*",
+			"**/e2e-demo/**/*",
+			"!**/dist-demo",
 			"!**/src/routeTree.gen.ts",
 			"!**/src/paraglide",
 			"!**/src/generated",
-			"!**/src/styles.css"
+			"!**/src/styles.css",
+			"!**/src/demo/demo.css"
 		]
 	},
 	"formatter": {

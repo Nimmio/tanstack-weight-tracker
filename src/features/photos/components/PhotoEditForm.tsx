@@ -77,8 +77,12 @@ export function PhotoEditForm({
 					aria-label={m.photo_angle_label()}
 					className="flex flex-wrap gap-1"
 				>
-					<ToggleGroupItem value="NONE" className="min-h-10">
-						{m.photo_angle_untagged()}
+					<ToggleGroupItem
+						value="NONE"
+						aria-label={m.photo_angle_untagged()}
+						className="min-h-10"
+					>
+						{m.photo_angle_none_short()}
 					</ToggleGroupItem>
 					<ToggleGroupItem value="FRONT" className="min-h-10">
 						{m.photo_angle_front()}

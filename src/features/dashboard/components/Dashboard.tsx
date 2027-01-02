@@ -189,16 +189,19 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 				<h1 className="display-title text-3xl font-bold text-foreground">
 					{greeting ? m.greeting({ name: greeting }) : m.your_progress()}
 				</h1>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					disabled={!goalResolved}
-					onClick={() => openGoal()}
-				>
-					<Target className="size-4" aria-hidden="true" />
-					{goalData ? m.edit_goal() : goalResolved ? m.set_goal() : m.goal()}
-				</Button>
+				{/* With a weight, the goal button lives in the hero card. */}
+				{hasEntries ? null : (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={!goalResolved}
+						onClick={() => openGoal()}
+					>
+						<Target className="size-4" aria-hidden="true" />
+						{goalData ? m.edit_goal() : goalResolved ? m.set_goal() : m.goal()}
+					</Button>
+				)}
 			</div>
 
 			{inlineError ? (
@@ -211,7 +214,6 @@ export function Dashboard({ emailConfigured = false }: DashboardProps) {
 					hasGoal={goalResolved ? Boolean(goalData) : true}
 					showHeightStep={sections.showBmi}
 					showReminderStep={emailConfigured}
-					onOpenGoal={() => openGoal()}
 				/>
 			) : (
 				<WelcomeCard />

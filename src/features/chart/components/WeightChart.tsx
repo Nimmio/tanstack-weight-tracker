@@ -1,6 +1,6 @@
 import { LineChart as LineChartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Line, LineChart, ReferenceLine } from "recharts";
+import { DefaultZIndexes, Line, LineChart, ReferenceLine } from "recharts";
 import { Button } from "#/components/ui/button";
 import { ChartContainer, ChartTooltip } from "#/components/ui/chart";
 import { Switch } from "#/components/ui/switch";
@@ -296,7 +296,7 @@ export function WeightChart({
 									stroke="var(--color-weight)"
 									strokeWidth={2}
 									strokeOpacity={dense ? DENSE_OPACITY : 1}
-									isAnimationActive={!prefersReducedMotion}
+									isAnimationActive={false}
 									dot={(props) => renderDot(key, props)}
 								/>
 							))}
@@ -308,7 +308,9 @@ export function WeightChart({
 									strokeWidth={3}
 									dot={false}
 									activeDot={false}
-									isAnimationActive={!prefersReducedMotion}
+									isAnimationActive={false}
+									// Line segments that appear later would otherwise cover it.
+									zIndex={DefaultZIndexes.line + 1}
 								/>
 							) : null}
 						</LineChart>

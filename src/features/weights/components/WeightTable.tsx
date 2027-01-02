@@ -41,12 +41,11 @@ import {
 } from "#/components/ui/tooltip";
 import { photosKeys } from "#/features/photos/queries";
 import { relinkPhotos } from "#/features/photos/server/photos";
-import { uploadPhotoFile } from "#/features/photos/upload-photo";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useFocusReturn } from "#/hooks/use-focus-return";
 import { authClient } from "#/lib/auth-client";
 import { formatDate } from "#/lib/format";
-import { safeErrorReason, toSafeErrorMessage } from "#/lib/safe-errors";
+import { toSafeErrorMessage } from "#/lib/safe-errors";
 import { formatWeight } from "#/lib/units";
 import { m } from "#/paraglide/messages";
 import { usePhotosByEntry } from "../hooks/usePhotosByEntry";
@@ -58,6 +57,7 @@ import {
 	useWeights,
 } from "../queries";
 import type { WeightEntryDto } from "../server/weights.repo";
+import { uploadEntryPhoto } from "../upload-entry-photo";
 import { WeightForm } from "./WeightForm";
 import { WeightTableChange } from "./WeightTableChange";
 
@@ -473,25 +473,21 @@ export function WeightTable({ entries, unit, changes }: WeightTableProps) {
 									current?.id === editing.id ? null : current,
 								);
 								if (photoFile) {
-									try {
-										await uploadPhotoFile({
+									const userId = session?.user.id;
+									void uploadEntryPhoto(
+										{
 											file: photoFile,
 											takenOn: entryValues.date,
 											weightEntryId: updated.id,
-										});
-										if (session?.user.id) {
-											await queryClient.invalidateQueries({
-												queryKey: photosKeys.list(session.user.id),
-											});
-										}
-									} catch (error) {
-										const reason = safeErrorReason(error);
-										toast.error(
-											reason
-												? m.entry_photo_failed({ message: reason })
-												: m.entry_photo_failed_generic(),
-										);
-									}
+										},
+										async () => {
+											if (userId) {
+												await queryClient.invalidateQueries({
+													queryKey: photosKeys.list(userId),
+												});
+											}
+										},
+									);
 								}
 							}}
 						/>

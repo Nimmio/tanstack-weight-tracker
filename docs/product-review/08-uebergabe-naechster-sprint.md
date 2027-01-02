@@ -1,5 +1,7 @@
 # Übergabe an den nächsten Sprint
 
+**Abgelöst durch `11-uebergabe-sprint-3.md`.** Die offene Liste hier ist nicht mehr aktuell.
+
 Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“, „Updates“ und „Fotos wiederherstellen“ sind als `v0.6.0` veröffentlicht und laufen im Cluster. Danach auf `fix/font-csp`: Kleine Schriftdateien werden nicht mehr ins CSS eingebettet, weil die Sicherheitsrichtlinie das blockiert.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.

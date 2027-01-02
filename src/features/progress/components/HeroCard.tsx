@@ -1,4 +1,4 @@
-import { Check, Scale } from "lucide-react";
+import { Check, Scale, Target } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
@@ -229,26 +229,28 @@ export function HeroCard({
 	return (
 		<Card className={className}>
 			<CardContent className="flex flex-1 flex-col justify-between gap-5">
-				<div className="flex flex-col gap-x-8 gap-y-2 sm:flex-row sm:items-end">
-					<div>
-						<p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-							<Scale className="size-4" aria-hidden="true" />
-							{m.current_weight()}
-						</p>
+				{/* Below 390 px the button only shares the label's row, which leaves
+				    the weight the full width. */}
+				<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+					<p className="flex items-center gap-2 self-start text-sm font-medium text-muted-foreground sm:col-span-2">
+						<Scale className="size-4 shrink-0" aria-hidden="true" />
+						{m.current_weight()}
+					</p>
+					<div className="col-span-2 row-start-2 mt-2 min-[390px]:col-span-1 sm:col-start-1">
 						{latest ? (
-							<p className="mt-2 text-5xl leading-none font-semibold tabular-nums lg:text-6xl">
+							<p className="text-5xl leading-none font-semibold tabular-nums lg:text-6xl">
 								{formatNumber(toDisplay(latest.weightKg, unit))}
 								<span className="ml-1.5 text-base font-normal text-muted-foreground">
 									{unitSymbol(unit)}
 								</span>
 							</p>
 						) : (
-							<p className="mt-2 font-medium text-muted-foreground">
+							<p className="font-medium text-muted-foreground">
 								{m.add_first_weight()}
 							</p>
 						)}
 					</div>
-					<div className="space-y-0.5 text-sm text-muted-foreground">
+					<div className="col-span-2 mt-2 space-y-0.5 text-sm text-muted-foreground sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:ml-6 sm:self-end">
 						{changeMagnitude === 0 ? null : (
 							<p>
 								{m.since_previous({
@@ -263,6 +265,19 @@ export function HeroCard({
 							<p>{m.hero_as_of({ date: formatDate(latest.date) })}</p>
 						) : null}
 					</div>
+					{/* Last in the DOM, so the weight is read before the action. */}
+					{goal && latest ? (
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="col-start-2 row-start-1 self-start min-[390px]:row-end-3 sm:col-start-3"
+							onClick={() => onOpenGoal()}
+						>
+							<Target className="size-4" aria-hidden="true" />
+							{m.edit_goal()}
+						</Button>
+					) : null}
 				</div>
 				{status}
 			</CardContent>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { overwriteGetLocale } from "#/paraglide/runtime";
@@ -329,7 +329,7 @@ describe("WeightChart", () => {
 		).toBeInTheDocument();
 	});
 
-	it("draws a moving average line when there are enough recent points", () => {
+	it("draws a moving average line when there are enough recent points", async () => {
 		const { container } = render(
 			<WeightChart
 				entries={averageEntries}
@@ -340,7 +340,12 @@ describe("WeightChart", () => {
 		);
 		fireEvent.click(screen.getByRole("radio", { name: "All" }));
 
-		expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(2);
+		// The raised average sits in a chart layer that mounts a frame later.
+		await waitFor(() =>
+			expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(
+				2,
+			),
+		);
 		expect(screen.getByRole("switch", { name: "7-day average" })).toBeChecked();
 	});
 
@@ -401,38 +406,93 @@ describe("WeightChart", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("disables line animation when reduced motion is preferred", () => {
-		const originalMatchMedia = window.matchMedia;
-		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-			matches: query.includes("prefers-reduced-motion"),
-			media: query,
-			onchange: null,
-			addListener: vi.fn(),
-			removeListener: vi.fn(),
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-			dispatchEvent: vi.fn(),
-		}));
+	it("draws the lines at once, without an entry animation", async () => {
+		const { container } = render(
+			<WeightChart
+				entries={averageEntries}
+				photoDays={[]}
+				goal={null}
+				unit="KG"
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
 
+		await waitFor(() =>
+			expect(container.querySelectorAll(".recharts-line-curve")).toHaveLength(
+				2,
+			),
+		);
+		const curves = container.querySelectorAll(".recharts-line-curve");
+		for (const curve of curves) {
+			expect(curve.getAttribute("stroke-dasharray")).toBeNull();
+		}
+	});
+
+	it("keeps the average on top when older segments appear", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-15T12:00Z") });
 		try {
 			const { container } = render(
 				<WeightChart
-					entries={averageEntries}
+					entries={[
+						// More than a year old, then a gap, then recent entries.
+						chartEntry("a1", "2024-01-01", 90),
+						chartEntry("a2", "2024-01-02", 89),
+						chartEntry("b1", "2025-09-01", 85),
+						chartEntry("b2", "2025-09-02", 84),
+						chartEntry("c1", "2026-06-01", 80),
+						chartEntry("c2", "2026-06-02", 79),
+						chartEntry("c3", "2026-06-03", 78),
+					]}
 					photoDays={[]}
 					goal={null}
 					unit="KG"
 				/>,
 			);
-			fireEvent.click(screen.getByRole("radio", { name: "All" }));
+			const strokes = () =>
+				[...container.querySelectorAll(".recharts-line-curve")].map((curve) =>
+					curve.getAttribute("stroke"),
+				);
+			const expectAverageOnTop = () =>
+				waitFor(() => {
+					expect(strokes().length).toBeGreaterThan(1);
+					expect(strokes().at(-1)).toBe("var(--color-average)");
+				});
 
-			const curves = container.querySelectorAll(".recharts-line-curve");
-			expect(curves).toHaveLength(2);
-			for (const curve of curves) {
-				expect(curve.getAttribute("stroke-dasharray")).toBeNull();
+			for (const range of ["90D", "1Y", "All"]) {
+				fireEvent.click(screen.getByRole("radio", { name: range }));
+				await expectAverageOnTop();
 			}
+			const toggle = screen.getByRole("switch", { name: "7-day average" });
+			fireEvent.click(toggle);
+			expect(strokes()).not.toContain("var(--color-average)");
+			fireEvent.click(toggle);
+			await expectAverageOnTop();
+			fireEvent.click(screen.getByRole("radio", { name: "90D" }));
+			fireEvent.click(screen.getByRole("radio", { name: "All" }));
+			await expectAverageOnTop();
 		} finally {
-			window.matchMedia = originalMatchMedia;
+			vi.useRealTimers();
 		}
+	});
+
+	it("draws photo dots without the average color", () => {
+		render(
+			<WeightChart
+				entries={averageEntries}
+				photoDays={[{ date: "2026-01-02", count: 1, firstPhotoId: "p1" }]}
+				goal={null}
+				unit="KG"
+				onPhotoDayClick={vi.fn()}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("radio", { name: "All" }));
+
+		const marker = screen.getByRole("button", {
+			name: "Show photos from January 2, 2026",
+		});
+		expect(marker).toHaveAttribute("fill", "var(--card)");
+		expect(marker).toHaveAttribute("stroke", "var(--foreground)");
+		expect(marker).toHaveAttribute("stroke-width", "2");
 	});
 
 	it("keeps the unit out of the y-axis tick labels", () => {

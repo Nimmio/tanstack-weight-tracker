@@ -116,6 +116,27 @@ describe("WeightTooltipContent", () => {
 		expect(screen.queryByText(/7-day average/)).not.toBeInTheDocument();
 	});
 
+	it("uses the app font for numbers, with tabular figures", () => {
+		const { container } = render(
+			<WeightTooltipContent
+				active
+				unit="kg"
+				payload={[
+					{
+						value: 75,
+						payload: { date: "2026-01-01", weight: 75, avg: 76.5 },
+					},
+				]}
+			/>,
+		);
+
+		expect(container.querySelector(".font-mono")).toBeNull();
+		expect(screen.getByText("75.0 kg")).toHaveClass("tabular-nums");
+		expect(screen.getByText("7-day average: 76.5 kg")).toHaveClass(
+			"tabular-nums",
+		);
+	});
+
 	it("renders nothing when inactive", () => {
 		const { container } = render(
 			<WeightTooltipContent active={false} unit="kg" payload={[]} />,

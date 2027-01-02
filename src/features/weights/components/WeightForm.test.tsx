@@ -1,13 +1,42 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { todayIso } from "#/lib/dates";
+import { AppError } from "#/lib/errors";
 import { overwriteGetLocale } from "#/paraglide/runtime";
 import { WeightForm } from "./WeightForm";
+
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ to, children }: { to: string; children: ReactNode }) => (
+		<a href={to}>{children}</a>
+	),
+}));
 
 describe("WeightForm", () => {
 	afterEach(() => {
 		overwriteGetLocale(() => "en");
 	});
+	it("offers to sign in again when the session has expired", async () => {
+		const onSubmit = vi
+			.fn()
+			.mockRejectedValueOnce(new AppError("Unauthorized", "UNAUTHORIZED"))
+			.mockRejectedValueOnce(new Error("boom"));
+		render(<WeightForm unit="KG" defaultWeightKg={72} onSubmit={onSubmit} />);
+		const save = screen.getByRole("button", { name: "Save weight" });
+
+		fireEvent.click(save);
+		expect(
+			await screen.findByRole("link", { name: "Sign in" }),
+		).toHaveAttribute("href", "/login");
+
+		fireEvent.click(save);
+		await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(
+			screen.queryByRole("link", { name: "Sign in" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("submits kilograms unchanged", async () => {
 		const onSubmit = vi.fn().mockResolvedValue(undefined);
 		render(<WeightForm unit="KG" onSubmit={onSubmit} />);

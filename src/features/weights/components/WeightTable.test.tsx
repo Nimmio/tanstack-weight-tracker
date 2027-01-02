@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 	relink: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
+	uploadPhoto: vi.fn(),
 	photosByEntry: new Map<string, string[]>(),
 	findLinkedPhotos: vi.fn(),
 	history: undefined as
@@ -49,8 +50,8 @@ vi.mock("#/features/photos/server/photos", () => ({
 	relinkPhotos: mocks.relink,
 }));
 
-vi.mock("#/features/photos/upload-photo", () => ({
-	uploadPhotoFile: vi.fn(),
+vi.mock("../upload-entry-photo", () => ({
+	uploadEntryPhoto: mocks.uploadPhoto,
 }));
 
 vi.mock("sonner", () => ({
@@ -138,6 +139,35 @@ describe("WeightTable", () => {
 				note: "Morning",
 			});
 		});
+	});
+
+	it("hands a photo added while editing to the upload", async () => {
+		mocks.update.mockResolvedValue({ id: "entry-1" });
+		render(
+			<WeightTable
+				entries={entries}
+				unit="KG"
+				changes={computeChanges(entries)}
+			/>,
+		);
+		const file = new File(["image"], "progress.jpg", { type: "image/jpeg" });
+
+		fireEvent.click(
+			screen.getAllByRole("button", { name: /Edit entry from/ })[0],
+		);
+		fireEvent.click(screen.getByRole("button", { name: m.photo() }));
+		fireEvent.change(screen.getByLabelText(m.progress_photo_optional()), {
+			target: { files: [file] },
+		});
+		fireEvent.click(screen.getByRole("button", { name: m.update_entry() }));
+
+		await waitFor(() =>
+			expect(mocks.uploadPhoto).toHaveBeenCalledWith(
+				{ file, takenOn: "2026-01-02", weightEntryId: "entry-1" },
+				expect.any(Function),
+			),
+		);
+		expect(mocks.update.mock.calls[0][0]).not.toHaveProperty("photoFile");
 	});
 
 	it("compares an edit with the full history, not with itself", async () => {

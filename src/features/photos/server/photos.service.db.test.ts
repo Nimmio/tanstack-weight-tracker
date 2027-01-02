@@ -8,10 +8,12 @@ import {
 } from "#/features/weights/server/weights.service";
 import { MAX_BYTES_PER_USER, MAX_PHOTOS_PER_USER } from "#/lib/s3";
 import { createTestUser, resetDatabase } from "#/test/db";
+import { reservePendingUpload } from "./pending-uploads.repo";
 import {
 	confirmUploadForUser,
 	findPhotoForUser,
 	listPhotosPageForUser,
+	MAX_PENDING_UPLOADS,
 	relinkPhotosForUser,
 	removePhotoForUser,
 	requestUploadForUser,
@@ -640,5 +642,254 @@ describe("photo server logic", () => {
 			}),
 		).rejects.toThrow("Too many uploads in progress");
 		expect(s3.presignPut).not.toHaveBeenCalled();
+	});
+
+	describe("reusing an open upload", () => {
+		const jpeg = { contentType: "image/jpeg" as const, sizeBytes: 1000 };
+
+		beforeEach(() => {
+			s3.presignPut.mockImplementation(
+				async (_userId: string, _input: unknown, key: string) => ({
+					key,
+					url: `https://signed.example/${key}`,
+				}),
+			);
+		});
+
+		/** Fills every open upload slot of a user and returns the first key. */
+		async function fillSlots(userId: string): Promise<string> {
+			const { key } = await requestUploadForUser(userId, jpeg);
+			for (let index = 1; index < MAX_PENDING_UPLOADS; index += 1) {
+				await requestUploadForUser(userId, jpeg);
+			}
+			return key;
+		}
+
+		it("signs exactly the key it reserved", async () => {
+			const user = await createTestUser({ id: "user-a" });
+
+			const upload = await requestUploadForUser(user.id, jpeg);
+
+			expect(s3.presignPut).toHaveBeenCalledWith(user.id, jpeg, upload.key);
+			expect(await prisma.pendingUpload.findFirstOrThrow()).toMatchObject({
+				userId: user.id,
+				s3Key: upload.key,
+				sizeBytes: 1000,
+			});
+		});
+
+		it("keeps one row for many failed attempts", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			const first = await requestUploadForUser(user.id, jpeg);
+			await prisma.pendingUpload.updateMany({
+				data: { expiresAt: new Date(Date.now() + 1000) },
+			});
+
+			for (let attempt = 1; attempt <= 6; attempt += 1) {
+				const next = await requestUploadForUser(user.id, {
+					...jpeg,
+					sizeBytes: 1000 + attempt,
+					reuseKey: first.key,
+				});
+				expect(next.key).toBe(first.key);
+			}
+
+			const rows = await prisma.pendingUpload.findMany();
+			expect(rows).toHaveLength(1);
+			expect(rows[0].sizeBytes).toBe(1006);
+			expect(rows[0].expiresAt.getTime()).toBeGreaterThan(Date.now() + 60_000);
+		});
+
+		it("allows reuse when every slot is taken, but no new upload", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			const key = await fillSlots(user.id);
+
+			await expect(requestUploadForUser(user.id, jpeg)).rejects.toThrow(
+				"Too many uploads in progress",
+			);
+			expect(
+				(await requestUploadForUser(user.id, { ...jpeg, reuseKey: key })).key,
+			).toBe(key);
+			expect(await prisma.pendingUpload.count()).toBe(MAX_PENDING_UPLOADS);
+		});
+
+		it("counts the new size against the storage limit", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			await prisma.photo.create({
+				data: {
+					userId: user.id,
+					s3Key: `users/user-a/photos/${crypto.randomUUID()}.jpg`,
+					takenOn: new Date("2026-01-01T00:00:00.000Z"),
+					contentType: "image/jpeg",
+					sizeBytes: MAX_BYTES_PER_USER - 1500,
+				},
+			});
+			const { key } = await requestUploadForUser(user.id, jpeg);
+			const before = await prisma.pendingUpload.findFirstOrThrow();
+
+			await expect(
+				requestUploadForUser(user.id, {
+					...jpeg,
+					sizeBytes: 1501,
+					reuseKey: key,
+				}),
+			).rejects.toMatchObject({ code: "CONFLICT" });
+			expect(await prisma.pendingUpload.findFirstOrThrow()).toEqual(before);
+
+			// The old size of the same row must not count twice.
+			await requestUploadForUser(user.id, {
+				...jpeg,
+				sizeBytes: 1500,
+				reuseKey: key,
+			});
+		});
+
+		it("gives a new key for a foreign, expired, unknown, or other-type key", async () => {
+			const userA = await createTestUser({ id: "user-a" });
+			const userB = await createTestUser({ id: "user-b" });
+			const foreign = await requestUploadForUser(userB.id, jpeg);
+			const foreignRow = await prisma.pendingUpload.findFirstOrThrow();
+			const png = await requestUploadForUser(userA.id, {
+				contentType: "image/png",
+				sizeBytes: 1000,
+			});
+			const expired = `users/user-a/photos/${crypto.randomUUID()}.jpg`;
+			await seedPending(userA.id, expired);
+			await prisma.pendingUpload.update({
+				where: { s3Key: expired },
+				data: { expiresAt: new Date(Date.now() - 1000) },
+			});
+			const unknown = `users/user-a/photos/${crypto.randomUUID()}.jpg`;
+
+			for (const reuseKey of [foreign.key, png.key, expired, unknown]) {
+				const upload = await requestUploadForUser(userA.id, {
+					...jpeg,
+					sizeBytes: 2000,
+					reuseKey,
+				});
+				expect(upload.key).not.toBe(reuseKey);
+				expect(upload.key).toMatch(/^users\/user-a\/photos\/.+\.jpg$/);
+			}
+			expect(
+				await prisma.pendingUpload.findUnique({
+					where: { s3Key: foreign.key },
+				}),
+			).toEqual(foreignRow);
+		});
+
+		it("does not revive an expired row that was not cleaned up yet", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			await seedPending(user.id);
+			await prisma.pendingUpload.updateMany({
+				data: { expiresAt: new Date(Date.now() - 1000) },
+			});
+			const s3Key = `users/user-a/photos/${crypto.randomUUID()}.jpg`;
+
+			// Called directly: the service removes expired rows beforehand.
+			expect(
+				await reservePendingUpload(
+					user.id,
+					{
+						...jpeg,
+						s3Key,
+						expiresAt: new Date(Date.now() + 60_000),
+						reuseKey: PHOTO_KEY,
+					},
+					{ maxPhotos: 200, maxBytes: MAX_BYTES_PER_USER, maxPending: 5 },
+				),
+			).toBe(s3Key);
+		});
+
+		it("keeps one row when the same key is reused at the same time", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			const { key } = await requestUploadForUser(user.id, jpeg);
+
+			const uploads = await Promise.all(
+				[2000, 3000].map((sizeBytes) =>
+					requestUploadForUser(user.id, { ...jpeg, sizeBytes, reuseKey: key }),
+				),
+			);
+
+			expect(uploads.map((upload) => upload.key)).toEqual([key, key]);
+			expect(await prisma.pendingUpload.count()).toBe(1);
+		});
+
+		it("rejects an unsupported type before it takes a slot", async () => {
+			const user = await createTestUser({ id: "user-a" });
+
+			await expect(
+				requestUploadForUser(user.id, {
+					contentType: "image/gif" as "image/png",
+					sizeBytes: 1000,
+				}),
+			).rejects.toThrow("Unsupported image type");
+			expect(await prisma.pendingUpload.count()).toBe(0);
+		});
+	});
+
+	describe("checking the copy of a confirmed upload", () => {
+		const COPY_KEY =
+			"users/user-a/photos/99999999-9999-4999-8999-999999999999.jpg";
+
+		beforeEach(() => {
+			s3.promote.mockResolvedValue(COPY_KEY);
+		});
+
+		it("rejects and removes a file that was swapped before the copy", async () => {
+			const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+			const user = await createTestUser({ id: "user-a" });
+			await seedPending(user.id);
+			s3.head.mockImplementation(async (_userId: string, key: string) => ({
+				ContentType: "image/jpeg",
+				ContentLength: key === COPY_KEY ? 9_000_000 : 1000,
+			}));
+
+			await expect(
+				confirmUploadForUser(user.id, uploadInput),
+			).rejects.toMatchObject({ code: "INVALID" });
+
+			expect(s3.delete).toHaveBeenCalledWith(user.id, COPY_KEY);
+			expect(await prisma.pendingUpload.count()).toBe(0);
+			expect(await prisma.photo.count()).toBe(0);
+			expect(errorLog).toHaveBeenCalledWith(
+				expect.stringContaining("changed during confirmation"),
+			);
+		});
+
+		it("rejects a photo whose slot was renewed with another size meanwhile", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			await seedPending(user.id);
+			s3.promote.mockImplementation(async () => {
+				await requestUploadForUser(user.id, {
+					contentType: "image/jpeg",
+					sizeBytes: 1,
+					reuseKey: PHOTO_KEY,
+				});
+				return COPY_KEY;
+			});
+
+			await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+				"Not found",
+			);
+
+			expect(await prisma.photo.count()).toBe(0);
+			expect(s3.delete).toHaveBeenCalledWith(user.id, COPY_KEY);
+		});
+
+		it("removes the copy when its size cannot be read", async () => {
+			const user = await createTestUser({ id: "user-a" });
+			await seedPending(user.id);
+			s3.head.mockImplementation(async (_userId: string, key: string) => {
+				if (key === COPY_KEY) throw new Error("S3 down");
+				return { ContentType: "image/jpeg", ContentLength: 1000 };
+			});
+
+			await expect(confirmUploadForUser(user.id, uploadInput)).rejects.toThrow(
+				"S3 down",
+			);
+
+			expect(s3.delete).toHaveBeenCalledWith(user.id, COPY_KEY);
+			expect(await prisma.photo.count()).toBe(0);
+		});
 	});
 });

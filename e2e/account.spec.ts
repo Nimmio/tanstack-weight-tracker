@@ -64,7 +64,8 @@ test("deletes the account and blocks the old credentials", async ({ page }) => {
 	const dialog = page.getByRole("alertdialog");
 	await dialog.getByLabel("Confirm your password").fill("wrong-password");
 	await dialog.getByRole("button", { name: "Delete account" }).click();
-	await expect(page.getByText("Invalid password")).toBeVisible();
+	await expect(dialog.getByRole("alert")).toHaveText("Invalid password");
+	await expect(dialog.getByLabel("Confirm your password")).toBeFocused();
 
 	await dialog.getByLabel("Confirm your password").fill(E2E_PASSWORD);
 	await dialog.getByRole("button", { name: "Delete account" }).click();

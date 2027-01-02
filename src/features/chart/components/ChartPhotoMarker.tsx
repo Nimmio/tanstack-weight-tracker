@@ -31,8 +31,8 @@ export function ChartPhotoMarker({
 			cx={cx}
 			cy={cy}
 			r={7}
-			fill="var(--chart-2)"
-			stroke="var(--background)"
+			fill="var(--card)"
+			stroke="var(--foreground)"
 			strokeWidth={2}
 			role="button"
 			tabIndex={0}

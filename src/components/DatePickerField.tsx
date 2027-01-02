@@ -33,6 +33,8 @@ type DatePickerFieldProps = {
 	invalid?: boolean;
 	/** Ids of hint or error elements describing the field. */
 	describedBy?: string;
+	/** Length of the shown date, defaults to `long`. */
+	dateStyle?: "long" | "medium";
 };
 
 /**
@@ -46,6 +48,7 @@ type DatePickerFieldProps = {
  * @param props.maxDate - Latest selectable date, defaults to today. `null` allows any future date.
  * @param props.invalid - Whether the current value failed validation.
  * @param props.describedBy - Space-separated ids of hint or error text.
+ * @param props.dateStyle - Length of the shown date, `medium` for narrow rows.
  * @returns The date picker field.
  */
 export function DatePickerField({
@@ -57,6 +60,7 @@ export function DatePickerField({
 	maxDate,
 	invalid = false,
 	describedBy,
+	dateStyle = "long",
 }: DatePickerFieldProps) {
 	const [open, setOpen] = useState(false);
 
@@ -82,7 +86,7 @@ export function DatePickerField({
 						aria-describedby={describedBy}
 					>
 						<CalendarDays className="size-4" aria-hidden="true" />
-						{value ? formatDate(value, "long") : m.pick_date()}
+						{value ? formatDate(value, dateStyle) : m.pick_date()}
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent className="z-[60] w-auto p-0" align="start">

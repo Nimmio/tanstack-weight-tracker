@@ -11,6 +11,7 @@ import {
 	assertUploadablePhoto,
 	buildPhotoKey,
 	isUserPhotoKey,
+	isUserPhotoOriginalKey,
 	UPLOAD_URL_TTL_SECONDS,
 } from "./s3-keys";
 
@@ -59,24 +60,37 @@ export const serverS3Client = createS3Client(
  *
  * @param userId - The authenticated user's ID.
  * @param input - Content type and size of the file the client will upload.
- * @returns The generated key and a short-lived upload URL.
+ * @param key - Key that was already reserved for this user. Omit for a new one.
+ * @returns The key and a short-lived upload URL.
+ * @throws {AppError} With code `NOT_FOUND` when the key is not an original photo
+ * key of this user with the matching file extension.
  */
 export async function presignPut(
 	userId: string,
 	input: { contentType: string; sizeBytes: number },
+	key?: string,
 ): Promise<{ key: string; url: string }> {
 	const contentType = assertUploadablePhoto(input.contentType, input.sizeBytes);
-	const key = buildPhotoKey(userId, contentType);
+	if (
+		key !== undefined &&
+		!(
+			isUserPhotoOriginalKey(userId, key) &&
+			key.endsWith(`.${ALLOWED_PHOTO_TYPES[contentType]}`)
+		)
+	) {
+		throw new AppError("Not found", "NOT_FOUND");
+	}
+	const objectKey = key ?? buildPhotoKey(userId, contentType);
 	const command = new PutObjectCommand({
 		Bucket: env.S3_BUCKET,
-		Key: key,
+		Key: objectKey,
 		ContentType: contentType,
 		ContentLength: input.sizeBytes,
 	});
 	const url = await getSignedUrl(presignClient, command, {
 		expiresIn: UPLOAD_URL_TTL_SECONDS,
 	});
-	return { key, url };
+	return { key: objectKey, url };
 }
 
 /**

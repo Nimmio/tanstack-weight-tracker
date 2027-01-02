@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { m } from "#/paraglide/messages";
 
 const Toaster = ({ ...props }: ToasterProps) => {
 	const { theme = "system" } = useTheme();
@@ -22,8 +23,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
 				error: <OctagonXIcon className="size-4" />,
 				loading: <Loader2Icon className="size-4 animate-spin" />,
 			}}
+			toastOptions={{ closeButtonAriaLabel: m.close() }}
 			style={
 				{
+					// Sonner sets its own font, so a class is not enough.
+					fontFamily: "var(--font-sans)",
 					"--normal-bg": "var(--popover)",
 					"--normal-text": "var(--popover-foreground)",
 					"--normal-border": "var(--border)",

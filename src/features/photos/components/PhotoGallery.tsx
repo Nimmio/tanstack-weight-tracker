@@ -22,12 +22,18 @@ type AngleFilter = "ALL" | PhotoAngleFilter;
 const ANGLE_FILTERS: ReadonlyArray<{
 	value: AngleFilter;
 	label: () => string;
+	/** Full name when the visible label is shortened. */
+	ariaLabel?: () => string;
 }> = [
 	{ value: "ALL", label: () => m.photo_filter_all() },
 	{ value: "FRONT", label: () => m.photo_angle_front() },
 	{ value: "SIDE", label: () => m.photo_angle_side() },
 	{ value: "BACK", label: () => m.photo_angle_back() },
-	{ value: "NONE", label: () => m.photo_angle_untagged() },
+	{
+		value: "NONE",
+		label: () => m.photo_angle_none_short(),
+		ariaLabel: () => m.photo_angle_untagged(),
+	},
 ];
 
 /**
@@ -127,8 +133,13 @@ export function PhotoGallery() {
 						aria-label={m.photo_angle_filter()}
 						className="flex flex-wrap gap-1"
 					>
-						{ANGLE_FILTERS.map(({ value, label }) => (
-							<ToggleGroupItem key={value} value={value} className="min-h-10">
+						{ANGLE_FILTERS.map(({ value, label, ariaLabel }) => (
+							<ToggleGroupItem
+								key={value}
+								value={value}
+								aria-label={ariaLabel?.()}
+								className="min-h-10"
+							>
 								{label()}
 							</ToggleGroupItem>
 						))}

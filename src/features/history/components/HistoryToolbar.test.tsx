@@ -58,6 +58,18 @@ describe("HistoryToolbar", () => {
 		}
 	});
 
+	it("puts both filters in one row from 360 px", () => {
+		renderToolbar();
+
+		const month = screen.getByRole("combobox", { name: "Month" });
+		const filter = month.parentElement;
+		const root = filter?.parentElement;
+		expect(root).toHaveClass("min-[360px]:grid-cols-2");
+		expect(
+			screen.getByRole("button", { name: "Export CSV" }).parentElement,
+		).toHaveClass("min-[360px]:col-span-2");
+	});
+
 	it("keeps import and export actions and calls export when enabled", () => {
 		const props = renderToolbar();
 

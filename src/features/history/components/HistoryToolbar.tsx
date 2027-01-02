@@ -45,7 +45,7 @@ export function HistoryToolbar({
 	exporting = false,
 }: HistoryToolbarProps) {
 	return (
-		<div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+		<div className="grid gap-3 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-end">
 			<div className="min-w-0 space-y-1.5">
 				<Label htmlFor="history-month">{m.filter_month()}</Label>
 				<Select value={month} onValueChange={onMonthChange}>
@@ -87,7 +87,7 @@ export function HistoryToolbar({
 				</Select>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 min-[360px]:col-span-2">
 				<ImportWeightsButton />
 				<Button
 					type="button"

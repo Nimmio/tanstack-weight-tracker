@@ -5,6 +5,7 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
 
 import { Button } from "#/components/ui/button.tsx";
+import { DismissSuccessToasts } from "#/components/ui/dismiss-success-toasts.tsx";
 
 function AlertDialog({
 	...props
@@ -47,6 +48,7 @@ function AlertDialogOverlay({
 function AlertDialogContent({
 	className,
 	size = "default",
+	children,
 	...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
 	size?: "default" | "sm";
@@ -62,7 +64,10 @@ function AlertDialogContent({
 					className,
 				)}
 				{...props}
-			/>
+			>
+				<DismissSuccessToasts />
+				{children}
+			</AlertDialogPrimitive.Content>
 		</AlertDialogPortal>
 	);
 }

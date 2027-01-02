@@ -82,7 +82,7 @@ describe("HeroCard", () => {
 		expect(
 			screen.getByText("At this pace, on January 29, 2026."),
 		).toBeInTheDocument();
-		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+		expect(screen.getAllByRole("button")).toHaveLength(1);
 	});
 
 	it("shows the latest 7-day average only with enough entries", () => {
@@ -169,7 +169,9 @@ describe("HeroCard", () => {
 	])("describes %f kg against the target band", (weight, text) => {
 		renderHero({ goal: maintain, entries: [entry("2026-01-15", weight)] });
 		expect(screen.getByText(text)).toBeInTheDocument();
-		expect(screen.queryByRole("button")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: /new goal|Maintain/ }),
+		).not.toBeInTheDocument();
 	});
 
 	it("never estimates a date when maintaining", () => {
@@ -243,6 +245,29 @@ describe("HeroCard", () => {
 			expect(screen.queryByRole("button")).not.toBeInTheDocument();
 		},
 	);
+
+	it.each([
+		["under way", 75],
+		["reached", 69],
+	])("edits the goal from the card while it is %s", (_, weight) => {
+		const { onOpenGoal } = renderHero({
+			entries: [entry("2026-01-15", weight)],
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Edit goal" }));
+		expect(onOpenGoal).toHaveBeenCalledExactlyOnceWith();
+		expect(
+			screen.queryByRole("button", { name: "Set goal" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("offers only to set a goal when none is set", () => {
+		renderHero({ goal: null });
+		expect(screen.getAllByRole("button")).toHaveLength(1);
+		expect(
+			screen.queryByRole("button", { name: "Edit goal" }),
+		).not.toBeInTheDocument();
+	});
 
 	it("handles an empty history", () => {
 		renderHero({ entries: [], goal: null });

@@ -4,6 +4,7 @@ import { logError } from "#/lib/logging";
 import {
 	ALLOWED_PHOTO_TYPES,
 	assertUploadablePhoto,
+	buildPhotoKey,
 	deleteObject,
 	headPhotoObject,
 	isUserPhotoOriginalKey,
@@ -31,11 +32,10 @@ import type {
 	UpdatePhotoDateInput,
 } from "../schemas";
 import {
-	assertUploadQuota,
-	createPendingUploadWithinQuota,
 	deleteExpiredPendingUploads,
 	deletePendingUpload,
 	findPendingUpload,
+	reservePendingUpload,
 } from "./pending-uploads.repo";
 import {
 	createPhotoFromPending,
@@ -50,7 +50,6 @@ import {
 	relinkPhotos,
 	updatePhotoDate,
 } from "./photos.repo";
-import { getPendingUsage, getPhotoUsage } from "./photos.usage";
 import { createPhotoThumbnail, THUMB_CONTENT_TYPE } from "./thumbnails";
 
 /** Maximum number of unconfirmed uploads a user may have open at once. */
@@ -85,43 +84,37 @@ async function withUrls(
 }
 
 /**
- * Issues a presigned upload for the given user.
+ * Issues a presigned upload for the given user. The slot is reserved before the
+ * URL is signed, so a URL never exists without a counted row.
  *
  * @param userId - The authenticated user's ID.
- * @param input - Validated content type and size.
- * @returns The server-generated key and upload URL.
+ * @param input - Validated content type, size, and optional key to reuse.
+ * @returns The reserved key and upload URL.
+ * @throws {AppError} With code `CONFLICT` when a limit is reached.
  */
 export async function requestUploadForUser(
 	userId: string,
-	input: RequestUploadInput,
+	{ reuseKey, ...input }: RequestUploadInput,
 ) {
+	const contentType = assertUploadablePhoto(input.contentType, input.sizeBytes);
 	await deleteExpiredPendingUploads(userId);
-	const limits = {
-		maxPhotos: MAX_PHOTOS_PER_USER,
-		maxBytes: MAX_BYTES_PER_USER,
-		maxPending: MAX_PENDING_UPLOADS,
-	};
 
-	const [usage, pending] = await Promise.all([
-		getPhotoUsage(userId),
-		getPendingUsage(userId),
-	]);
-	// Fast pre-check avoids signing a URL for an obviously full account; the
-	// transactional check below closes the race between concurrent requests.
-	assertUploadQuota(usage, pending, input.sizeBytes, limits);
-
-	const upload = await presignPut(userId, input);
-	await createPendingUploadWithinQuota(
+	const key = await reservePendingUpload(
 		userId,
 		{
-			s3Key: upload.key,
-			contentType: input.contentType,
+			s3Key: buildPhotoKey(userId, contentType),
+			contentType,
 			sizeBytes: input.sizeBytes,
 			expiresAt: new Date(Date.now() + PENDING_UPLOAD_TTL_SECONDS * 1000),
+			reuseKey,
 		},
-		limits,
+		{
+			maxPhotos: MAX_PHOTOS_PER_USER,
+			maxBytes: MAX_BYTES_PER_USER,
+			maxPending: MAX_PENDING_UPLOADS,
+		},
 	);
-	return upload;
+	return presignPut(userId, input, key);
 }
 
 /**
@@ -149,6 +142,21 @@ async function rejectUpload(
 		code === "NOT_FOUND" ? "Not found" : "Invalid upload",
 		code,
 	);
+}
+
+/**
+ * Removes the copy made while confirming an upload. A failure is only logged:
+ * the nightly cleanup removes objects without a photo row.
+ *
+ * @param userId - Owner of the upload.
+ * @param key - Key of the copy.
+ */
+async function discardCopy(userId: string, key: string): Promise<void> {
+	try {
+		await deleteObject(userId, key);
+	} catch (error) {
+		logError("[photos] Failed to clean up promoted object:", error);
+	}
 }
 
 /**
@@ -214,6 +222,23 @@ export async function confirmUploadForUser(
 	// S3 work stays outside the database transaction; cleanup below removes the
 	// promoted object if the photo row cannot be committed.
 	const confirmedKey = await promotePhotoObject(userId, input.key, declared);
+	// Several upload URLs with different sizes can be valid for one reused key, so
+	// the file may have been replaced between the checks above and the copy.
+	let copiedSize: number | undefined;
+	try {
+		copiedSize = (await headPhotoObject(userId, confirmedKey)).ContentLength;
+	} catch (error) {
+		await discardCopy(userId, confirmedKey);
+		throw error;
+	}
+	if (copiedSize !== head.ContentLength) {
+		const error = new AppError("Invalid upload", "INVALID");
+		logError("[photos] Upload changed during confirmation:", error);
+		await discardCopy(userId, confirmedKey);
+		await deletePendingUpload(userId, input.key);
+		throw error;
+	}
+
 	let photo: PhotoDto;
 	try {
 		photo = await createPhotoFromPending(
@@ -227,21 +252,13 @@ export async function confirmUploadForUser(
 			input.key,
 		);
 	} catch (error) {
-		try {
-			await deleteObject(userId, confirmedKey);
-		} catch (cleanupError) {
-			logError("[photos] Failed to clean up promoted object:", cleanupError);
-		}
+		await discardCopy(userId, confirmedKey);
 		throw error;
 	}
 
 	if (photo.s3Key !== confirmedKey) {
 		// The account already had this photo, so the new copy is not needed.
-		try {
-			await deleteObject(userId, confirmedKey);
-		} catch (error) {
-			logError("[photos] Failed to clean up duplicate object:", error);
-		}
+		await discardCopy(userId, confirmedKey);
 		return photo;
 	}
 

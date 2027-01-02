@@ -153,7 +153,8 @@ export async function createPhotoFromPending(
 				},
 			}));
 		const consumed = await tx.pendingUpload.deleteMany({
-			where: { userId, s3Key: pendingKey },
+			// The size too: a slot renewed meanwhile may count less than this photo.
+			where: { userId, s3Key: pendingKey, sizeBytes: input.sizeBytes },
 		});
 		if (consumed.count !== 1) {
 			// Roll back the photo row when a concurrent confirmation already
