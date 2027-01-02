@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { cookieName } from "#/paraglide/runtime";
-import { localeRedirectPath, localeRedirectResponse } from "./locale-redirect";
+import {
+	localeRedirectPath,
+	localeRedirectResponse,
+	preferredBrowserLocale,
+} from "./locale-redirect";
 
 type RequestOptions = {
 	accept?: string;
+	language?: string | null;
 	locale?: string | null;
 	method?: string;
 };
@@ -12,14 +17,33 @@ function pageRequest(
 	path: string,
 	{
 		accept = "text/html,application/xhtml+xml,*/*;q=0.8",
+		language = null,
 		locale = "de",
 		method = "GET",
 	}: RequestOptions = {},
 ): Request {
 	const headers = new Headers({ accept });
+	if (language) headers.set("accept-language", language);
 	if (locale) headers.set("cookie", `other=1; ${cookieName}=${locale}`);
 	return new Request(`http://localhost:3000${path}`, { headers, method });
 }
+
+describe("preferredBrowserLocale", () => {
+	it.each<[string | null, "en" | "de"]>([
+		["de-DE,de;q=0.9,en;q=0.8", "de"],
+		["en-US,de;q=0.5", "en"],
+		["fr,de;q=0.7", "de"],
+		["en;q=0.5, DE-at;q=0.9", "de"],
+		["de;q=0,en;q=0.1", "en"],
+		["de;q=0", "en"],
+		["de;q=abc", "en"],
+		["fr,*;q=0.5", "en"],
+		["", "en"],
+		[null, "en"],
+	])("reads %s as %s", (header, expected) => {
+		expect(preferredBrowserLocale(header)).toBe(expected);
+	});
+});
 
 describe("localeRedirectPath", () => {
 	it.each([
@@ -38,6 +62,31 @@ describe("localeRedirectPath", () => {
 		expect(localeRedirectPath(pageRequest("/", { method: "HEAD" }))).toBe(
 			"/de/",
 		);
+	});
+
+	it("follows a German browser without a stored choice", () => {
+		for (const locale of [null, "fr"]) {
+			const request = pageRequest("/history", { locale, language: "de-DE" });
+			expect(localeRedirectPath(request)).toBe("/de/history");
+		}
+	});
+
+	it("lets an English cookie beat a German browser", () => {
+		const request = pageRequest("/history", {
+			locale: "en",
+			language: "de-DE",
+		});
+		expect(localeRedirectPath(request)).toBeNull();
+	});
+
+	it.each([
+		"/de/history",
+		"/api/auth/get-session",
+		"/_serverFn/abc",
+		"/assets/index",
+	])("never redirects %s for a German browser", (path) => {
+		const request = pageRequest(path, { locale: null, language: "de-DE" });
+		expect(localeRedirectPath(request)).toBeNull();
 	});
 
 	it.each([
@@ -80,7 +129,18 @@ describe("localeRedirectResponse", () => {
 		expect(response?.status).toBe(307);
 		expect(response?.headers.get("location")).toBe("/de/history?x=1");
 		expect(response?.headers.get("cache-control")).toBe("no-store");
-		expect(response?.headers.get("vary")).toBe("Cookie, Accept");
+		expect(response?.headers.get("vary")).toBe(
+			"Cookie, Accept, Accept-Language",
+		);
+	});
+
+	it("does not remember a language taken from the browser", () => {
+		const response = localeRedirectResponse(
+			pageRequest("/", { locale: null, language: "de" }),
+		);
+
+		expect(response?.headers.get("location")).toBe("/de/");
+		expect(response?.headers.has("set-cookie")).toBe(false);
 	});
 
 	it("returns null when the request should be served", () => {

@@ -102,3 +102,19 @@ test("opening a German address does not count as choosing German", async ({
 		"PARAGLIDE_LOCALE",
 	);
 });
+
+test.describe("with a German browser", () => {
+	test.use({ locale: "de-DE" });
+
+	test("shows German without storing a choice", async ({ context, page }) => {
+		await page.goto("/login");
+		await expect(page).toHaveURL(/\/de\/login$/);
+		await expect(page.locator("html")).toHaveAttribute("lang", "de");
+		await waitForHydration(page);
+
+		const cookies = await context.cookies();
+		expect(cookies.map((cookie) => cookie.name)).not.toContain(
+			"PARAGLIDE_LOCALE",
+		);
+	});
+});

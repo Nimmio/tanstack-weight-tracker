@@ -138,7 +138,7 @@ describe("PhotoCompare", () => {
 			"Jan 2, 2027 · Front",
 		);
 		expect(photoOptionLabel({ takenOn: "2027-01-02", angle: null })).toBe(
-			"Jan 2, 2027 · Untagged",
+			"Jan 2, 2027 · No angle",
 		);
 	});
 
@@ -164,7 +164,7 @@ describe("PhotoCompare", () => {
 		});
 
 		const option = await screen.findByRole("option", {
-			name: "Feb 1, 2026 · Untagged",
+			name: "Feb 1, 2026 · No angle",
 		});
 		expect(option).toHaveAttribute("aria-disabled", "true");
 	});
