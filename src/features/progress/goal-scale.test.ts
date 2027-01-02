@@ -154,15 +154,11 @@ describe("withStartWeight", () => {
 		).toBe(90);
 	});
 
-	it.each([
-		["CUT", 80, 70, 90],
-		["BULK", 80, 90, 70],
-	] as const)("lets the type decide when a %s starts past its target", (type, targetWeightKg, startKg, currentKg) => {
-		const saved: GoalLike = { type, targetWeightKg, startWeightKg: null };
-		const goal = withStartWeight(saved, [
-			{ date: "2025-01-01", weightKg: startKg },
+	it("keeps a gaining goal open even when it was saved as CUT", () => {
+		// The goal-phases migration stored every older goal as CUT.
+		const goal = withStartWeight({ ...open, createdAt: "2026-01-01" }, [
+			{ date: "2026-01-01", weightKg: 70 },
 		]);
-		expect(goal.startWeightKg).toBeNull();
-		expect(isGoalReached(currentKg, goal)).toBe(false);
+		expect(isGoalReached(75, goal)).toBe(false);
 	});
 });

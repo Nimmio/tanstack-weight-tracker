@@ -30,9 +30,7 @@ const EPSILON = 1e-6;
 /**
  * Fills a missing start weight, so progress can be shown for goals saved
  * without one. Uses the weight that was current when the goal was set, or the
- * oldest entry when nothing was logged by then. A weight that is already past
- * the target says nothing about the direction, so the start stays unknown and
- * the goal type decides.
+ * oldest entry when nothing was logged by then.
  *
  * @param goal - The user's goal.
  * @param entries - Weight points in any order.
@@ -51,12 +49,7 @@ export function withStartWeight<T extends GoalLike>(
 		setOn === null
 			? undefined
 			: sorted.filter((entry) => entry.date <= setOn).at(-1);
-	const startWeightKg = (known ?? sorted[0])?.weightKg ?? null;
-	const contradicts =
-		startWeightKg !== null &&
-		((goal.type === "CUT" && startWeightKg < goal.targetWeightKg) ||
-			(goal.type === "BULK" && startWeightKg > goal.targetWeightKg));
-	return { ...goal, startWeightKg: contradicts ? null : startWeightKg };
+	return { ...goal, startWeightKg: (known ?? sorted[0])?.weightKg ?? null };
 }
 
 /**

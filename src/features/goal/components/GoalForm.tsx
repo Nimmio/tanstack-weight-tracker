@@ -50,7 +50,7 @@ type GoalFormProps = {
  *
  * @param props.unit - The user's display unit.
  * @param props.initialValues - Existing goal values in kilograms.
- * @param props.defaultStartWeightKg - Oldest recorded weight used as a default.
+ * @param props.defaultStartWeightKg - Start weight suggested when the goal has none.
  * @param props.currentWeightKg - Latest weight used for the rate hint.
  * @param props.isSubmitting - Disables controls during a mutation.
  * @param props.submitLabel - Overrides the submit button label.

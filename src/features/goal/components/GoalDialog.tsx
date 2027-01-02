@@ -20,6 +20,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
+import { withStartWeight } from "#/features/progress/goal-scale";
 import { useWeightUnit } from "#/features/settings/queries";
 import type { WeightUnit } from "#/features/settings/schemas";
 import { useWeights } from "#/features/weights/queries";
@@ -104,7 +105,10 @@ export function GoalDialog({
 	const startNewGoal = useStartNewGoal();
 	const endGoal = useEndGoal();
 	const entries = useWeights().data ?? [];
-	const oldestWeight = entries[entries.length - 1]?.weightKg;
+	// The same start the overview counts from, so saving does not change it.
+	const knownStart = goal
+		? (withStartWeight(goal, entries).startWeightKg ?? undefined)
+		: undefined;
 	const currentWeight = entries[0]?.weightKg;
 	const submitting =
 		upsert.isPending || startNewGoal.isPending || endGoal.isPending;
@@ -170,10 +174,10 @@ export function GoalDialog({
 					key={isNewPhase ? "new" : "edit"}
 					unit={unit}
 					initialValues={isNewPhase ? undefined : (goal ?? undefined)}
-					// Only an existing goal without a start weight falls back to the
-					// oldest entry, so saving it does not reset its progress.
+					// An existing goal keeps the start it already counts from, so saving
+					// it does not reset its progress.
 					defaultStartWeightKg={
-						goal && !isNewPhase ? oldestWeight : currentWeight
+						goal && !isNewPhase ? knownStart : currentWeight
 					}
 					currentWeightKg={currentWeight}
 					isSubmitting={submitting}

@@ -262,6 +262,28 @@ describe("weekly summary emails", () => {
 		);
 	});
 
+	it.each([
+		["before the first entry", "2018-01-01T12:00:00.000Z", 60],
+		["after the reported week", "2026-01-12T06:00:00.000Z", 0],
+	])("resolves the start of a goal set %s", async (_, createdAt, percent) => {
+		const user = await setupUser();
+		await upsertGoalForUser(user.id, {
+			targetWeightKg: 70,
+			startWeightKg: null,
+		});
+		await prisma.goal.updateMany({
+			where: { userId: user.id },
+			data: { createdAt: new Date(createdAt) },
+		});
+		await createWeightEntry(user.id, { date: "2020-01-01", weightKg: 95 });
+		await createWeightEntry(user.id, { date: "2026-01-11", weightKg: 80 });
+
+		await sendWeeklySummaries(monday);
+
+		const mail = mocks.sendEmail.mock.calls[0]?.[0] as { text: string };
+		expect(mail.text).toContain(`Goal progress: ${percent}%`);
+	});
+
 	it("checks the user's local Monday before loading entries", async () => {
 		const user = await setupUser();
 		await updateReminderSetting(user.id, {
