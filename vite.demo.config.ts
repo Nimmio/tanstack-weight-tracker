@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	copyFileSync,
+	existsSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import babel from "@rolldown/plugin-babel";
@@ -12,6 +18,8 @@ const srcDir = join(projectDir, "src");
 const demoDir = join(srcDir, "demo");
 const overridesDir = join(demoDir, "overrides");
 const outDir = join(projectDir, "dist-demo");
+/** Public address of the demo; link previews ignore relative image addresses. */
+const demoUrl = "https://nimmio.github.io/tanstack-weight-tracker/";
 
 const { version } = JSON.parse(
 	readFileSync(join(projectDir, "package.json"), "utf8"),
@@ -77,8 +85,19 @@ function staticHosting(): Plugin {
 		name: "demo-static-hosting",
 		transformIndexHtml: () => [
 			{ tag: "script", children: THEME_INIT_SCRIPT, injectTo: "head-prepend" },
+			...Object.entries({
+				"og:url": demoUrl,
+				"og:image": `${demoUrl}preview.png`,
+				"og:image:width": "1200",
+				"og:image:height": "630",
+				"og:image:alt": "The weight tracker on a phone and on a desktop",
+			}).map(([property, content]) => ({
+				tag: "meta",
+				attrs: { property, content },
+			})),
 		],
 		writeBundle() {
+			copyFileSync(join(demoDir, "preview.png"), join(outDir, "preview.png"));
 			// The demo has no service worker; offline use needs the real app.
 			rmSync(join(outDir, "sw.js"));
 			rmSync(join(outDir, "offline.html"));

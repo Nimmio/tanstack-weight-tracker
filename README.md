@@ -4,6 +4,11 @@ A private weight-tracking app built with TanStack Start, Prisma, Better Auth, an
 an S3-compatible photo store. Track weight in kg or lb, set a goal, follow a
 trend chart, and keep progress photos next to your entries.
 
+**[Try the live demo](https://nimmio.github.io/tanstack-weight-tracker/)** with
+sample data. It runs entirely in your browser.
+
+[![The dashboard on a phone and on a desktop](src/demo/preview.png)](https://nimmio.github.io/tanstack-weight-tracker/)
+
 ## Stack
 
 - TanStack Start, Router, Query, Form, and Table
@@ -191,7 +196,8 @@ from the browser instead of the address. There is no service worker.
 
 To publish it on GitHub Pages, set the Pages source to "GitHub Actions" and the
 repository variable `DEMO_PAGES` to `true`. `.github/workflows/demo.yml` then
-deploys every push to `main`.
+deploys every push to `main`. Link previews need a full address for their image;
+it is set as `demoUrl` in `vite.demo.config.ts`.
 
 ## Admin recovery
 

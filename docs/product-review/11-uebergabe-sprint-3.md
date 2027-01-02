@@ -21,7 +21,7 @@ Keine Migration, keine neue Abhängigkeit.
 - `npm run dev:demo` (Port 3100), `npm run build:demo` (Ordner `dist-demo/`), `npm run test:demo`.
 - Eine Datei in `src/demo/overrides/` ersetzt im Demo-Build die Datei mit demselben Pfad in `src/`. Ein Test schlägt fehl, wenn eine Serverfunktion kein Gegenstück hat. Lädt die Demo Servercode, bricht der Build ab.
 - **Veröffentlichung:** GitHub Pages mit Quelle „GitHub Actions“ und die Repository-Variable `DEMO_PAGES` = `true`. `demo.yml` veröffentlicht bei jedem Push auf `main`, zum ersten Mal mit dem Merge dieses Sprints. Adresse: https://nimmio.github.io/tanstack-weight-tracker/
-- Eigene Fotos verschwinden beim Neuladen. Die Link-Vorschau ist englisch und hat kein Bild.
+- Eigene Fotos verschwinden beim Neuladen. Das Bild für README und Link-Vorschau ist `src/demo/preview.png` (1200 × 630, von Hand aus der Demo erstellt).
 
 ## Prüfstand
 
