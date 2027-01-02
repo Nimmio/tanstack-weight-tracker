@@ -1,6 +1,6 @@
 import { compressImage } from "#/lib/image";
 import { uploadFileToS3 } from "#/lib/upload";
-import type { PhotoAngle } from "./schemas";
+import type { ConfirmUploadInput, PhotoAngle } from "./schemas";
 import { confirmPhotoUpload, requestPhotoUpload } from "./server/photos";
 
 const ACCEPTED_TYPES = new Set([
@@ -33,27 +33,37 @@ export async function uploadPhotoFile(input: {
 		throw new Error("Photo must be 10 MB or smaller");
 	}
 
-	const compressed = await compressImage(file);
-	const contentType = compressed.type as
-		| "image/jpeg"
-		| "image/png"
-		| "image/webp"
-		| "image/heic";
+	const { file: _file, ...details } = input;
+	return storePhoto(await compressImage(file), details);
+}
+
+/**
+ * Uploads and confirms an image exactly as it is.
+ *
+ * @param file - An image of an accepted type and size.
+ * @param details - Date, weight entry, and tags to save with it.
+ * @returns The confirmed photo.
+ */
+export async function storePhoto(
+	file: File,
+	details: Omit<ConfirmUploadInput, "key" | "contentType" | "sizeBytes">,
+) {
+	const contentType = file.type as ConfirmUploadInput["contentType"];
 	const upload = await requestPhotoUpload({
-		data: { contentType, sizeBytes: compressed.size },
+		data: { contentType, sizeBytes: file.size },
 	});
 
-	await uploadFileToS3(upload.url, compressed);
+	await uploadFileToS3(upload.url, file);
 
 	return confirmPhotoUpload({
 		data: {
+			...details,
 			key: upload.key,
-			takenOn: input.takenOn,
 			contentType,
-			sizeBytes: compressed.size,
-			weightEntryId: input.weightEntryId ?? null,
-			angle: input.angle ?? null,
-			note: input.note ?? null,
+			sizeBytes: file.size,
+			weightEntryId: details.weightEntryId ?? null,
+			angle: details.angle ?? null,
+			note: details.note ?? null,
 		},
 	});
 }

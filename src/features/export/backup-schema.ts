@@ -2,12 +2,20 @@ import { z } from "zod";
 import { upsertGoalSchema } from "#/features/goal/schemas";
 import { saveMeasurementSchema } from "#/features/measurements/schemas";
 import {
+	photoAngleSchema,
+	photoContentTypeSchema,
+	photoNoteSchema,
+} from "#/features/photos/schemas";
+import {
 	heightCmSchema,
 	updateSectionsSchema,
 	weightUnitSchema,
 } from "#/features/settings/schemas";
-import { createWeightSchema } from "#/features/weights/schemas";
-import { MAX_PHOTOS_PER_USER } from "#/lib/s3-keys";
+import {
+	createWeightSchema,
+	entryDateSchema,
+} from "#/features/weights/schemas";
+import { MAX_PHOTO_BYTES, MAX_PHOTOS_PER_USER } from "#/lib/s3-keys";
 import { idSchema } from "#/lib/validation";
 
 /** Most weight entries one backup can hold, the same as one account. */
@@ -22,10 +30,23 @@ const backupGoalSchema = upsertGoalSchema.extend({
 	endedAt: z.iso.datetime().nullable(),
 });
 
+const backupPhotoSchema = z.object({
+	id: idSchema,
+	/** Path of the image inside the archive. */
+	file: z.string().max(200),
+	takenOn: entryDateSchema,
+	weightEntryId: idSchema.nullable(),
+	angle: photoAngleSchema.nullable(),
+	note: photoNoteSchema.nullable(),
+	contentType: photoContentTypeSchema,
+	sizeBytes: z.number().int().positive().max(MAX_PHOTO_BYTES),
+	createdAt: z.iso.datetime(),
+});
+
 /**
  * The part of `weight-tracker.json` that can be restored. Unknown fields such
- * as the account and reminders are dropped while parsing. Of the photos only
- * their weight entry is kept, to link photos the account still has.
+ * as the account and reminders are dropped while parsing. The image files are
+ * read from the archive separately.
  */
 export const backupSchema = z.object({
 	version: z.literal(1),
@@ -50,10 +71,7 @@ export const backupSchema = z.object({
 		)
 		.max(MAX_BACKUP_WEIGHTS),
 	measurements: z.array(saveMeasurementSchema).max(MAX_BACKUP_MEASUREMENTS),
-	photos: z
-		.array(z.object({ id: idSchema, weightEntryId: idSchema.nullable() }))
-		.max(MAX_PHOTOS_PER_USER)
-		.optional(),
+	photos: z.array(backupPhotoSchema).max(MAX_PHOTOS_PER_USER).optional(),
 });
 
 /** Server input for restoring a backup. */
@@ -63,5 +81,6 @@ export const restoreBackupSchema = z.object({
 	applySettings: z.boolean(),
 });
 
+export type BackupPhoto = z.infer<typeof backupPhotoSchema>;
 export type Backup = z.infer<typeof backupSchema>;
 export type RestoreBackupInput = z.infer<typeof restoreBackupSchema>;

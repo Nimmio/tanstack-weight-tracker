@@ -259,6 +259,32 @@ describe("photo server logic", () => {
 		});
 	});
 
+	it("keeps the upload time of a restored photo and never adds it twice", async () => {
+		const user = await createTestUser({ id: "user-a" });
+		const createdAt = "2025-03-04T05:06:07.089Z";
+		const keys = ["2", "3"].map(
+			(digit) =>
+				`users/user-a/photos/${digit.repeat(8)}-1111-4111-8111-111111111111.jpg`,
+		);
+		for (const key of keys) await seedPending(user.id, key);
+
+		// Two restores of the same backup running side by side.
+		const photos = await Promise.all(
+			keys.map((key) =>
+				confirmUploadForUser(user.id, { ...uploadInput, key, createdAt }),
+			),
+		);
+
+		expect(photos[0].id).toBe(photos[1].id);
+		const stored = await prisma.photo.findMany({ where: { userId: user.id } });
+		expect(stored).toHaveLength(1);
+		expect(stored[0].createdAt.toISOString()).toBe(createdAt);
+		expect(await prisma.pendingUpload.count()).toBe(0);
+		const unused = keys.find((key) => key !== stored[0].s3Key);
+		expect(s3.delete).toHaveBeenCalledWith(user.id, unused);
+		expect(s3.delete).not.toHaveBeenCalledWith(user.id, stored[0].s3Key);
+	});
+
 	it("refuses an upload request at the photo count limit", async () => {
 		const user = await createTestUser({ id: "user-a" });
 		await prisma.photo.createMany({

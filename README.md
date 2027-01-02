@@ -144,7 +144,9 @@ production.
 Settings → Restore a backup reads that ZIP in the browser and sends only the
 validated weights, goals, measurements, and settings to the server. Only missing
 records are added: days with an entry and the current goal stay as they are.
-Photos, reminders, the weekly email, and the language are not restored.
+Missing photos are then uploaded one by one through the normal upload flow; the
+same backup can be restored again to continue after an interruption. Reminders,
+the weekly email, and the language are not restored.
 
 ## Installable PWA and offline behavior
 
