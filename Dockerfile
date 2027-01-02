@@ -6,7 +6,7 @@
 # S3_ENDPOINT is a build argument because it is baked into the Content-Security
 # Policy. It must be the URL a browser uses to reach Garage/S3.
 
-FROM node:24-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Skip postinstall scripts here: the i18n compile needs project.inlang and
@@ -26,7 +26,7 @@ RUN npm run i18n:compile && npx prisma generate && npm run build
 
 # Runtime dependencies only. `prisma` is a production dependency because the
 # entrypoint runs `prisma migrate deploy` before starting the server.
-FROM node:24-bookworm-slim AS prod-deps
+FROM node:26-bookworm-slim AS prod-deps
 WORKDIR /app
 # Prisma detects the libssl version from the openssl CLI and its schema engine
 # links against libssl3; the slim image ships neither.
@@ -39,7 +39,7 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=npm,sharing=locked,target=/root/.npm npm ci --omit=dev --ignore-scripts \
     && node node_modules/@prisma/engines/scripts/postinstall.js
 
-FROM node:24-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
