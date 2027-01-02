@@ -1,6 +1,6 @@
 # Übergabe an den nächsten Sprint
 
-Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“ und „Updates“ sind in `main`, aber noch nicht veröffentlicht. „Fotos wiederherstellen“ liegt auf `feat/restore-photos`.
+Stand: 2027-01-02. Sprint 2 ist in `main` und als `v0.5.0` veröffentlicht. Der kleine Sprint „Ziel und Diagramm“ ist als `v0.5.1` veröffentlicht. „Backup wiederherstellen“, „Updates“ und „Fotos wiederherstellen“ sind als `v0.6.0` veröffentlicht und laufen im Cluster. Danach auf `fix/font-csp`: Kleine Schriftdateien werden nicht mehr ins CSS eingebettet, weil die Sicherheitsrichtlinie das blockiert.
 
 Grundlage: Audit `06-audit-sprint-2.md` (Note 8/10), Plan `07-umsetzungsplan-sprint-2.md`. Projektregeln: `CLAUDE.md` im Hauptordner.
 
@@ -99,7 +99,7 @@ Keine neue Migration in diesem Sprint. Die aus dem vorigen Sprint (`202701050000
 ## Nächster Sprint, in dieser Reihenfolge
 
 1. **Abnahme am echten Handy** (S): Skalenband, Gewichtsdialog, Übersicht, hell und dunkel. Zuerst, weil daraus Korrekturen folgen können.
-2. **Große Versionssprünge** (je S bis M): siehe „Zurückgestellt“ oben, einzeln. Zuerst die kleinen (lucide, fontsource, nodemailer), Prisma 8 zuletzt.
+2. **Große Versionssprünge** (M): Nur Prisma 8 steht noch aus. TypeScript 7, Node 26, nodemailer 11, lucide 1, fontsource 6, Paraglide 3 und `@rolldown/plugin-babel` 0.3 sind seit `v0.6.0` drin.
 3. **Kleinigkeit** (S): `change_email_not_configured` ist in der Oberfläche nicht mehr erreichbar.
 4. **N4 Erinnerungen ohne Mailserver** (L): Web-Push, nur wenn jemand in der Familie Erinnerungen vermisst.
 
