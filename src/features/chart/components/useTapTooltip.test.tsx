@@ -7,36 +7,57 @@ function Probe() {
 	return (
 		<>
 			<div ref={ref} onPointerUp={onPointerUp} data-testid="chart">
-				{String(active)}
+				<span data-testid="state">{String(active)}</span>
+				<span className="recharts-cartesian-grid" data-testid="plot" />
+				<span className="chart-photo-marker" data-testid="marker" />
 			</div>
 			<button type="button">Outside</button>
 		</>
 	);
 }
 
-const tap = (element: HTMLElement, pointerType: string) => {
+const tap = (
+	element: HTMLElement,
+	pointerType: string,
+	at = { clientX: 100, clientY: 50 },
+) => {
 	fireEvent.pointerDown(element, { pointerType });
-	fireEvent.pointerUp(element, { pointerType });
+	fireEvent.pointerUp(element, { pointerType, ...at });
+};
+
+const renderProbe = () => {
+	render(<Probe />);
+	const plot = screen.getByTestId("plot");
+	plot.getBoundingClientRect = () => new DOMRect(50, 0, 200, 100);
+	return { plot, state: screen.getByTestId("state") };
 };
 
 describe("useTapTooltip", () => {
 	it("keeps the tooltip open over several taps until one lands outside", () => {
-		render(<Probe />);
-		const chart = screen.getByTestId("chart");
-		expect(chart).toHaveTextContent("undefined");
+		const { plot, state } = renderProbe();
+		expect(state).toHaveTextContent("undefined");
 
-		tap(chart, "touch");
-		tap(chart, "touch");
-		expect(chart).toHaveTextContent("true");
+		tap(plot, "touch");
+		tap(plot, "touch");
+		expect(state).toHaveTextContent("true");
 
 		tap(screen.getByRole("button"), "touch");
-		expect(chart).toHaveTextContent("undefined");
+		expect(state).toHaveTextContent("undefined");
+	});
+
+	it("closes on an axis tap and ignores photo markers", () => {
+		const { plot, state } = renderProbe();
+		tap(plot, "touch");
+		tap(screen.getByTestId("chart"), "touch", { clientX: 10, clientY: 50 });
+		expect(state).toHaveTextContent("undefined");
+
+		tap(screen.getByTestId("marker"), "touch");
+		expect(state).toHaveTextContent("undefined");
 	});
 
 	it("leaves the mouse alone", () => {
-		render(<Probe />);
-		const chart = screen.getByTestId("chart");
-		tap(chart, "mouse");
-		expect(chart).toHaveTextContent("undefined");
+		const { plot, state } = renderProbe();
+		tap(plot, "mouse");
+		expect(state).toHaveTextContent("undefined");
 	});
 });
