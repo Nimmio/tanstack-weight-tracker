@@ -37,18 +37,10 @@ export function UnitToggle({
 			aria-label={ariaLabel}
 			size="sm"
 		>
-			<ToggleGroupItem
-				value="KG"
-				aria-label={m.kilograms()}
-				className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-			>
+			<ToggleGroupItem value="KG" aria-label={m.kilograms()}>
 				kg
 			</ToggleGroupItem>
-			<ToggleGroupItem
-				value="LB"
-				aria-label={m.pounds()}
-				className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-			>
+			<ToggleGroupItem value="LB" aria-label={m.pounds()}>
 				lb
 			</ToggleGroupItem>
 		</ToggleGroup>

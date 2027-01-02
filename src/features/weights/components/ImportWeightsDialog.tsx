@@ -204,16 +204,10 @@ export function ImportWeightsDialog({
 							aria-label={m.import_existing_label()}
 							size="sm"
 						>
-							<ToggleGroupItem
-								value="skip"
-								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-							>
+							<ToggleGroupItem value="skip">
 								{m.import_existing_skip()}
 							</ToggleGroupItem>
-							<ToggleGroupItem
-								value="update"
-								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-							>
+							<ToggleGroupItem value="update">
 								{m.import_existing_replace()}
 							</ToggleGroupItem>
 						</ToggleGroup>

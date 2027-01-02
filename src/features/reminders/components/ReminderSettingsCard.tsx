@@ -177,7 +177,7 @@ export function ReminderSettingsCard({
 										key={day.value}
 										value={String(day.value)}
 										aria-label={day.label()}
-										className="min-h-10 rounded-md border data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+										className="min-h-10 rounded-md border"
 									>
 										{day.label()}
 									</ToggleGroupItem>

@@ -109,18 +109,10 @@ export function AppearanceSection() {
 						aria-label={m.language()}
 						size="sm"
 					>
-						<ToggleGroupItem
-							value="en"
-							aria-label={m.english()}
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
+						<ToggleGroupItem value="en" aria-label={m.english()}>
 							{m.english()}
 						</ToggleGroupItem>
-						<ToggleGroupItem
-							value="de"
-							aria-label={m.deutsch()}
-							className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-						>
+						<ToggleGroupItem value="de" aria-label={m.deutsch()}>
 							{m.deutsch()}
 						</ToggleGroupItem>
 					</ToggleGroup>
@@ -140,11 +132,7 @@ export function AppearanceSection() {
 						size="sm"
 					>
 						{THEMES.map((theme) => (
-							<ToggleGroupItem
-								key={theme.value}
-								value={theme.value}
-								className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-							>
+							<ToggleGroupItem key={theme.value} value={theme.value}>
 								{theme.label()}
 							</ToggleGroupItem>
 						))}

@@ -161,7 +161,7 @@ export function MeasurementsCard() {
 								<ToggleGroupItem
 									key={item.value}
 									value={item.value}
-									className="min-h-10 rounded-md border data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+									className="min-h-10 rounded-md border"
 								>
 									{item.label()}
 								</ToggleGroupItem>
